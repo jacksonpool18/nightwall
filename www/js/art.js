@@ -2,7 +2,7 @@
 import { homely } from './homely.js';
 import { STAGES, taller } from './stages.js';
 import { UNITS, BUILDINGS, SPELLS, rng } from './sim.js';
-import { whole, bare, parts, skull, sprite, cache, poly, box, dot, line, rod, shade } from './brush.js';
+import { cube, whole, bare, parts, skull, sprite, cache, poly, box, dot, line, rod, shade } from './brush.js';
 import { TEAM, portrait, mine } from './figures.js';
 export { TEAM };
 
@@ -111,7 +111,14 @@ const B = {
     line(g, '#2b2a31', 0.15, 1.86, 0.98, 1.6, 1.0, 1.55, 1.42); line(g, '#8a5a3c', 0.09, 1.86, 0.98, 1.6, 1.0, 1.55, 1.42); // the bellows pipe from the shed
     g.restore(); g.translate(0.36, 0.06); whole(g => { box(g, '#2b2a31', 1.5, 2.72, 0.3, 0.07); box(g, '#3a383f', 1.6, 2.6, 0.12, 0.2); poly(g, '#7d7c88', 1.42, 2.48, 1.88, 2.48, 1.84, 2.6, 1.56, 2.62); })(g); g.translate(-0.36, -0.06); // the anvil
   },
-  tent(g, c) { poly(g, '#e4dcc8', 0.05, 1.85, 0.75, 0.3, 1, 0.2, 1, 1.85); poly(g, '#bdb39c', 1, 0.2, 1.25, 0.3, 1.95, 1.85, 1, 1.85); whole(g => { poly(g, '#2a1f1b', 0.72, 1.85, 1, 0.95, 1.28, 1.85); })(g); whole(g => { box(g, '#c23b36', 0.42, 1.22, 0.3, 0.1); box(g, '#c23b36', 0.52, 1.12, 0.1, 0.3); })(g); lit(g, 0.95, 1.5, 0.1, 0.18); flag(g, 1, 0.25, c); },
+  tent(g, c) { // canvas over a ridge pole that runs back
+    const D = 0.4, u = D * RISING; rod(g, '#6b4a2e', 0.06, 0.94, 0.22, 1.08 + D, 0.16 - u);
+    poly(g, '#8d846f', 1, 0.2, 1 + D, 0.2 - u, 1.25 + D, 0.3 - u, 1.95 + D, 1.85 - u, 1.95, 1.85, 1.25, 0.3); for (let i = 1; i < 4; i++) { const q = i / 4; line(g, 'rgba(24,14,20,.38)', 0.03, 1 + D * q, 0.2 - u * q, 1.25 + D * q, 0.3 - u * q, 1.95 + D * q, 1.85 - u * q); line(g, 'rgba(255,248,230,.16)', 0.02, 1.03 + D * q, 0.22 - u * q, 1.28 + D * q, 0.32 - u * q, 1.98 + D * q, 1.85 - u * q); } poly(g, 'rgba(14,6,26,.26)', 1.6, 1.08, 1.6 + D, 1.08 - u, 1.95 + D, 1.85 - u, 1.95, 1.85);
+    poly(g, '#e4dcc8', 0.05, 1.85, 0.75, 0.3, 1, 0.2, 1, 1.85); poly(g, '#c9bfa8', 1, 0.2, 1.25, 0.3, 1.95, 1.85, 1, 1.85);
+    for (const [a, b] of [[0.86, 0.24], [0.92, 0.46], [1.1, 1.52], [1.17, 1.76]]) { line(g, 'rgba(40,24,30,.22)', 0.05, a, 0.42, b, 1.83); line(g, 'rgba(255,252,240,.4)', 0.022, a - 0.04, 0.42, b - 0.045, 1.83); } line(g, 'rgba(255,252,240,.6)', 0.025, 0.09, 1.81, 0.765, 0.33, 1, 0.23, 1.24, 0.325); line(g, '#a59a82', 0.035, 0.06, 1.835, 1.94, 1.835);
+    whole(g => { poly(g, '#2a1f1b', 0.72, 1.85, 1, 0.95, 1.28, 1.85); poly(g, '#7d745f', 1, 0.93, 1.05, 1.0, 1.34, 1.85, 1.24, 1.85); poly(g, '#f4eedd', 1, 0.93, 0.95, 1.0, 0.62, 1.85, 0.75, 1.85); })(g); // the flaps are folded back
+    for (const [a, b, x, y] of [[0.42, 1.04, -0.12, 1.92], [1.86, 0.98, 2.42, 1.72]]) { line(g, '#cbbf9f', 0.018, a, b, x, y); rod(g, '#6b4a2e', 0.035, x, y + 0.03, x + 0.02, y - 0.06); }
+    whole(g => { box(g, '#c23b36', 0.42, 1.22, 0.3, 0.1); box(g, '#c23b36', 0.52, 1.12, 0.1, 0.3); })(g); lit(g, 0.95, 1.5, 0.1, 0.18); flag(g, 1, 0.25, c); },
   altar(g, c) { stone(g, 0.15, 1.3, 1.7, 0.55, 0.35, 1); stone(g, 0.5, 0.95, 1, 0.45, 0.25); for (const x of [0.12, 1.62]) { stone(g, x, 0.3, 0.28, 1.35, 0.1); whole(g => { dot(g, '#7fe6ff', x + 0.14, 0.08, 0.1, 0.14); })(g); } whole(g => { poly(g, '#3f9fd0', 0.78, 0.35, 1, -0.2, 1, 0.75); poly(g, '#7fe6ff', 1, -0.2, 1.22, 0.35, 1, 0.75); })(g); box(g, c, 0.5, 1.02, 1, 0.09); },
   auto(g, c) { // a wooden derrick with a turning wheel
     poly(g, '#6b4a2e', 0.02, 1, 0.14, 1, 0.52, -0.55, 0.44, -0.55); poly(g, '#8a6440', 0.86, 1, 0.98, 1, 0.56, -0.55, 0.48, -0.55); line(g, '#7a5636', 0.06, 0.16, 0.6, 0.84, 0.6); line(g, '#7a5636', 0.05, 0.27, 0.15, 0.73, 0.15); line(g, '#5a3f28', 0.04, 0.14, 0.95, 0.74, 0.18);
@@ -119,7 +126,7 @@ const B = {
     line(g, '#d9d0b8', 0.03, 0.5, -0.4, 0.5, 0.6); box(g, '#7d8188', 0.38, 0.55, 0.24, 0.24); box(g, '#5a5f68', 0.5, 0.55, 0.12, 0.24); poly(g, c, 0.5, -0.95, 0.9, -0.84, 0.5, -0.72); line(g, '#5a3f28', 0.04, 0.5, -0.95, 0.5, -0.62);
   },
   scarecrow(g, c) { // the soul lantern: an iron crook over a heap of skulls, with a cage hanging from it. The spirit inside is drawn live.
-    dot(g, '#1d1a20', 0.5, 0.9, 0.52, 0.17); dot(g, '#3a3540', 0.5, 0.86, 0.44, 0.14);
+    dot(g, '#17131a', 0.5, 0.95, 0.56, 0.18); dot(g, '#4b4653', 0.5, 0.93, 0.53, 0.16); for (let i = 0; i < 9; i++) line(g, 'rgba(14,8,16,.7)', 0.018, 0.03 + i * 0.118, 0.94 + Math.sin(i * 0.39) * 0.1, 0.03 + i * 0.118, 1.02 + Math.sin(i * 0.39) * 0.1); dot(g, '#77717f', 0.5, 0.85, 0.52, 0.155); dot(g, '#3a3540', 0.5, 0.85, 0.42, 0.115); // a round stone plinth
     const crook = (col, w) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(0.16, 0.88); g.lineTo(0.2, 0.2); g.lineTo(0.13, -0.5); g.quadraticCurveTo(0.08, -1.32, 0.44, -1.34); g.quadraticCurveTo(0.68, -1.33, 0.64, -1.12); g.stroke(); };
     crook('#151217', 0.15); crook('#4b4a55', 0.1); crook('#7d7c8a', 0.03); for (const [x, y, a] of [[0.19, 0.35, -1], [0.14, -0.35, -1], [0.12, -0.85, -1], [0.3, -1.3, 0]]) poly(g, '#33313b', x, y - 0.07, a ? x - 0.17 : x - 0.05, a ? y - 0.13 : y - 0.2, a ? x : x + 0.07, y + 0.05);
     const skull = (x, y, r) => whole(g => { dot(g, '#17131a', x, y, r * 1.18, r * 1.1); dot(g, '#cfc6ac', x, y, r, r * 0.92); box(g, '#cfc6ac', x - r * 0.55, y + r * 0.5, r * 1.1, r * 0.5); dot(g, '#efe8d2', x - r * 0.25, y - r * 0.35, r * 0.4); dot(g, '#1b1419', x - r * 0.38, y + r * 0.12, r * 0.27); dot(g, '#1b1419', x + r * 0.38, y + r * 0.12, r * 0.27); for (let i = -1; i < 2; i++) line(g, '#1b1419', r * 0.1, x + i * r * 0.3, y + r * 0.65, x + i * r * 0.3, y + r * 0.98); })(g);
@@ -127,7 +134,7 @@ const B = {
     for (const [x, y, h] of [[0.06, 0.9, 0.16], [0.98, 0.9, 0.12]]) whole(g => { box(g, '#17131a', x - 0.055, y - h - 0.02, 0.11, h + 0.04); box(g, '#ded2b4', x - 0.035, y - h, 0.07, h); poly(g, '#cfe0ff', x - 0.035, y - h, x, y - h - 0.13, x + 0.035, y - h); })(g);
     whole(g => { poly(g, c, 0.15, -0.12, 0.31, -0.06, 0.27, 0.36, 0.2, 0.24, 0.12, 0.38, 0.1, 0); line(g, '#1d1a20', 0.05, 0.08, -0.1, 0.32, -0.06); })(g);
     whole(g => {
-    line(g, '#8b8a98', 0.035, 0.64, -1.12, 0.64, -0.92); poly(g, '#151217', 0.64, -1.0, 0.98, -0.74, 0.3, -0.74); poly(g, '#4b4a55', 0.64, -0.95, 0.9, -0.76, 0.38, -0.76); // the cage's roof and floor
+    line(g, '#8b8a98', 0.035, 0.64, -1.12, 0.64, -0.92); poly(g, '#26242e', 0.64, -1.02, 0.98, -0.74, 1.16, -0.84); poly(g, 'rgba(24,28,48,.7)', 0.91, -0.74, 1.07, -0.83, 1.07, -0.21, 0.91, -0.12); for (const q of [0.5, 1]) line(g, '#24222a', 0.035, 0.91 + 0.16 * q, -0.74 - 0.09 * q, 0.91 + 0.16 * q, -0.13 - 0.09 * q); poly(g, '#24222a', 0.97, -0.15, 1.13, -0.24, 1.13, -0.11, 0.97, -0.02); poly(g, '#151217', 0.64, -1.02, 0.98, -0.74, 0.3, -0.74); poly(g, '#5b5a68', 0.64, -0.97, 0.9, -0.76, 0.38, -0.76); for (const a of [0.47, 0.81]) line(g, '#8b8a98', 0.018, 0.64, -0.97, a, -0.76); // the cage's roof and floor
     box(g, 'rgba(24,28,48,.55)', 0.37, -0.74, 0.54, 0.62); dot(g, '#8fb0f5', 0.64, -0.46, 0.17, 0.22); dot(g, '#e4edff', 0.64, -0.47, 0.12, 0.17); for (let i = 0; i < 4; i++) line(g, '#33313b', 0.035, 0.39 + i * 0.167, -0.74, 0.39 + i * 0.167, -0.15); box(g, '#151217', 0.31, -0.15, 0.66, 0.13); box(g, '#5d5c69', 0.34, -0.13, 0.6, 0.07); poly(g, '#33313b', 0.56, -0.02, 0.64, 0.14, 0.72, -0.02);
     })(g);
   },
@@ -147,7 +154,7 @@ export const spikes = (g, x, y, w, n) => { for (let i = 0; i < n; i++) { const a
 export const plate = (g, x, y, w, h) => { box(g, '#24222a', x, y, w, h); box(g, '#6f7a8d', x + 0.025, y + 0.025, w - 0.05, h - 0.05); poly(g, '#93a0b5', x + 0.025, y + 0.025, x + w * 0.55, y + 0.025, x + w * 0.3, y + h - 0.025, x + 0.025, y + h - 0.025); for (const [a, b] of [[0.06, 0.06], [w - 0.06, 0.06], [0.06, h - 0.06], [w - 0.06, h - 0.06]]) dot(g, '#d9dde6', x + a, y + b, 0.02); };
 // Buildings with levels draw themselves, stage by stage; the rest have one look. v tells neighbouring walls apart.
 const build = (g, k, c, lv, v) => STAGES[k] ? k === 'wall' || k === 'gate' ? upright(() => STAGES[k].base(g, c, lv, v)) : STAGES[k].base(g, c, lv, v) : B[k](g, c), trim = (g, k, c, lv, v) => { if (STAGES[k]) return STAGES[k].more(g, c, lv, v); PROPS[k]?.(g); homely(g, k, c); };
-const frameOf = k => { const s = BUILDINGS[k].size, up = STAGES[k] ? 3.1 : 1.9; return [s + 1, s + 0.3 + up, 0.4, up]; }, tag = (k, team, lv, v) => k + team + (lv ? '+' + lv + (k === 'wall' ? '.' + v : '') : ''), meadow = (g, k, lv) => { const s = BUILDINGS[k].size; if (s > 1) grass(g, s, STAGES[k] ? s * (2 + lv) : s * 4); };
+const frameOf = k => { const s = BUILDINGS[k].size, up = STAGES[k] ? 3.1 : 1.9; return [s + 1, s + 0.38 + up, 0.4, up]; }, tag = (k, team, lv, v) => k + team + (lv ? '+' + lv + (k === 'wall' ? '.' + v : '') : ''), meadow = (g, k, lv) => { const s = BUILDINGS[k].size; if (s > 1) grass(g, s, STAGES[k] ? s * (2 + lv) : s * 4); };
 export function buildingSprite(k, team, lv = 0, v = 0) { return sprite('b' + tag(k, team, lv, v), ...frameOf(k), g => { const c = TEAM[team] || '#a93434'; build(g, k, c, lv, v); if (STAGES[k]) { meadow(g, k, lv); trim(g, k, c, lv, v); } else { PROPS[k]?.(g); meadow(g, k, lv); homely(g, k, c); } }, 0.8); }
 // The same building taken apart for the builders: the plain walls and roof, and every object that belongs on them.
 export function kitOf(k, team, lv = 0, v = 0) {

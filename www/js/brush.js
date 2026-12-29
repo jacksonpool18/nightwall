@@ -46,6 +46,8 @@ export const dot = (g, f, x, y, r, ry = r) => {
   const v = g.createRadialGradient(x - r * 0.4, y - ry * 0.45, 0, x, y, Math.max(r, ry) * 1.05); v.addColorStop(0, 'rgba(255,246,226,.38)'); v.addColorStop(0.5, 'rgba(255,246,226,0)'); v.addColorStop(1, 'rgba(14,6,26,.38)'); g.fillStyle = v; g.fill();
   g.strokeStyle = 'rgba(18,10,16,.5)'; g.lineWidth = 0.013; g.stroke();
 };
+// A solid block: front, top and right hand side.
+export const cube = (g, c, x, y, w, h, d = 0.16) => { const u = d * 0.55; poly(g, shade(c, 0.5), x + w, y, x + w + d, y - u, x + w + d, y + h - u, x + w, y + h); poly(g, shade(c, 1.22), x, y, x + d, y - u, x + w + d, y - u, x + w, y); box(g, c, x, y, w, h); line(g, 'rgba(255,248,232,.4)', 0.013, x + 0.012, y + 0.014, x + w - 0.012, y + 0.014); };
 export const line = (g, c, w, ...p) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
 // A line with an ink edge and a highlight along it: shafts, limbs, blades.
 export const rod = (g, c, w, ...p) => { line(g, 'rgba(18,10,16,.75)', w + 0.028, ...p); line(g, c, w, ...p); if (w > 0.035) { g.save(); g.translate(-w * 0.2, -w * 0.12); line(g, 'rgba(255,246,226,.28)', w * 0.3, ...p); g.restore(); } };

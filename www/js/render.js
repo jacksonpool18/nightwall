@@ -329,7 +329,7 @@ export class World {
     if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o, this.fort('auto')) : kitOf(e.k, e.o, this.fort(e.k), kindOfWall(e))); return; }
     if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
-    if (e.k !== 'wall' && e.k !== 'gate') { const R = e.x + e.s, B = e.y + e.s, l = 0.45 + e.s * 0.2; for (const k of [1, 0.75, 0.5, 0.25]) { g.fillStyle = 'rgba(8,4,16,.11)'; g.beginPath(); g.moveTo(R - 0.2, B - 0.06); g.lineTo(R + l * k, B - 0.16); g.quadraticCurveTo(R + l * k + 0.25, B - e.s * 0.35, R + l * k * 0.7, B - e.s * 0.5); g.lineTo(R - 0.2, B - e.s * 0.4); g.fill(); } } // it throws a shadow to the right
+    if (e.k !== 'wall' && e.k !== 'gate') g.drawImage(gloom(), e.x + e.s * 0.55, e.y + e.s * 0.36, e.s * 0.72 + 0.65, e.s * 0.7); // it throws a shadow to the right
     put(g, this.look(e), e.x, e.y);
     if (BUILDINGS[e.k].auto) { // the material it gathers rises from it
       const kind = this.t[e.y * N + e.x]; g.save(); g.translate(e.x, e.y); rig(kind).live(g, performance.now() / 1000 + e.ph); g.restore(); const t = (performance.now() / 1300 + e.ph) % 1; g.globalAlpha = 1 - t; g.fillStyle = kind === GOLD ? '#ffc83c' : kind === ELIXIR ? '#ff7ae6' : '#d0a478'; g.beginPath(); g.arc(e.x + 0.5, e.y - 1.1 - t * 0.6, 0.12, 0, 7); g.fill(); g.globalAlpha = 1;
@@ -537,6 +537,8 @@ const spirit = (g, x, y, now, ph) => {
   for (let i = 0; i < 3; i++) { const q = (t * 0.45 + i * 0.33) % 1; g.globalAlpha = (1 - q) * 0.7; g.fillStyle = '#c9d8ff'; g.beginPath(); g.arc(x + Math.sin(t * 2 + i * 2.1) * 0.14, y - 0.5 - q * 0.75, 0.035 * (1 - q * 0.5), 0, 7); g.fill(); } g.globalAlpha = 1;
 };
 const TOGETHER = { ph: 0 };
+let dim = null; // one soft patch of shade, stretched to fit
+function gloom() { if (dim) return dim; const c = dim = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), v = g.createRadialGradient(48, 48, 6, 48, 48, 48); v.addColorStop(0, 'rgba(8,4,16,.62)'); v.addColorStop(0.55, 'rgba(8,4,16,.4)'); v.addColorStop(1, 'rgba(8,4,16,0)'); g.fillStyle = v; g.fillRect(0, 0, 96, 96); return c; }
 const SHOWN = { keep: 0, wall: 1, gate: 1, tower: 2, spire: 2, auto: 3, hut: 4, barracks: 5, hovel: 6 }; // which upgrade shows on which building
 const kindOfWall = e => (e.x * 7 + e.y * 13 + ((e.x * e.y) >> 1)) % 4;
 const torch = e => e.k === 'wall' && e.prog === 100 && (e.x + e.y) % 3 === 0;
