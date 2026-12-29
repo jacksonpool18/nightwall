@@ -24,3 +24,7 @@ Every push to `main` puts `www/` on GitHub Pages (`.github/workflows/pages.yml`)
 1. Host `server/server.js` somewhere with HTTPS (it reads `PORT`) and put its address in `www/js/config.js`, for example `wss://your-server.example/play`. Solo works without this.
 2. Choose your own app id in place of `com.example.nightwall` (`capacitor.config.json`, `android/`, `ios/`).
 3. `npm run sync`, then `npx cap open android` (Android Studio) or `npx cap open ios` (Xcode, on a Mac).
+
+## Copyright
+
+Copyright (c) 2026 jacksonpool18. All rights reserved. Please do not reuse or republish this game without permission; see [LICENSE](LICENSE).
