@@ -1,6 +1,6 @@
 import { rig } from './rigs.js';
-import { hosted, keepFresh } from './install.js';
-import { SERVER } from './config.js';
+import { hosted, keepFresh, checkNew } from './install.js';
+import { SERVER, VERSION } from './config.js';
 import { RIG, SPELL_KEYS, NIGHTS, GUARDS, N, KINDS, UNITS, BUILDINGS, TECH, TECH_KEYS, TECH_MAX, techStat, SPELLS, DAY, NIGHT, isResource, SIDES, sideAngle, edgePoint, Sim, scrap, breakable, salvage, GOLD, ELIXIR, SQUAD, chiefCost } from './sim.js';
 import { World } from './render.js';
 import { Reel } from './reel.js';
@@ -23,7 +23,7 @@ for (const k of Object.keys(sound)) { const v = parseFloat(store.get('vol-' + k,
 // measures a full-screen element, again and again, and lays itself out from that alone.
 let vw = 0, vh = 0, flip = false;
 function resize(force) {
-  const b = $('probe').getBoundingClientRect(), w = Math.round(b.width), h = Math.round(b.height), d = Math.min(2, devicePixelRatio || 1);
+  const b = $('probe').getBoundingClientRect(), w = Math.round(b.width), h = Math.round(Math.min(b.height, innerHeight || b.height)), d = Math.min(2, devicePixelRatio || 1);
   if (!w || !h || (!force && w === vw && h === vh && d === dpr)) return;
   if ((w > h) !== (vw > vh)) flip = false; // the phone itself was turned
   vw = w; vh = h; dpr = d; turned = (touch && h > w) !== flip; W = turned ? h : w; H = turned ? w : h;
@@ -45,11 +45,11 @@ const scene = () => (reel ||= new Reel()).world;
 // --- screens -------------------------------------------------------------------
 const show = (html, shade) => { menu.hidden = false; menu.classList.remove('full'); menu.classList.toggle('shade', !!shade); menu.innerHTML = `<div class="panel">${html}</div>`; };
 function home() {
-  tut = null; if (game) game.leave(); game = null; world = scene(); hud.hidden = true; me.team = 0; resetIcons();
+  checkNew(); tut = null; if (game) game.leave(); game = null; world = scene(); hud.hidden = true; me.team = 0; resetIcons();
   const fresh = !store.get('taught', '') && !road.save.done && !Object.values(road.save.best).some(Boolean); // first time here: offer the lesson first
   show(`<h1>Nightwall</h1><p>Build by day. Hold the keep by night.</p>
     ${fresh ? '<button class="big go" data-a="tutorial">New here? Learn to play (2 min)</button>' : ''}<button class="big ${fresh ? '' : 'go'}" data-a="campaign">Campaign</button><button class="big ${fresh ? '' : 'go'}" data-a="free">Free play</button><div class="pair">${hosted && !SERVER ? '' : '<button class="big" data-a="online">Play online</button>'}${fresh ? touch ? '<button class="big" data-a="flip">Rotate the game</button>' : '' : '<button class="big" data-a="tutorial">Tutorial (2 min)</button>'}</div>${touch && !fresh ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}`);
-  menu.insertAdjacentHTML('beforeend', `<div class="corner">${road.purse()}<button data-a="wardrobe" aria-label="Wardrobe"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 9.2a3.6 3.6 0 1 1 5 3.2c-1 .5-1.6 1-1.6 2.3L28 22.6c1.5 1 .9 2.9-.9 2.9H4.9c-1.800 0-2.400-1.900-.9-2.900L16 14.700"/></svg><span>Wardrobe</span></button></div>`);
+  menu.insertAdjacentHTML('beforeend', `<small class="version">Version ${VERSION}</small><div class="corner">${road.purse()}<button data-a="wardrobe" aria-label="Wardrobe"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 9.2a3.6 3.6 0 1 1 5 3.2c-1 .5-1.6 1-1.6 2.3L28 22.6c1.5 1 .9 2.9-.9 2.9H4.9c-1.800 0-2.400-1.900-.9-2.900L16 14.700"/></svg><span>Wardrobe</span></button></div>`);
 }
 const LEVEL = { easy: 'Easy', normal: 'Medium', hard: 'Hard' };
 function free() {
