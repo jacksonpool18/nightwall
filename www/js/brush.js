@@ -1,7 +1,7 @@
 // Drawing tools shared by all the art. Shapes get soft shading and a fine ink edge as they are drawn,
 // and finished sprites get an outline, a lit edge and a little surface grain. Everything is cached.
 import { rng } from './sim.js';
-import { lifting, raise, crease, bump } from './relief.js';
+import { lifting, lit, raise, crease, bump } from './relief.js';
 export const S = 128, RES = S; // sprite pixels per tile
 export const cache = new Map();
 
@@ -37,7 +37,7 @@ export function sprite(key, w, h, ax, ay, draw, tex = 0, plain = false, S = RES)
 const flat = f => f[0] === 'r' && f[3] === 'a'; // rgba(...) is used for shadows and washes: left alone
 function body(g, f, x0, y0, x1, y1) { // fill the current path, then light it from the upper left
   g.fillStyle = f; g.fill(); if (flat(f) || Math.max(x1 - x0, y1 - y0) < 0.07) return;
-  const v = g.createLinearGradient(x0, y0, x0 + (x1 - x0) * 0.6, y1); v.addColorStop(0, 'rgba(255,244,220,.24)'); v.addColorStop(0.45, 'rgba(255,244,220,0)'); v.addColorStop(1, 'rgba(14,6,26,.3)'); g.fillStyle = v; g.fill();
+  const v = g.createLinearGradient(x0, y0, x0 + (x1 - x0) * 0.6, y1); v.addColorStop(0, `rgba(255,244,220,${0.24 * lit()})`); v.addColorStop(0.45, 'rgba(255,244,220,0)'); v.addColorStop(1, 'rgba(14,6,26,.3)'); g.fillStyle = v; g.fill();
   g.strokeStyle = 'rgba(18,10,16,.5)'; g.lineWidth = 0.013; g.stroke();
 }
 const poly_ = (g, f, ...p) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; g.beginPath(); for (let i = 0; i < p.length; i += 2) { g.lineTo(p[i], p[i + 1]); a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } g.closePath(); body(g, f, a, b, c, d); };
@@ -63,8 +63,8 @@ export function flowPath(g, p) {
 }
 function model(g, f, x0, y0, x1, y1) { // fill the path and round it off: light from the upper left, shade gathering low on the right
   g.fillStyle = f; g.fill(); const w = x1 - x0, h = y1 - y0, m = Math.max(w, h); if (flat(f) || f.length > 7 || m < 0.05) return;
-  const a = g.createRadialGradient(x0 + w * 0.32, y0 + h * 0.24, 0, x0 + w * 0.32, y0 + h * 0.24, m * 0.62); a.addColorStop(0, 'rgba(255,244,220,.3)'); a.addColorStop(1, 'rgba(255,244,220,0)'); g.fillStyle = a; g.fill();
-  const b = g.createRadialGradient(x0 + w * 0.36, y0 + h * 0.3, m * 0.3, x0 + w * 0.36, y0 + h * 0.3, m * 0.92); b.addColorStop(0, 'rgba(18,8,28,0)'); b.addColorStop(1, 'rgba(18,8,28,.46)'); g.fillStyle = b; g.fill();
+  const a = g.createRadialGradient(x0 + w * 0.32, y0 + h * 0.24, 0, x0 + w * 0.32, y0 + h * 0.24, m * 0.62); a.addColorStop(0, `rgba(255,244,220,${0.3 * lit()})`); a.addColorStop(1, 'rgba(255,244,220,0)'); g.fillStyle = a; g.fill();
+  const b = g.createRadialGradient(x0 + w * 0.36, y0 + h * 0.3, m * 0.3, x0 + w * 0.36, y0 + h * 0.3, m * 0.92); b.addColorStop(0, 'rgba(18,8,28,0)'); b.addColorStop(1, `rgba(18,8,28,${0.46 * lit()})`); g.fillStyle = b; g.fill();
   g.strokeStyle = 'rgba(18,10,16,.26)'; g.lineWidth = 0.012; g.stroke();
 }
 const span = p => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } return [a, b, c, d]; };

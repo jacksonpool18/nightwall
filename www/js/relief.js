@@ -4,6 +4,7 @@
 let on = null, soft = 0;
 export const softly = f => { soft = 1; try { f(); } finally { soft = 0; } }; // faces: gentler shade, so they stay easy to read
 export const lifting = g => on && on.g === g;
+export const lit = () => on ? 0.35 : 1; // the shapes' own painted light is turned down while the real one is on
 const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const blur = (a, w, h, r) => { // two quick passes of a running average each way
   if (r < 1) return a; const b = new Float32Array(a.length), n = 2 * r + 1;
@@ -39,7 +40,7 @@ export function solid(g, draw, after, hide) { // hide: a beast's skin, which nev
   try { draw(g); if (after) after(); } finally { on = null; mc.width = mc.height = 1; }
   const im = g.getImageData(0, 0, W, H), d = im.data, { nx, ny, sh, sf } = R;
   for (let i = 0, j = 0; i < n; i++, j += 4) { if (!d[j + 3]) continue; let x = nx[i], y = ny[i], l = Math.hypot(x, y); if (l > 0.98) { x *= 0.98 / l; y *= 0.98 / l; l = 0.98; } const z = Math.sqrt(1 - l * l), c = (x * L[0] + y * L[1] + z * L[2]) / Q, f = Math.max(0, c), r = d[j], a = d[j + 1], b = d[j + 2], hi = Math.max(r, a, b), lo = Math.min(r, a, b), steel = !hide && !sf[i] && hi > 95 && lo < 226 && b >= r - 4 && hi - lo < hi * 0.16;
-    let k = 0.46 + f * 0.9; k *= 1 - sh[i] * 0.85; if (sf[i]) k = 0.5 + k * 0.52; const cool = Math.max(0, 1 - k), sp = Math.max(0, x * HL[0] + y * HL[1] + z * HL[2]), s = steel ? sp ** 26 * 120 : sp ** 10 * (hide || sf[i] ? 9 : 18), back = Math.max(0, x * 0.75 + y * 0.5 - 0.62) * (1 - sh[i]) * 70; // light thrown back from the ground
+    let k = 0.56 + f * (hide ? 0.56 : 0.62); k *= 1 - sh[i] * 0.85; if (sf[i]) k = 0.5 + k * 0.52; const cool = Math.max(0, 1 - k), sp = Math.max(0, x * HL[0] + y * HL[1] + z * HL[2]), s = steel ? sp ** 12 * 34 : hide || sf[i] ? 0 : sp ** 8 * 6, back = Math.max(0, x * 0.75 + y * 0.5 - 0.62) * (1 - sh[i]) * (hide ? 22 : 34); // light thrown back from the ground
     d[j] = r * k + s + back * 0.55; d[j + 1] = a * k * (1 - cool * 0.05) + s * 0.96 + back * 0.6; d[j + 2] = b * k * (1 + cool * 0.16) + s * 0.88 + back + cool * 7; }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(im, 0, 0); g.restore();
 }
