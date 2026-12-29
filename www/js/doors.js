@@ -9,7 +9,18 @@ const DOORS = {
 };
 export const doorOf = k => DOORS[k];
 const OPENING = 280, CLOSING = 380, LIMIT = 2600; // if nobody comes after all, it shuts by itself
-export function openDoor(e, now) { const a = ajar(e, now); e.open = now - a * OPENING; e.shut = now + LIMIT; }
+// Returns when and where a drawbridge hits the ground, if this call sets one falling.
+export function openDoor(e, now) { const a = ajar(e, now), d = DOORS[e.k]; e.open = now - a * OPENING; e.shut = now + LIMIT; return d?.how === 'bridge' && a < 0.6 ? { x: e.x + d.x, y: e.y + d.base + (d.base - d.top) * 0.62, w: d.w * 1.12, t0: now + (1 - a) * OPENING - 30 } : null; }
+// Dust knocked up when the bridge lands: it rolls out from the front edge and both sides, rises a little and thins away.
+export function puff(g, f, p) {
+  const out = 1 - (1 - p) ** 3;
+  for (let i = 0; i < 26; i++) {
+    const r = i * 0.618 % 1, u = i / 25 * 2 - 1, side = Math.abs(u) > 0.72, s = Math.sign(u), sx = side ? s * f.w : u / 0.72 * f.w, sy = side ? -(Math.abs(u) - 0.72) / 0.28 * 0.62 : 0;
+    const x = f.x + sx + (side ? s * (0.22 + r * 0.42) : u * 0.55) * out, y = f.y + sy + (side ? 0.05 : 0.1 + r * 0.24) * out - (0.1 + r * 0.3) * p, R = (0.13 + r * 0.12) * (0.7 + out * 1.5), q = Math.min(1, p * 9) * (1 - p) ** 1.1 * (0.5 + r * 0.16);
+    const b = g.createRadialGradient(x, y, 0, x, y, R); b.addColorStop(0, `rgba(226,210,182,${q})`); b.addColorStop(0.55, `rgba(204,184,152,${q * 0.62})`); b.addColorStop(1, 'rgba(180,160,130,0)'); g.fillStyle = b; g.fillRect(x - R, y - R, R * 2, R * 2);
+  }
+  for (let i = 0; i < 9; i++) { const u = i / 8 * 2 - 1, h = 0.22 + i * 0.37 % 1 * 0.3; g.fillStyle = `rgba(104,84,60,${1 - p * p})`; g.beginPath(); g.arc(f.x + u * (f.w + out * 0.5), f.y + out * (0.08 + i * 0.29 % 1 * 0.3) - Math.sin(Math.min(1, p * 1.7) * 3.14) * h, 0.022 + i % 3 * 0.01, 0, 7); g.fill(); } // grit
+}
 export const shutDoor = (e, at) => { if (e.open) e.shut = at; };
 // How far open it is, 0 to 1.
 export function ajar(e, now) { if (!e.open) return 0; const a = Math.min(1, (now - e.open) / OPENING) * (1 - Math.max(0, Math.min(1, (now - e.shut) / CLOSING))); if (now > e.shut + CLOSING) e.open = 0; return Math.max(0, a * a * (3 - 2 * a)); }

@@ -9,7 +9,7 @@ import { badge, badgeAt } from './rank.js';
 import { kitOf, buildingSprite, livePicture, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
 import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
-import { doorOf, openDoor, shutDoor, doorLight, drawDoor } from './doors.js';
+import { doorOf, openDoor, shutDoor, doorLight, drawDoor, puff } from './doors.js';
 import { HEARTH } from './homely.js';
 import { enliven } from './alive.js';
 import { FLIGHT, along, arrow, burning } from './blaze.js';
@@ -17,7 +17,7 @@ import { taller } from './stages.js';
 import { rooftop, lookout, loose } from './rooftop.js';
 import { FORGE } from './art.js';
 import { spellShot, spellBurst } from './gear.js';
-import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, armSprite, handSprite, shieldSprite, ammoSprite } from './figures.js';
+import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, armSprite, handSprite, wheelSprite, shieldSprite, ammoSprite } from './figures.js';
 
 export class World {
   constructor(map, my) {
@@ -70,8 +70,8 @@ export class World {
       else if (v[0] === 'boom') this.fx.push({ t: 'boom', x: v[1], y: v[2], c: v[3], t0: now, d: 0.5 });
       else if (v[0] === 'ready') { // someone new: they run out of the door they were trained behind
         let u = null, b = null, ud = 0.8, bd = 3.5; for (const e of this.ents.values()) { if (e.u) { const d = Math.hypot(e.x - v[1], e.y - v[2]); if (e.born === now && e.o === v[3] && d < ud) { ud = d; u = e; } } else if (BUILDINGS[e.k].trains && e.prog === 100) { const d = Math.hypot(e.x + e.s / 2 - v[1], e.y + e.s - v[2]); if (d < bd) { bd = d; b = e; } } }
-        if (b) { if (!b.open) openDoor(b, now); shutDoor(b, now + 750); if (u) u.door = { x: b.x + (doorOf(b.k)?.x ?? b.s / 2), y: b.y + b.s + 0.02, t0: now }; } }
-      else if (v[0] === 'door') { const b = this.ents.get(v[1]); if (b) openDoor(b, now); } // a second before anyone comes out
+        if (b) { if (!b.open) this.thump(openDoor(b, now)); shutDoor(b, now + 750); if (u) u.door = { x: b.x + (doorOf(b.k)?.x ?? b.s / 2), y: b.y + b.s + 0.02, t0: now }; } }
+      else if (v[0] === 'door') { const b = this.ents.get(v[1]); if (b) this.thump(openDoor(b, now)); } // a second before anyone comes out
       else if (v[0] === 'built') this.fx.push({ t: 'ring', x: v[1], y: v[2], c: '#ffd890', t0: now, d: 0.6 });
     }
   }
@@ -216,7 +216,7 @@ export class World {
       list.push({ y: y + 0.75, sp: k === TREE ? treeSprite(v % 9 < 6 ? v % 3 : v % 9 === 6 ? 3 : 4) : k === GOLD ? goldSprite(0) : k === ELIXIR ? elixirSprite() : rockSprite(v % 3 ? 1 : 0), x: x + 0.5 + (k === TREE ? (v % 7 - 3) * 0.05 : 0), sc: k === TREE ? 0.85 + (v % 11) * 0.03 : 1, tree: k === TREE && y * N + x });
     }
     for (const e of this.ents.values()) {
-      if (e.u) { const f = Math.min(1.15, (now - e.t0) / 100); e.rx = e.px + (e.x - e.px) * f; e.ry = e.py + (e.y - e.py) * f; e.lx = e.rx; e.ly = e.ry;
+      if (e.u) { const f = Math.min(1.15, (now - e.t0) / 100); e.rx = e.px + (e.x - e.px) * f; e.ry = e.py + (e.y - e.py) * f; if (FIG[e.k].wheels) { const dx = e.rx - (e.lx ?? e.rx), dy = e.ry - (e.ly ?? e.ry), d = Math.hypot(dx, dy); e.roll = (e.roll || 0) + (d < 1 ? d : 0) * (dx * e.face < -Math.abs(dy) ? -1 : 1) / size(e.k); } e.lx = e.rx; e.ly = e.ry; // wheels turn as far as the ground they cover
         const go = Math.min(1.2, Math.hypot(e.x - e.px, e.y - e.py) * 10 / UNITS[e.k].speed); e.rush = (e.rush || 0) + ((e.moving ? go : 0) - (e.rush || 0)) * Math.min(1, dt * 7); e.gait = (e.gait ?? now / 95) + dt * 1000 / (FIG[e.k].hoof ? 75 : e.k === 'ghoul' ? 70 : 95) * (0.4 + 0.6 * e.rush); // legs keep time with the ground, and a runner leans into it
         if (e.door) { const p = (now - e.door.t0) / 620; if (p >= 1) e.door = null; else { const q = p * p * (3 - 2 * p); e.rx = e.door.x + (e.rx - e.door.x) * q; e.ry = e.door.y + (e.ry - e.door.y) * q; e.moving = true; } } }
       if (e.men) this.march(e, now, dt);
@@ -282,7 +282,7 @@ export class World {
       const { rx, ry, parry, hurt, hp, max } = e; e.rx += e.bx || 0; e.ry += e.by || 0; e.solo = 1; e.hurt = e.sting; e.hp = e.own; e.max = 1; if (e.pby) e.parry = 0; this.figure(g, e, now); Object.assign(e, { rx, ry, parry, hurt, hp, max, solo: 0 }); return; }
     const s = size(e.k), b = alpha(e.k) ? 1.14 : 1; g.save(); g.translate(e.rx, e.ry); g.scale(s * b, s); g.translate(-e.rx, -e.ry); (this.crowd && e.men || e.ice > 0.03 && (e.men || e.o < 0)) && !(now - e.parry < 400) ? this.leader(g, e, now) : this.unit(g, e, now); g.restore(); }
   unit(g, e, now) {
-    const f = FIG[e.k], a = e.swing ? (now - e.swing) / 1000 / f.t : 1, how = style(e.k, e.id, e.o), walk = e.moving ? Math.sin((e.gait ?? now / (f.hoof ? 75 : 95)) + e.ph) : 0, glee = f.hand && e.moving && a >= 1, breath = e.moving ? Math.abs(walk) * bounce(e.k) : Math.sin(now / 600 + e.ph) * 0.012;
+    const f = FIG[e.k], a = e.swing ? (now - e.swing) / 1000 / f.t : 1, how = style(e.k, e.id, e.o), walk = e.moving ? Math.sin((e.gait ?? now / (f.hoof ? 75 : 95)) + e.ph) : 0, glee = f.hand && e.moving && a >= 1, breath = f.wheels ? Math.abs(Math.sin((e.roll || 0) * 8)) * 0.013 : e.moving ? Math.abs(walk) * bounce(e.k) : Math.sin(now / 600 + e.ph) * 0.012;
     const m = a < 1 ? MOVES[how](a) : REST, [turn, push, lift = 0] = m, team = e.o;
     const seen = (e.vis ?? 1) * (e.door ? Math.min(1, (now - e.door.t0) / 150) : 1); if (seen < 0.03) return; // out in the dark: only what glows is drawn, later, over the night
     if (e.cast > 0.06) { const L = f.big ? 1.5 : f.hoof || f.wide ? 1.15 : 0.8; g.save(); g.translate(e.rx, e.ry); g.rotate(e.castA); g.fillStyle = `rgba(0,0,0,${0.5 * e.cast * seen})`; g.beginPath(); g.ellipse(L * 0.62, 0, L * 0.72, f.big || f.hoof ? 0.24 : 0.14, 0, 0, 7); g.fill(); g.restore(); }
@@ -297,7 +297,8 @@ export class World {
     const wave = glee ? handSprite(e.k, team, e.id) : null, beat = glee ? Math.cos((e.gait ?? now / 95) + e.ph) : 0, up2 = (x, y, turn2) => { g.save(); g.translate(x, y); g.rotate(turn2); put(g, wave, 0, 0); g.restore(); }; if (wave) { up2(-0.13, -0.5, -0.32 + walk * 0.32); up2(0.13, -0.48, 0.62 + beat * 0.24); } // ghouls run with both arms in the air, for the joy of it
     const torso = bodySprite(e.k, team, e.id, bad, chief && !e.plain); const pin = () => { if (chief && !e.plain) put(g, badge(e.k), ...badgeAt(e.k)); }; put(g, torso, 0, 0);
     const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) put(g, sh, 0, 0); if (!up) pin();
-    const [ax, ay] = f.at; g.save(); g.translate(ax, ay); g.rotate(turn + (e.moving ? walk * 0.05 : 0)); g.translate(-ax, -ay);
+    if (e.roll) for (const [x, y, r] of f.wheels) { g.save(); g.translate(x, y); g.rotate(e.roll / r); put(g, wheelSprite(r), 0, 0); g.restore(); }
+    const [ax, ay] = f.at; g.save(); g.translate(ax, ay); g.rotate(turn + (f.wheels ? Math.sin((e.roll || 0) * 5) * 0.012 : e.moving ? walk * 0.05 : 0)); g.translate(-ax, -ay);
     if (how === 'thrust' || how === 'lance') g.translate(m[3] || 0, 0); else if (how === 'bolt') g.translate(m[3] || 0, 0);
     if (f.bow) { // the string, and the next arrow once it is drawn
       const [x, y, r] = bowAt(e.k, team, e.id), bx = x + Math.cos(1.25) * r, by = Math.sin(1.25) * r, pull = a < 1 && a > 0.35 ? (a - 0.35) / 0.65 * 0.2 : a < 0.2 ? Math.sin(a * 60) * 0.02 : 0; g.strokeStyle = '#e6e0d0'; g.lineWidth = 0.02; g.beginPath(); g.moveTo(bx, y - by); g.lineTo(bx - pull, y); g.lineTo(bx, y + by); g.stroke();
@@ -370,7 +371,8 @@ export class World {
         else if (f.gem) spellShot(g, f.gem, f.tint || GLOW[k], x, y, a, now, x0, y0); else if (k && k < 4) { g.fillStyle = `rgba(${f.tint || GLOW[k]},.45)`; g.beginPath(); g.arc(x, y, 0.28, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 0.1, 0, 7); g.fill(); }
         else { const L = k === 5 ? 0.9 : 0.4; g.strokeStyle = '#efe4c6'; g.lineWidth = k === 5 ? 0.1 : 0.05; g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(a) * L, y - Math.sin(a) * L); g.stroke(); if (!k) { g.strokeStyle = f.dark ? '#3a383e' : '#d8574a'; g.lineWidth = 0.1; g.beginPath(); g.moveTo(x - Math.cos(a) * L * 0.72, y - Math.sin(a) * L * 0.72); g.lineTo(x - Math.cos(a) * L, y - Math.sin(a) * L); g.stroke(); } }
       } else if (f.t === 'dirt') { g.fillStyle = `rgba(92,72,50,${1 - p})`; for (let i = 0; i < 14; i++) { const w = i * 2.4, q = (0.4 + i % 5 * 0.16) * p; g.beginPath(); g.arc(f.x + Math.cos(w) * q * 1.5, f.y + Math.sin(w) * q * 0.7 - Math.sin(p * 3.14) * (0.3 + i % 4 * 0.2), 0.05 + i % 3 * 0.02, 0, 7); g.fill(); } g.fillStyle = `rgba(150,132,108,${0.35 * (1 - p)})`; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(f.x + Math.cos(i * 1.26) * p * 0.8, f.y - p * 0.25 + Math.sin(i * 1.26) * p * 0.35, 0.18 + p * 0.25, 0, 7); g.fill(); }
-      } else if (f.t === 'bomb') { const s = (now - f.t0) / 1000; if (s < FALL) falling(g, f.x, f.y, s / FALL, now); else { if (!f.hit) { f.hit = 1; this.shake = Math.max(this.shake, 0.35); } burst(g, f.x, f.y, 2.8, (s - FALL) / (f.d - FALL)); }
+      } else if (f.t === 'puff') puff(g, f, p);
+      else if (f.t === 'bomb') { const s = (now - f.t0) / 1000; if (s < FALL) falling(g, f.x, f.y, s / FALL, now); else { if (!f.hit) { f.hit = 1; this.shake = Math.max(this.shake, 0.35); } burst(g, f.x, f.y, 2.8, (s - FALL) / (f.d - FALL)); }
       } else if (f.t === 'drop') { // a potion bottle tumbles out of the sky and bursts
         const q = Math.min(1, p * 1.15 / 0.8), b = Math.max(0, (p * 1.15 - 0.8) / 0.35), up = (1 - q * q) * 5; if (!b) {
           g.fillStyle = `rgba(0,0,0,${0.35 * q})`; g.beginPath(); g.ellipse(f.x, f.y + 0.05, 0.26 * q, 0.1 * q, 0, 0, 7); g.fill();
@@ -385,8 +387,13 @@ export class World {
       else { g.globalAlpha = 1 - p; g.strokeStyle = f.c; g.lineWidth = 0.08; g.beginPath(); g.ellipse(f.x, f.y, 0.2 + p * 0.5, 0.1 + p * 0.25, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
     }
   }
+  thump(at) { if (at) this.fx.push({ t: 'puff', ...at, d: 1.1 }); } // the drawbridge lands
   // Everything that gives light this frame: [x, y, radius, strength, colour, glow]. Then how well lit each figure is.
   findLights(now, dt) {
+    // The more of them stand together, the further their light reaches, just as bright: one collector 1.3, a squad 1.5, a small army 2 and more.
+    const own = []; for (const e of this.ents.values()) if (e.u && e.o >= 0) { e.heads = 1; for (const m of e.men || []) if (m.on) e.heads++; own.push(e); }
+    for (const e of own) { let n = 0; for (const o of own) { const d = Math.hypot(e.rx - o.rx, e.ry - o.ry); if (d < 6) n += o.heads * Math.min(1, (6 - d) / 3); } const to = Math.min(2.8, 1.1 + 0.2 * Math.sqrt(n)); e.reach = e.reach ? e.reach + (to - e.reach) * Math.min(1, dt * 2.5) : to; }
+    const reach = e => e.reach || 1.3;
     const L = this.lamps = [], fl = (e, k = 1) => 1 + (Math.sin(now / 90 + e.ph) * 0.5 + Math.sin(now / 37 + e.ph * 2.3) * 0.3 + Math.sin(now / 410 + e.ph) * 0.7) * 0.035 * k;
     for (const e of this.ents.values()) {
       if (e.u) { // on fire: it takes hold when the arrow lands, lights up the ground around, then dies down
@@ -397,7 +404,7 @@ export class World {
           if ((e.swing && now - e.swing < 400 && e.k !== 'worker' && e.k !== 'nurse') || now - e.hurt < 400) e.fought = now;
           const busy = e.fought && now - e.fought < 2200, was = e.busy; e.busy = busy; if (was && !busy) { e.relit = now; if (this.dark > 0.5) this.lit.push(e); }
           const flare = e.relit && now - e.relit < 700 ? Math.sin((now - e.relit) / 700 * Math.PI) * 0.45 : 0; e.torch = (e.torch ?? 1) + ((busy ? (e.k === 'mage' || e.k === 'warlock' ? 0.78 : 0.38) : 1) - (e.torch ?? 1)) * Math.min(1, dt * (busy ? 9 : 5)); const q = e.torch + flare;
-          L.push([e.rx, e.ry - 0.3, 1.75 * (0.3 + 0.7 * q) * fl(TOGETHER, 1), 0.35 + 0.4 * Math.min(1, q), spellLight(e) || '255,165,80', (spellLight(e) ? 0.4 : 0.24) * q, 1.9]); } else if (e.k === 'lich') L.push([e.rx + e.face * 0.7, e.ry - 1.4, 4 * fl(e), 0.85, '60,230,190', 0.45]); continue; }
+          L.push([e.rx, e.ry - 0.3, 1.75 * reach(e) * (0.3 + 0.7 * q) * fl(TOGETHER, 1), 0.35 + 0.4 * Math.min(1, q), spellLight(e) || '255,165,80', (spellLight(e) ? 0.4 : 0.24) * q, 1.9 * reach(e)]); } else if (e.k === 'lich') L.push([e.rx + e.face * 0.7, e.ry - 1.4, 4 * fl(e), 0.85, '60,230,190', 0.45]); continue; }
       if (e.k === 'workshop' && e.prog === 100) { L.push([e.x + 2.52, e.y + 2.7, 2.4 * fl(e, 2.4), 0.9, '255,110,35', 0.17]); }
       if (e.open) { const l = doorLight(e, now); if (l) L.push(l); }
       const r = e.prog < 100 ? 2 : torch(e) ? 1.9 : BUILDINGS[e.k].light * (e.k === 'keep' ? 0.72 : e.s > 1 ? 0.78 : 0.52), mid = e.s / 2; if (r) L.push([e.x + mid, e.y + mid + (e.s > 1 ? 0.35 : -0.2), r * fl(e, e.s === 1 ? 1.8 : 1), 1, (e.k === 'auto' ? rig(this.t[e.y * N + e.x]).lamp : LAMP[e.k]) || '255,150,70', e.prog < 100 ? 0.12 : e.s > 1 ? 0.27 : 0.17]);
