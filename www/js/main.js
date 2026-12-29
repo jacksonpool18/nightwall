@@ -1,7 +1,7 @@
 import { rig } from './rigs.js';
 import { hosted, keepFresh, checkNew } from './install.js';
 import { SERVER, VERSION } from './config.js';
-import { OMENS, OMEN_KEYS, priceOf, RIG, SPELL_KEYS, NIGHTS, GUARDS, N, KINDS, UNITS, BUILDINGS, TECH, TECH_KEYS, TECH_MAX, techStat, SPELLS, DAY, NIGHT, isResource, SIDES, sideAngle, edgePoint, Sim, scrap, breakable, salvage, GOLD, ELIXIR, SQUAD, chiefCost } from './sim.js';
+import { WORKS, WORK_KEYS, WORK_MAX, WORK_TIME, CREWS, nextCrew, OMENS, OMEN_KEYS, priceOf, RIG, SPELL_KEYS, NIGHTS, GUARDS, N, KINDS, UNITS, BUILDINGS, TECH, TECH_KEYS, TECH_MAX, techStat, SPELLS, DAY, NIGHT, isResource, SIDES, sideAngle, edgePoint, Sim, scrap, breakable, salvage, GOLD, ELIXIR, SQUAD, chiefCost } from './sim.js';
 import { World } from './render.js';
 import { Reel } from './reel.js';
 import { Tutorial } from './tutorial.js';
@@ -51,12 +51,28 @@ function home() {
     ${fresh ? '<button class="big go" data-a="tutorial">New here? Learn to play (2 min)</button>' : ''}<button class="big ${fresh ? '' : 'go'}" data-a="campaign">Campaign</button><button class="big ${fresh ? '' : 'go'}" data-a="free">Free play</button><div class="pair">${hosted && !SERVER ? '' : '<button class="big" data-a="online">Play online</button>'}${fresh ? touch ? '<button class="big" data-a="flip">Rotate the game</button>' : '' : '<button class="big" data-a="tutorial">Tutorial (2 min)</button>'}</div>${touch && !fresh ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}`);
   menu.insertAdjacentHTML('beforeend', `<small class="version">Version ${VERSION}</small><div class="corner">${road.purse()}<button data-a="wardrobe" aria-label="Wardrobe"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 9.2a3.6 3.6 0 1 1 5 3.2c-1 .5-1.6 1-1.6 2.3L28 22.6c1.5 1 .9 2.9-.9 2.9H4.9c-1.800 0-2.400-1.900-.9-2.900L16 14.700"/></svg><span>Wardrobe</span></button></div>`);
 }
-const LEVEL = { beginner: 'Beginner', easy: 'Easy', normal: 'Medium', hard: 'Hard' };
+const LEVEL = { beginner: 'Beginner', easy: 'Easy', normal: 'Medium', hard: 'Hard', brutal: 'Extra hard', doom: 'Impossible' };
+const ABOUT = { beginner: 'Few monsters, soft hits, longer days', easy: 'Smaller waves', normal: 'The full waves', hard: 'Huge waves', brutal: 'Even bigger waves', doom: 'You will probably lose' };
+// One slider with a stop for each difficulty. Only the chosen one is spelled out, so there is room for more on a small phone.
+const dial = () => `<div class="dial"><div class="top"><b></b><span></span></div><div class="slide" role="slider" tabindex="0" aria-label="Difficulty" aria-valuemin="0" aria-valuemax="${Object.keys(LEVEL).length - 1}">${Object.keys(LEVEL).map((_, i, l) => `<s style="--at:${i / (l.length - 1)}"></s>`).join('')}<u></u></div><p class="odds"></p></div>`;
+function wireDial(pays) {
+  const box = menu.querySelector('.dial'), el = box.querySelector('.slide'), ks = Object.keys(LEVEL), last = ks.length - 1; let held = null;
+  const draw = () => {
+    const i = ks.indexOf(level), P = road.PRIZE[level], [n, won] = road.save.tally[level], best = road.save.best[level]; el.style.setProperty('--v', i / last); el.setAttribute('aria-valuenow', i); el.setAttribute('aria-valuetext', LEVEL[level]); box.dataset.v = level;
+    box.querySelector('b').textContent = LEVEL[level]; box.querySelector('.top span').textContent = ABOUT[level];
+    box.querySelector('.odds').innerHTML = pays ? `<span>Win rate</span><strong>${road.ODDS[level]}%</strong><small>roughly, in our tests</small><span>Yours</span><strong>${n ? Math.round(won / n * 100) + '%' : '-'}</strong><small>${n ? `${won} of ${n} game${n > 1 ? 's' : ''}` : 'no games yet'}</small><span>Silver</span><strong><em></em>${P.first}</strong><small>night 1, then ${P.more} more each${best ? `. Best: ${best} night${best > 1 ? 's' : ''}` : ''}</small>` : '';
+  };
+  const go = i => { const k = ks[Math.max(0, Math.min(last, i))]; if (k === level) return; level = k; store.set('level', level); play('tap'); draw(); };
+  const drag = e => { const b = el.getBoundingClientRect(), len = turned ? b.height : b.width, d = turned ? e.clientY - b.top : e.clientX - b.left; go(Math.round((d - 16) / (len - 32) * last)); };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held = e.pointerId; try { el.setPointerCapture(held); } catch { /* lifted already */ } drag(e); });
+  el.addEventListener('pointermove', e => { if (e.pointerId === held) drag(e); });
+  for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { held = null; });
+  el.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); go(ks.indexOf(level) + d); } }); draw();
+}
 function free() {
   game = null; hud.hidden = true; if (!world?.still) world = scene();
-  show(`<h2>Free play</h2><p>Every building is unlocked and the nights never end. Each one you survive pays silver right away, and every night pays more than the last.</p>
-    <div class="seg tall" role="group" aria-label="Difficulty">${Object.keys(LEVEL).map(l => `<button data-a="level" data-v="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL[l]}<span class="silver">Night 1: <em></em>${road.PRIZE[l].first}</span></button>`).join('')}</div><p>${`${level === 'beginner' ? 'Few monsters, gentler hits and longer days. ' : ''}Each night after that pays <span class="silver"><em></em>${road.PRIZE[level].more}</span> more.${road.save.best[level] ? ` Your best: ${road.save.best[level]} night${road.save.best[level] > 1 ? 's' : ''}.` : ''}`}</p>
-    <button class="big go" data-a="solo">Play</button><button class="big" data-a="home">Back</button>`);
+  show(`<h2>Free play</h2><p>Every building is unlocked and the nights never end. Hold out for ${NIGHTS} to count it as a win.</p>${dial()}
+    <div class="pair"><button class="big" data-a="home">Back</button><button class="big go" data-a="solo">Play</button></div>`); wireDial(true);
 }
 // Screens that fill the stage. Their long parts are dragged by our own code, because a phone
 // does not scroll the right way inside a stage that is turned on its side.
@@ -82,15 +98,15 @@ function dragScroll(el, across) {
   if (across) el.addEventListener('wheel', e => { el.scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); }, { passive: false });
 }
 function how() {
-  show(`<h2>How to play</h2><p>Left thumb moves the view. The bar along the bottom picks your units, builds and trains, so you never have to hunt for anyone.</p><p>Tap Select all for your whole army. Attack goes for the closest enemy or your rally point. Defend guards the main fort or your rally point. Tap your keep to set that point. You can also tap any spot or enemy yourself.</p><p>Pick your collectors, use the two handles to split them between gold, wood and elixir, then tap Collect. Mages and warlocks are paid for with elixir, from the pink springs. Auto collectors gather by themselves: place one on gold for a drill, on trees for a sawmill, or on elixir for a pump. Each gathers 250, then wears out, and monsters leave it alone.</p><p>In free play you pick a bonus after every third night. In the campaign, one late night is a surprise: fog, a blood moon, or a single kind of monster.</p><p>Ready early? Tap the moon next to the clock twice to skip the rest of the day.</p><p>On the map, blue blips are you, green are friends, red are monsters. Everyone can walk through trees, and building on them clears them. Demolish removes trees, ore and your own buildings, and gives materials back. Red edges show where the next attack comes from. A lure lantern draws nearby monsters to it.</p><p>A medical tent gives you nurses and medipacks. A spell altar gives you five spells. Tap one to see what it does, then tap where to drop it, or tap the X under it to put it away.</p><button class="big" data-a="back">Back</button>`, true);
+  show(`<h2>How to play</h2><p>Left thumb moves the view. The bar along the bottom picks your units, builds and trains, so you never have to hunt for anyone.</p><p>Tap Select all for your whole army. Attack goes for the closest enemy or your rally point. Defend guards the main fort or your rally point. Tap your keep to set that point. You can also tap any spot or enemy yourself.</p><p>Pick your collectors, use the two handles to split them between gold, wood and elixir, then tap Collect. Mages and warlocks are paid for with elixir, from the pink springs. Auto collectors gather by themselves: place one on gold for a drill, on trees for a sawmill, or on elixir for a pump. Each gathers 250, then wears out, and monsters leave it alone.</p><p>In free play you pick a bonus after every third night. In the campaign, one late night is a surprise: fog, a blood moon, or a single kind of monster.</p><p>Tap Upgrade for things that help your whole base: a stronger keep, walls and towers, faster collectors, builders and training, and more room. Tap a single tower to add a second archer or mage, then fire or frost.</p><p>Ready early? Tap the moon next to the clock twice to skip the rest of the day.</p><p>On the map, blue blips are you, green are friends, red are monsters. Everyone can walk through trees, and building on them clears them. Demolish removes trees, ore and your own buildings, and gives materials back. Red edges show where the next attack comes from. A lure lantern draws nearby monsters to it.</p><p>A medical tent gives you nurses and medipacks. A spell altar gives you five spells. Tap one to see what it does, then tap where to drop it, or tap the X under it to put it away.</p><button class="big" data-a="back">Back</button>`, true);
 }
 function online(err = '') {
   const srv = store.get('server', '') || defaultServer();
   show(`<h2>Play online</h2>${err ? `<p class="err">${esc(err)}</p>` : '<p>Up to four players defend one keep.</p>'}
     <label for="nm">Your name</label><input id="nm" maxlength="14" autocomplete="off" value="${esc(store.get('name', ''))}">
     ${defaultServer() && !err ? '' : `<label for="sv">Game server address</label><input id="sv" autocomplete="off" autocapitalize="off" placeholder="wss://" value="${esc(srv)}">`}
-    <div class="seg" role="group" aria-label="Difficulty">${Object.keys(LEVEL).map(l => `<button data-a="hostLevel" data-v="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL[l]}</button>`).join('')}</div><button class="big go" data-a="host">Start a new game</button>
-    <div class="pair"><input id="cd" maxlength="4" placeholder="Code" aria-label="Game code" autocomplete="off" autocapitalize="characters"><button class="big" data-a="join">Join a friend</button></div><button class="big" data-a="home">Back</button>`);
+    ${dial()}<div class="pair"><button class="big" data-a="home">Back</button><button class="big go" data-a="host">New game</button></div>
+    <div class="pair"><input id="cd" maxlength="4" placeholder="Code" aria-label="Game code" autocomplete="off" autocapitalize="characters"><button class="big" data-a="join">Join a friend</button></div>`); wireDial(false);
 }
 function lobby(m) {
   if (m.started) return;
@@ -174,8 +190,8 @@ function results(o) {
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled || dragged) return; wake(); play('tap'); if (closet.act[b.dataset.a]) { closet.act[b.dataset.a](b.dataset); return wardrobe(); }
   ({ home, free, campaign, shop, boons, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
-    march: () => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }, gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, hostLevel: () => { level = b.dataset.v; store.set('level', level); for (const x of menu.querySelectorAll('.seg button')) x.classList.toggle('on', x === b); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); },
-    level: () => { level = b.dataset.v; store.set('level', level); free(); }, sounds, unpause: () => (game ? paused() : home()),
+    march: () => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }, gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); },
+    sounds, unpause: () => (game ? paused() : home()),
     host: () => connect({ j: 'create' }), join: () => { const c = $('cd').value.trim().toUpperCase(); c.length === 4 ? connect({ j: 'join', code: c }) : $('cd').focus(); }, begin: () => game.send({ j: 'start' }) })[b.dataset.a]();
 });
 
@@ -230,7 +246,7 @@ function onSnap(s) {
   strides(now);
   for (const v of s.ev) {
     if (v[0] === 'msg') { if (v[1] === world.my) { say(v[2], !/ready$/.test(v[2])); play(/ready$/.test(v[2]) ? 'built' : 'no'); } }
-    else if (v[0] === 'night') { if (v[2]) say(OMENS[OMEN_KEYS[v[2] - 1]], true); else say(!s.of && v[1] % NIGHTS === 0 ? `Night ${v[1]}. The Lich King rides.` : v[1] === s.of ? `The last night. ${{ lich: 'The Lich King rides.', behemoth: game.mission?.guard ? 'Three giant behemoths are coming.' : 'A giant behemoth is coming.' }[boss()] || 'Hold until dawn.'}` : `Night ${v[1]} falls`, true); play('night'); }
+    else if (v[0] === 'night') { if (game.endless && v[1] === 1) road.began(game.level); if (v[2]) say(OMENS[OMEN_KEYS[v[2] - 1]], true); else say(!s.of && v[1] % NIGHTS === 0 ? `Night ${v[1]}. The Lich King rides.` : v[1] === s.of ? `The last night. ${{ lich: 'The Lich King rides.', behemoth: game.mission?.guard ? 'Three giant behemoths are coming.' : 'A giant behemoth is coming.' }[boss()] || 'Hold until dawn.'}` : `Night ${v[1]} falls`, true); play('night'); }
     else if (v[0] === 'dawn') { if (game.endless) { const [n, record] = road.dawn(game.level, v[1]); game.won = (game.won || 0) + n; game.record ||= record && v[1] > 1; say(`Night ${v[1]} survived: +${n} silver`); } else { say(`Dawn. ${s.of - v[1]} night${s.of - v[1] > 1 ? 's' : ''} to go.`); if (game.mission?.omen?.night === v[1] + 1) say('The air feels strange. Tonight pays 1.5 times.'); } play('dawn'); }
     else if (v[0] === 'alert') { world.pings.push({ x: v[1], y: v[2], t0: now }); const [x, y] = world.toScreen(v[1], v[2]); if (x < 0 || y < 0 || x > W || y > H) say('We are under attack', true); play('alert'); }
     else if (v[0] === 'ready') { if (v[3] === world.my) { const [sx, sy] = world.toScreen(v[1], v[2]), near = sx > 0 && sy > 0 && sx < W && sy < H; play('march', near ? 1 : 0.55, near ? (sx / W - 0.5) * 1.3 : 0); } }
@@ -348,7 +364,8 @@ const act = {
   idle() { const l = mine(e => e.k === 'worker' && e.idle); if (!l.length) return; const i = l.findIndex(e => world.sel.has(e.id)), e = l[(i + 1) % l.length]; choose([e]); look([e]); },
   // Bar: first tap picks them, a second tap goes to them.
   army() { group(army()); }, kind(k) { group(mine(e => e.k === k)); },
-  menu(m) { const was = mode; choose([]); razing = null; placing = null; casting = null; world.aim = null; mode = was === m ? '' : m; }, tab(t) { tab = t; },
+  work(k) { workTip = k; }, unwork() { workTip = ''; }, doWork() { if (workTip === 'roof') { const K = roofNow(); if (K) game.cmd({ t: 'guard', id: K.id }); } else game.cmd({ t: 'work', k: workTip }); workTip = ''; },
+  menu(m) { workTip = ''; const was = mode; choose([]); razing = null; placing = null; casting = null; world.aim = null; mode = was === m ? '' : m; }, tab(t) { tab = t; },
   clear() { choose([]); placing = null; casting = null; world.aim = null; says = []; }, // the X: nothing selected, nothing open
   raze() { if (razing) { razing = null; return; } choose([]); placing = null; casting = null; world.aim = null; razing = { tiles: new Set(), b: new Set() }; },
   razeAll() { razeSum(); if (!razing.tiles.size && !razing.b.size) return; game.cmd({ t: 'raze', tiles: [...razing.tiles], b: [...razing.b] }); razing = { tiles: new Set(), b: new Set() }; play('order'); },
@@ -408,7 +425,7 @@ $('who').addEventListener('pointermove', e => { if (sliding >= 0) slide(e); });
 for (const t of ['pointerup', 'pointercancel']) $('who').addEventListener(t, () => { sliding = -1; });
 $('who').addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key], k = e.target.dataset?.h; if (d && k) { e.preventDefault(); e.stopPropagation(); const c = split(world.sel.size); setCut(+k, (+k ? c.gold + c.wood : c.gold) + d); } });
 $('pause').addEventListener('click', () => { wake(); paused(); });
-const btn = (a, k, d, poor) => `<button data-a="${a}" data-k="${k}" class="${poor ? 'poor' : ''}" aria-label="${d.name}" title="${d.name}${d.info ? '. ' + d.info : ''}" style="background-image:url(${icon(k)})"><span>${d.short || d.name}<br>${d.cost[0] ? `<i>${d.cost[0]}</i>` : ''}${d.cost[1] ? `<i style="color:#d0a478">${d.cost[1]}</i>` : ''}${d.cost[2] ? `<i style="color:#f59be8">${d.cost[2]}</i>` : ''}</span>${a === 'train' || a === 'research' ? `<u data-p="${k}"></u>` : ''}</button>`;
+const btn = (a, k, d, poor) => `<button data-a="${a}" data-k="${k}" class="${poor ? 'poor' : ''}" aria-label="${d.name}" title="${d.name}${d.info ? '. ' + d.info : ''}" style="background-image:url(${icon(k === 'roof' ? 'ballista' : d.icon || k)})"><span>${d.short || d.name}<br>${d.cost[0] ? `<i>${d.cost[0]}</i>` : ''}${d.cost[1] ? `<i style="color:#d0a478">${d.cost[1]}</i>` : ''}${d.cost[2] ? `<i style="color:#f59be8">${d.cost[2]}</i>` : ''}</span>${a === 'train' || a === 'research' ? `<u data-p="${k}"></u>` : ''}</button>`;
 const txt = (a, t, c = '') => `<button data-a="${a}" class="txt ${c}"><span>${t}</span></button>`;
 // An auto collector goes by what it stands on.
 const named = (k, x, y) => BUILDINGS[k].auto ? { ...BUILDINGS[k], ...RIG[world.t[y * N + x]] } : { ...BUILDINGS[k], cost: priceOf(k, world.s?.half) };
@@ -426,6 +443,19 @@ function tip(one) {
   }
   if (h !== tipKey) { tipKey = h; $('tip').innerHTML = h; }
 }
+// The Upgrades screen: things that make the whole base better, wherever the camera is. A tap explains, a second one buys.
+let workTip = '';
+const roofNow = () => [...world.ents.values()].find(e => e.k === 'keep');
+function worksCard(poor) {
+  const wk = world.s.wk, K = roofNow(), g = K && nextCrew('keep', K.guard), at = k => wk[WORK_KEYS.indexOf(k)];
+  if (workTip === 'roof' && g && !K.fit) return [about(g, 1, poor(g) ? '<i class="warn">Not enough yet</i>' : ''), txt('unwork', 'Back') + (poor(g) ? '' : txt('doWork', 'Upgrade', 'yes')), 2];
+  if (WORKS[workTip]) {
+    const d = WORKS[workTip], [lv, busy] = at(workTip), say = v => d.add ? `+${d.add * v}` : `+${Math.round(d.gain * v * 100)}%`;
+    if (!busy && lv < WORK_MAX) { const it = { ...d, cost: d.costs[lv], info: `${d.info} ${lv ? `Now ${say(lv)}, then ${say(lv + 1)}` : say(1)} ${d.stat}.` }; return [about(it, 1, poor(it) ? '<i class="warn">Not enough yet</i>' : `level ${lv + 1} of ${WORK_MAX}`), txt('unwork', 'Back') + (poor(it) ? '' : txt('doWork', 'Upgrade', 'yes')), 2]; }
+  }
+  const h = WORK_KEYS.map(k => { const d = WORKS[k], [lv, busy] = at(k), full = lv >= WORK_MAX, it = { ...d, short: busy ? `${Math.ceil(busy)}s` : `${d.short} ${lv}/${WORK_MAX}`, cost: full || busy ? [0, 0] : d.costs[lv] }; return btn('work', k, it, full || busy || poor(it)); }).join('');
+  return ['<b>Upgrades</b> For your whole base', h + (g ? btn('work', 'roof', { ...g, short: K.fit ? `${Math.ceil(K.fit)}s` : g.short, cost: K.fit ? [0, 0] : g.cost }, K.fit || poor(g)) : ''), 4];
+}
 function buildCard(poor) {
   const have = new Set([...world.ents.values()].filter(e => e.prog === 100).map(e => e.k));
   return Object.entries(BUILDINGS).filter(([k, d]) => k !== 'keep' && !shut(k) && !!(d.def || d.tab) === (tab === 'def')).map(([k]) => [k, named(k, 0, 0)]).map(([k, d]) => btn('build', k, d, poor(d) || (d.needs && !have.has(d.needs)))).join('')
@@ -435,7 +465,7 @@ function bar() { // your whole force along the bottom, one button per kind
   const all = mine(e => e.u), idle = all.filter(e => e.k === 'worker' && e.idle).length, a = all.filter(e => e.k !== 'worker'), on = l => l.length && l.length === world.sel.size && l.every(e => world.sel.has(e.id));
   const t = (act, k, label, num, cls) => `<button data-a="${act}" data-k="${k}" class="txt ${cls} ${num !== '' ? 'num' : ''}"><span>${label}</span>${num !== '' ? `<b>${num}</b>` : ''}</button>`;
   const busy = world.sel.size || mode || placing || razing || rallying || casting;
-  let h = `<button data-a="clear" class="x ${busy ? 'live' : ''}" aria-label="Clear selection and close menus"></button>` + t('menu', 'build', 'Build', '', mode === 'build' ? 'go on' : 'go') + t('menu', 'train', 'Train', '', mode === 'train' ? 'go on' : 'go') + t('raze', '', 'Demolish', '', razing ? 'on' : '') + (idle ? t('idle', '', 'Idle', idle, '') : '') + (a.length ? t('army', '', 'Select all', a.length, on(a) ? 'on' : '') : '');
+  let h = `<button data-a="clear" class="x ${busy ? 'live' : ''}" aria-label="Clear selection and close menus"></button>` + t('menu', 'build', 'Build', '', mode === 'build' ? 'go on' : 'go') + t('menu', 'train', 'Train', '', mode === 'train' ? 'go on' : 'go') + t('menu', 'works', 'Upgrade', '', mode === 'works' ? 'go on' : 'go') + t('raze', '', 'Demolish', '', razing ? 'on' : '') + (idle ? t('idle', '', 'Idle', idle, '') : '') + (a.length ? t('army', '', 'Select all', a.length, on(a) ? 'on' : '') : '');
   for (const k of Object.keys(UNITS)) { const l = all.filter(e => e.k === k); if (l.length) h += `<button data-a="kind" data-k="${k}" class="${l.every(e => world.sel.has(e.id)) ? 'on' : ''}" aria-label="${l.length} ${UNITS[k].name}" style="background-image:url(${icon(k)})"><b>${l.length}</b><span>${UNITS[k].short || UNITS[k].name}</span><u style="width:${Math.ceil(l.reduce((n, e) => n + e.hp, 0) / l.reduce((n, e) => n + e.max, 0) * 20) * 5}%"></u></button>`; }
   if (h !== barKey) { barKey = h; const x = $('bar').scrollLeft; $('bar').innerHTML = h; $('bar').scrollLeft = x; }
 }
@@ -455,7 +485,7 @@ function card() {
   else if (mode === 'train') {
     const have = new Set([...world.ents.values()].filter(e => usable(e) && e.prog === 100).map(e => e.k)), ks = Object.keys(BUILDINGS).filter(b => have.has(b)).flatMap(b => BUILDINGS[b].trains || []);
     who = '<b>Train</b> Pick who joins you'; n = 5; h = ks.map(k => btn('any', k, UNITS[k], poor(UNITS[k]) || p[2] + UNITS[k].supply > p[3])).join('');
-  } else if (mode === 'build') { who = '<b>Build</b> The nearest collector will do it'; n = tab === 'def' ? 4 : 5; h = buildCard(poor); }
+  } else if (mode === 'works') { [who, h, n] = worksCard(poor); } else if (mode === 'build') { who = '<b>Build</b> The nearest collector will do it'; n = tab === 'def' ? 4 : 5; h = buildCard(poor); }
   else if (one && one.u && one.o === world.my) {
     const kinds = {}; for (const e of sel) kinds[e.k] = (kinds[e.k] || 0) + 1; const ks = Object.entries(kinds); who = ks.length > 3 ? `<b>${sel.length} units</b>` : ks.map(([k, c]) => `${c > 1 ? c + ' ' : ''}<b>${c > 1 ? UNITS[k].many || UNITS[k].name + 's' : UNITS[k].name}</b>`).join(', ');
     if (sel.length === 1 && SQUAD[one.k]) { const n = one.up + (one.cap ? 0 : 1); who += one.cap ? ` ${n} left, ${one.due ? 'commander on the way' : 'commander lost'}` : ` ${n} of ${SQUAD[one.k]}`; }
@@ -472,10 +502,11 @@ function card() {
         return next >= TECH_MAX ? btn('research', k, { ...t, short: `${t.short} ${got}/${TECH_MAX}`, cost: [0, 0] }, got >= TECH_MAX) : btn('research', k, { ...t, short: `${t.short} ${got}/${TECH_MAX}`, cost: t.costs[next] }, poor({ cost: t.costs[next] }));
       }).join('');
       const q = one.q.filter(x => x[1] === world.my).length; if (q) { note += `${note ? ', ' : ''}${one.q.length} in line`; h += txt('cancel', 'Undo'); } if (d.trains) h += txt('rally', one.k === 'keep' ? 'Rally point' : 'Rally'); }
+    if (CREWS[one.k] && one.prog === 100) note = [CREWS[one.k][one.guard || 0].note, one.fit ? 'upgrading' : '', note].filter(Boolean).join(', ');
     who = about(d, 1, note);
-    if (one.k === 'keep') { const g = GUARDS[(one.guard || 0) + 1];
+    if (one.prog === 100 && (one.k === 'keep' || CREWS[one.k])) { const g = nextCrew(one.k, one.guard);
       if (ask === 'guard' && g && !one.fit) { who = about(g); h = txt('unask', 'Not now') + (poor(g) ? '' : txt('fitGuard', 'Upgrade', 'yes')); if (poor(g)) who = about(g, 1, '<i class="warn">Not enough yet</i>'); }
-      else if (g && !one.fit) h += btn('guard', one.guard ? 'fire' : 'ballista', g, poor(g)); }
+      else if (g && !one.fit) h += btn('guard', one.k === 'tower' ? one.guard ? 'fire' : 'archer' : one.k === 'spire' ? one.guard ? 'frost' : 'mage' : one.guard ? 'fire' : 'ballista', g, poor(g)); }
     if (one.k === 'wall' && one.o === world.my) h = btn('gate', 'gate', { ...named('gate', 0, 0), short: 'Add gate' }, poor(named('gate', 0, 0))) + h;
     if (one.o === world.my) h += txt('demolish', 'Tear down'); n = d.research ? 4 : Math.max(1, h.split('<button').length - 1);
   } else if (one) who = `<b>${(UNITS[one.k] || BUILDINGS[one.k]).name}</b> ${one.o === -1 ? 'Enemy' : esc(game.names[one.o] || '')}`;

@@ -2,14 +2,14 @@
 import { rig, rigSprite, rigKit } from './rigs.js';
 import { person, hulk, lodged } from './fallen.js';
 import { sprite, cache, shade, skull } from './brush.js';
-import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, sideAngle, edgePoint, FRONT, LURE, crowded } from './sim.js';
+import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, CREWS, crewed, sideAngle, edgePoint, FRONT, LURE, crowded } from './sim.js';
 import { raising } from './raise.js';
 import { kitOf, buildingSprite, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
 import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
 import { doorOf, openDoor, shutDoor, doorLight, drawDoor } from './doors.js';
 import { HEARTH } from './homely.js';
-import { rooftop, loose } from './rooftop.js';
+import { rooftop, lookout, loose } from './rooftop.js';
 import { FORGE } from './art.js';
 import { spellShot, spellBurst } from './gear.js';
 import { FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, armSprite, shieldSprite, ammoSprite } from './figures.js';
@@ -45,6 +45,8 @@ export class World {
     for (const [id, e] of this.ents) if (!seen.has(id)) { if (e.u) { if (!e.cap) this.drop({ ...e, rx: e.rx + (e.bx || 0), ry: e.ry + (e.by || 0) }, now); for (const m of e.men || []) if (m.on) this.drop(m, now, e); } this.ents.delete(id); this.sel.delete(id); }
     for (const v of s.ev) {
       if (v[0] === 'guard') { const b = this.ents.get(v[1]); if (b) { loose(b, v[2], v[3], now); this.volley = b.id; } continue; }
+      if (v[0] === 'crew') { const b = this.ents.get(v[1]); if (b) { loose(b, v[2], v[3], now); this.lit2 = b; } continue; }
+      if (v[0] === 'shot' && this.lit2) { const b = this.lit2; this.lit2 = null; if (b.k === 'tower') { const hot = !!v[6]; this.fx.push({ t: 'shot', a: v, t0: now, d: 0.24, small: hot }); if (hot) this.fx.push({ t: 'boom', x: v[3], y: v[4] + 0.3, c: 5, sm: false, t0: now + 240, d: 0.4 }); continue; } }
       if (v[0] === 'shot' && this.volley) { const b = this.ents.get(this.volley); this.volley = 0; const rain = !v[5]; for (let i = 0; i < (rain ? 3 : 1); i++) this.fx.push({ t: 'shot', a: i ? [0, v[1], v[2], v[3] + Math.sin(i * 2.6 + v[4] * 9) * 0.45, v[4] + Math.cos(i * 2.6 + v[3] * 9) * 0.3, 0] : v, t0: now + i * 50, d: v[7], rain, fire: b.guard > 1 }); continue; }
       if (v[0] === 'shot') { const d = v[7] || (v[5] && v[5] < 4 ? 0.32 : 0.2); const who = v[5] === 1 || v[5] === 3 ? this.swings.find(e => (e.k === 'mage' || e.k === 'warlock') && Math.hypot(e.x - v[1], e.y - 0.5 - v[2]) < 0.4) : null, tint = who && glow(who.k, who.o, who.id) !== FIG[who.k].glow ? glow(who.k, who.o, who.id) : 0, gem = who && gemOf(who.k, who.o, who.id);
         const dark = !v[5] && this.swings.some(e => e.k === 'bones' && Math.hypot(e.x - v[1], e.y - 0.5 - v[2]) < 0.4); // a skeleton's arrow
@@ -238,7 +240,7 @@ export class World {
       const e = this.ents.get(id); if (!e) continue; g.lineWidth = 0.07; g.strokeStyle = '#f3e3b0';
       if (e.u) { const r = e.men ? (FIG[e.k].hoof ? 0.85 : 0.64) : 0.4; g.beginPath(); g.ellipse(e.rx, e.ry, r, r * 0.55, 0, 0, 7); g.stroke(); }
       else { g.strokeRect(e.x - 0.08, e.y - 0.08, e.s + 0.16, e.s + 0.16); if (e.rally) { const [x, y] = e.rally; g.setLineDash([0.25, 0.2]); g.beginPath(); g.moveTo(e.x + e.s / 2, e.y + e.s); g.lineTo(x, y); g.stroke(); g.setLineDash([]); g.beginPath(); g.ellipse(x, y, 0.3, 0.15, 0, 0, 7); g.stroke(); }
-        const r = BUILDINGS[e.k].lure ? LURE : BUILDINGS[e.k].mend || BUILDINGS[e.k].range || e.k === 'keep' && GUARDS[e.guard || 0].range; if (r) { g.globalAlpha = 0.35; g.beginPath(); g.arc(e.x + e.s / 2, e.y + e.s / 2, r, 0, 7); g.stroke(); g.globalAlpha = 1; } }
+        const r = BUILDINGS[e.k].lure ? LURE : BUILDINGS[e.k].mend || crewed(e.k, e.guard).range || e.k === 'keep' && GUARDS[e.guard || 0].range; if (r) { g.globalAlpha = 0.35; g.beginPath(); g.arc(e.x + e.s / 2, e.y + e.s / 2, r, 0, 7); g.stroke(); g.globalAlpha = 1; } }
     }
     const hides = new Set(); // trees standing in front of someone, drawn see-through
     for (const { e } of list) if (e?.u) for (let j = 0; j < 3; j++) for (let i = -1; i < 2; i++) hides.add((Math.floor(e.ry) + j) * N + Math.floor(e.rx) + i);
@@ -315,9 +317,11 @@ export class World {
     g.restore(); g.globalAlpha = 1;
     if (e.fl & 8) { const t = (now / 800 + e.ph) % 1, y = e.ry - 1 - t * 0.4; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(e.rx - 0.11, y - 0.035, 0.22, 0.07); g.fillRect(e.rx - 0.035, y - 0.11, 0.07, 0.22); g.globalAlpha = 1; }
   }
-  look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o) : buildingSprite(e.k, e.o); }
+  look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o) : buildingSprite(e.k, e.o, this.fort(e.k)); }
+  // How far the base-wide upgrade that shows on this building has come.
+  fort(k) { const i = { keep: 0, wall: 1, gate: 1, tower: 2, spire: 2 }[k]; return i == null ? 0 : this.s?.wk?.[i][0] || 0; }
   building(g, e) {
-    if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o) : kitOf(e.k, e.o)); return; }
+    if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o) : kitOf(e.k, e.o, this.fort(e.k))); return; }
     if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
     put(g, this.look(e), e.x, e.y);
@@ -328,6 +332,7 @@ export class World {
     if (torch(e)) { const n = performance.now(), x = e.x + 0.5, y = e.y - 0.32, h = 0.3 + Math.sin(n / 90 + e.ph) * 0.05, w = Math.sin(n / 130 + e.ph * 3) * 0.04; g.fillStyle = '#3a2618'; g.fillRect(x - 0.035, y - 0.02, 0.07, 0.24); g.fillStyle = '#ff8a2c'; g.beginPath(); g.moveTo(x - 0.1, y); g.quadraticCurveTo(x - 0.09, y - h * 0.6, x + w, y - h); g.quadraticCurveTo(x + 0.1, y - h * 0.5, x + 0.1, y); g.fill(); g.fillStyle = '#ffe27a'; g.beginPath(); g.moveTo(x - 0.05, y); g.lineTo(x + w * 0.6, y - h * 0.55); g.lineTo(x + 0.05, y); g.fill(); }
     const [hx, hy] = HEARTH[e.k] || []; if (hx) { const t = performance.now() / 1000 + e.ph; for (let i = 0; i < 3; i++) { const q = (t * 0.16 + i / 3) % 1; g.globalAlpha = Math.min(1, q * 5) * (1 - q) * 0.38; g.fillStyle = '#8b8582'; g.beginPath(); g.arc(e.x + hx + Math.sin(t * 0.7 + i * 2) * 0.05 + q * q * 0.35, e.y + hy - q * 0.95, 0.07 + q * 0.17, 0, 7); g.fill(); } g.globalAlpha = 1; } // supper on the fire
     if (e.k === 'keep') rooftop(g, e, e.o < 0 ? this.my : e.o, (g, m, now) => this.unit(g, m, now), performance.now());
+    if (CREWS[e.k]) lookout(g, e, e.o, (g, m, now) => this.unit(g, m, now), performance.now());
     if (e.k === 'workshop') { g.save(); g.translate(e.x, e.y); FORGE(g); forge(g, 0, 0, performance.now(), e.ph, e.q?.length > 0); g.restore(); }
     if (BUILDINGS[e.k].lure) spirit(g, e.x + 0.64, e.y - 0.44, performance.now(), e.ph);
     if (e.mend) { const t = (performance.now() / 1100 + e.ph) % 1, x = e.x + e.s * 0.72, y = e.y - t * 0.5; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(x - 0.13, y - 0.04, 0.26, 0.08); g.fillRect(x - 0.04, y - 0.13, 0.08, 0.26); g.globalAlpha = 1; } // being repaired
@@ -335,7 +340,7 @@ export class World {
   bars(g, e, now) {
     if (e.u && !UNITS[e.k].boss) return; // units show their wounds instead
     const sel = this.sel.has(e.id), hurt = e.hp < e.max && (sel || now - e.hurt < 2500 || !e.u);
-    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.3 : ['brute', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? 1.5 : 1.15);
+    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.3 : ['brute', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? 1.5 : CREWS[e.k] ? 1.55 : 1.15);
     if (!e.u && e.prog < 100) { g.fillStyle = '#120e0d'; g.fillRect(x, y, w, 0.13); g.fillStyle = '#e8c06a'; g.fillRect(x, y, w * e.prog / 100, 0.13); return; }
     if (hurt || (sel && e.u)) { const f = e.hp / e.max; g.fillStyle = '#120e0d'; g.fillRect(x - 0.03, y - 0.03, w + 0.06, 0.15); g.fillStyle = e.o === -1 ? '#d8483a' : e.k === 'auto' ? '#e8c06a' : f > 0.5 ? '#8fcf6a' : f > 0.25 ? '#e8b84a' : '#e0563f'; g.fillRect(x, y, w * f, 0.09); }
   }
@@ -347,6 +352,7 @@ export class World {
       if (f.t === 'shot') {
         const [, x0, y0, x1, y1, k] = f.a, x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p - Math.sin(p * 3.14) * (k === 4 ? 1 + Math.hypot(x1 - x0, y1 - y0) * 0.36 : f.rain ? 1.3 : k ? 0.2 : 0.4), a = f.rain ? Math.atan2(y1 - y0 - Math.cos(p * 3.14) * 4.1, x1 - x0) : Math.atan2(y1 - y0, x1 - x0);
         if (f.fire) for (let i = 0; i < 7; i++) { g.fillStyle = ['#ffe08a', '#ff9430', '#e2461a'][i >> 1] || 'rgba(90,60,50,.6)'; g.beginPath(); g.arc(x - Math.cos(a) * i * 0.13 + Math.sin(now / 40 + i) * 0.04, y - Math.sin(a) * i * 0.13 - i * 0.02, 0.17 - i * 0.018, 0, 7); g.fill(); }
+        if (f.small) for (let i = 0; i < 5; i++) { g.fillStyle = ['#ffe08a', '#ff9430', '#e2461a'][i >> 1]; g.beginPath(); g.arc(x - Math.cos(a) * i * 0.09 + Math.sin(now / 40 + i) * 0.03, y - Math.sin(a) * i * 0.09, 0.1 - i * 0.015, 0, 7); g.fill(); }
         if (k === 4) { // its shadow runs along the ground below it
           const up = Math.sin(p * 3.14); g.fillStyle = `rgba(0,0,0,${0.4 - up * 0.2})`; g.beginPath(); g.ellipse(x0 + (x1 - x0) * p, y0 + 0.5 + (y1 - y0 - 0.5) * p, 0.24 + up * 0.08, 0.1 + up * 0.03, 0, 0, 7); g.fill();
           g.save(); g.translate(x, y); g.scale(1 + up * 0.25, 1 + up * 0.25); g.rotate((x1 > x0 ? 1 : -1) * (now - f.t0) / 170); g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < 9; i++) { const R = 0.25 + (i * 7 % 4) * 0.015, t = i / 9 * 6.2832; g.lineTo(Math.cos(t) * R, Math.sin(t) * R); } g.closePath(); g.fillStyle = '#77716a'; g.fill(); g.strokeStyle = '#1d1a1a'; g.lineWidth = 0.04; g.stroke(); g.fillStyle = 'rgba(30,26,26,.35)'; g.beginPath(); g.arc(0.09, 0.08, 0.07, 0, 7); g.arc(-0.1, -0.06, 0.045, 0, 7); g.fill(); g.restore();

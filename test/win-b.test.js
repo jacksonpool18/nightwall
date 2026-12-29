@@ -3,6 +3,6 @@ import assert from 'node:assert/strict';
 import { play } from './bot.js';
 
 test('a steady player can win, in about 15 minutes', () => {
-  const runs = [4, 5, 6].map(x => play(x, 1, true));
+  const runs = [4, 5, 6].map(x => play(x, 1, true, null, false, 'easy'));
   assert.ok(runs.filter(s => s.over?.won).length >= 1);
 });

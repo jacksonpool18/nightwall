@@ -5,7 +5,7 @@ export const N = 56;            // map is N x N tiles
 export const DT = 1 / 20;       // seconds per simulation step
 export const DAY = 85, NIGHT = 50, NIGHTS = 7;
 export const GROUND = 0, TREE = 1, GOLD = 2, ROCK = 3, ROAD = 4, ELIXIR = 5;
-export const LEVELS = { beginner: 0.35, easy: 0.6, normal: 1, hard: 1.45 };
+export const LEVELS = { beginner: 0.35, easy: 0.85, normal: 1.05, hard: 1.33, brutal: 1.5, doom: 1.65 }; // set from test/rates.js so each wins about as often as ODDS says
 const CHIEF = 900; // health of a mission's lesser boss
 const CARRY = 8, GATHER_TIME = 3.6, QUEUE_MAX = 5;
 
@@ -95,6 +95,30 @@ export const BOONS = {
 };
 const STOCK = { potions: { medipack: 2, glow: 2 }, bombs: { fire: 2, frost: 1 } }, SPAN = 5;
 // Who stands on the keep's roof, level by level. Each post picks its own target and shoots by itself.
+// Who stands on top of a tower, level by level. Each level changes only what it names.
+export const CREWS = {
+  tower: [{ men: 1, note: '1 archer' },
+    { name: 'Second archer', short: '2 archers', men: 2, note: '2 archers', cd: 0.55, cost: [30, 30], info: 'Another archer climbs up, so the tower shoots almost twice as often.' },
+    { name: 'Fire arrows', short: 'Fire', men: 2, note: 'fire arrows', cd: 0.55, dmg: 15, range: 8, splash: 1.1, cost: [50, 70], info: 'Arrows burst into flame and hurt every monster close by. They reach further too.' }],
+  spire: [{ men: 1, note: '1 mage' },
+    { name: 'Second mage', short: '2 mages', men: 2, note: '2 mages', cd: 1.05, cost: [40, 20, 20], info: 'Another mage climbs up, so the tower casts almost twice as often.' },
+    { name: 'Deep frost', short: 'Frost', men: 2, note: 'deep frost', cd: 1.05, dmg: 23, range: 7, splash: 1.9, slow: 3, cost: [60, 30, 40], info: 'Bigger, harder blasts that slow monsters for twice as long. They reach further too.' }],
+};
+export const crewed = (k, level = 0) => CREWS[k] ? { ...BUILDINGS[k], ...CREWS[k].slice(0, level + 1).reduce((a, { cd, dmg, range, splash, slow }) => { for (const [n, v] of Object.entries({ cd, dmg, range, splash, slow })) if (v) a[n] = v; return a; }, {}) } : BUILDINGS[k];
+export const nextCrew = (k, level = 0) => (k === 'keep' ? GUARDS : CREWS[k] || [])[level + 1];
+// Upgrades for the whole base, bought on the Upgrades screen. The team shares them, and what is built later has them too.
+export const WORK_MAX = 3, WORK_TIME = 10;
+const steps = (g, w, e = 0) => [1, 1.5, 2].map(m => [g, w, e].map(v => Math.round(v * m / 5) * 5));
+export const WORKS = {
+  keep:   { name: 'Stronger keep', short: 'Keep', icon: 'keep', costs: steps(50, 50), gain: 0.25, stat: 'keep health', info: 'Thicker stone for your keep.' },
+  walls:  { name: 'Stronger walls', short: 'Walls', icon: 'wall', costs: steps(30, 50), gain: 0.35, stat: 'wall and gate health', info: 'Iron bands, then spikes, then steel plates, on every wall and gate.' },
+  towers: { name: 'Stronger towers', short: 'Towers', icon: 'tower', costs: steps(50, 40), gain: 0.2, stat: 'tower damage and health', info: 'For every archer and mage tower.' },
+  picks:  { name: 'Sharper picks', short: 'Picks', icon: 'worker', costs: steps(35, 35), gain: 0.2, stat: 'gathering speed', info: 'Collectors and auto collectors work faster.' },
+  hut:    { name: 'Master builders', short: 'Builders', icon: 'hut', costs: steps(25, 40), gain: 0.5, stat: 'repair speed', info: 'Builder huts mend faster. Needs a builder hut.' },
+  drill:  { name: 'Drill yard', short: 'Training', icon: 'barracks', costs: steps(40, 30), gain: 0.2, stat: 'training speed', info: 'Everyone trains faster.' },
+  beds:   { name: 'Bunk beds', short: 'Beds', icon: 'hovel', costs: steps(25, 45), add: 2, stat: 'room in every hovel', info: 'More troops fit in each hovel.' },
+}, WORK_KEYS = Object.keys(WORKS);
+const SOLID = { keep: 'keep', wall: 'walls', gate: 'walls', tower: 'towers', spire: 'towers' }; // the upgrade that makes each building tougher
 export const ROOF = [[1.5, 0.02], [2.5, 0.02], [0.68, 0.94], [3.32, 0.94]], FIT = 8; // posts, in tiles from the keep's corner; seconds to fit an upgrade
 export const GUARDS = [
   { name: 'Roof archers', posts: [0, 1, 2, 3], dmg: 6, range: 7.5, cd: 1.4, shot: 0, fly: 15, miss: [0.05, 0.12] },
@@ -275,7 +299,7 @@ export class Sim {
   // `endless` (free play): no last night. The Lich King comes every seventh night, and it goes on until the keep falls.
   constructor(seed, playerCount, level = 'normal', mission = null, endless = false, boons = null) {
     const boon = this.boons = Object.fromEntries(Object.keys(BOONS).map(k => [k, Math.max(0, Math.min(BOONS[k].max, Math.floor(boons?.[k]) || 0))]));
-    this.endless = endless; this.might = 1; this.soft = level === 'beginner'; this.day = DAY * (this.soft ? GENTLE.day : 1); this.gifts = Object.fromEntries(Object.keys(GIFTS).map(k => [k, 0])); this.owed = 0; this.omen = mission?.omen || null;
+    this.endless = endless; this.might = 1; this.soft = level === 'beginner'; this.day = DAY * (this.soft ? GENTLE.day : 1); this.gifts = Object.fromEntries(Object.keys(GIFTS).map(k => [k, 0])); this.owed = 0; this.works = Object.fromEntries(WORK_KEYS.map(k => [k, 0])); this.jobs = {}; this.omen = mission?.omen || null;
     this.hard = mission?.hard ? mission.hard * (this.soft ? GENTLE.foes : 1) : LEVELS[level] || 1; this.nights = mission?.nights || NIGHTS; this.from = mission?.from || 0; this.boss = mission ? mission.boss : 'lich'; this.locked = new Set(mission?.locked);
     this.seed = seed; this.rand = rng(seed ^ 0x5bd1e995);
     const m = makeMap(seed); if (mission?.map) shapeMap(m, mission, seed); this.t = m.t; this.amt = m.amt; this.plan = mission; if (endless) this.veins = [...m.t].flatMap((k, i) => isResource(k) ? [[i, k, m.amt[i]]] : []);
@@ -308,10 +332,17 @@ export class Sim {
   }
   addBuilding(k, o, x, y, done) {
     for (let j = y; j < y + BUILDINGS[k].size; j++) for (let i = x; i < x + BUILDINGS[k].size; i++) if (!BUILDINGS[k].auto) this.breakTile(j * N + i, o);
-    const d = BUILDINGS[k], hp = Math.round(d.hp * (k === 'keep' ? 1 + 0.2 * this.boons.keep : ['wall', 'gate', 'tower', 'spire'].includes(k) ? 1 + 0.3 * this.boons.walls : 1)), b = { id: this.nextId++, k, o, x, y, s: d.size, hp: done ? hp : hp * 0.1, max: hp, done: !!done, prog: done ? 1 : 0, q: [], cd: 0, rally: null, think: 0 };
+    const d = BUILDINGS[k], hp = Math.round(d.hp * (k === 'keep' ? 1 + 0.2 * this.boons.keep : ['wall', 'gate', 'tower', 'spire'].includes(k) ? 1 + 0.3 * this.boons.walls : 1) * this.more(SOLID[k])), b = { id: this.nextId++, k, o, x, y, s: d.size, hp: done ? hp : hp * 0.1, max: hp, done: !!done, prog: done ? 1 : 0, q: [], cd: 0, rally: null, think: 0 };
     this.ents.set(b.id, b);
     for (let j = y; j < y + b.s; j++) for (let i = x; i < x + b.s; i++) this.at[j * N + i] = b.id;
     this.dirty = true; return b;
+  }
+  // How much an upgrade for the whole base gives by now: 1 is nothing.
+  more(k) { return k ? 1 + (WORKS[k].gain || 0) * this.works[k] : 1; }
+  finishWork(k) {
+    const old = this.more(k); this.works[k]++; delete this.jobs[k]; const f = this.more(k) / old;
+    for (const b of this.ents.values()) if (!b.u && SOLID[b.k] === k) { b.max = Math.round(b.max * f); b.hp = Math.min(b.max, b.hp * f); }
+    for (const p of this.players.keys()) this.say(p, `${WORKS[k].name} ready`);
   }
   breakTile(i, p) {
     const k = this.t[i]; if (!breakable(k)) return;
@@ -489,16 +520,17 @@ export class Sim {
 
   // --- combat ----------------------------------------------------------------
   strike(a, e) {
-    const d = UNITS[a.k] || BUILDINGS[a.k], [ex, ey] = this.mid(e), [ax, ay] = this.mid(a);
+    const d = UNITS[a.k] || crewed(a.k, a.guard), [ex, ey] = this.mid(e), [mx, ay] = this.mid(a), crew = CREWS[a.k]?.[a.guard || 0].men; let ax = mx;
+    if (crew) { a.turn = ((a.turn || 0) + 1) % crew; if (crew > 1) ax += a.turn ? 0.21 : -0.21; this.events.push(['crew', a.id, a.turn, ex > ax ? 1 : 0]); }
     const line = a.o >= 0 && LINE[a.k], up = line && this.players[a.o];
     if (a.u) a.aim = Math.round(Math.atan2(ey - ay, ex - ax) / Math.PI * 16) + 17;
     a.cd = d.cd * (line === 'magic' ? 1 - FAST * up.haste : 1) * (a.o >= 0 && (a.k === 'archer' || a.k === 'tower') ? 0.8 ** this.gifts.bows : 1); a.act = 0.35;
     let dmg = d.dmg * (a.rageT > this.time ? 1.5 : 1);
-    if (line) dmg *= (1 + HIT * up[HARDER[line]]) * (line === 'magic' ? 1 + 0.25 * this.gifts.spark : a.u ? 1 + 0.2 * this.gifts.steel : 1);
+    if (line) dmg *= (1 + HIT * up[HARDER[line]]) * (line === 'magic' ? 1 + 0.25 * this.gifts.spark : a.u ? 1 + 0.2 * this.gifts.steel : 1) * (a.u ? 1 : this.more('towers'));
     if (a.o === FOE) dmg *= this.might * (this.soft ? GENTLE.hits : 1);
     if (d.giant && e.u && e.max > 200 * (e.o === FOE ? this.might : 1)) dmg *= d.giant;
     if (d.fly) { this.launch(a, e, d, dmg, ax, ay, ex, ey); return; }
-    if (d.range > 2) this.events.push(['shot', r2(ax), r2(ay - (a.u ? 0.5 : 1.3)), r2(ex), r2(ey - 0.4), d.shot || 0, d.splash ? 1 : 0]);
+    if (d.range > 2) this.events.push(['shot', r2(ax), r2(ay - (a.u ? 0.5 : crew ? 1.5 : 1.3)), r2(ex), r2(ey - 0.4), d.shot || 0, d.splash ? 1 : 0]);
     else this.events.push(['hit', r2(ex), r2(ey)]);
     // A shield may stop a blade or an arrow. Magic, boulders and ballista bolts always get through.
     if (e.u && UNITS[e.k].parry && !d.shot && !d.splash && this.rand() < UNITS[e.k].parry) { this.events.push(['parry', r2(ex), r2(ey), e.id, this.even(e) ? this.reach(e, ax, ay)[0] : 0]); if (a.o === FOE && this.time > (this.nextHelp || 0)) this.callHelp(ax, ay); return; }
@@ -708,7 +740,7 @@ export class Sim {
         if (u.path && u.pi >= u.path.length && u.still > 0.8) { const j = this.nearTile(u.x, u.y, o.k, 6); u.still = 0; u.path = null; if (j >= 0) o.i = j; }
         this.go(u, x, y, 0.3, dt); return;
       }
-      u.path = null; u.still = 0; u.ct += dt * (1 + 0.25 * this.gifts.picks); u.act = 0.2;
+      u.path = null; u.still = 0; u.ct += dt * (1 + 0.25 * this.gifts.picks) * this.more('picks'); u.act = 0.2;
       if (u.ct >= GATHER_TIME) {
         u.ct = 0; const got = Math.min(CARRY, this.amt[o.i]); u.load = got; u.loadK = o.k; this.amt[o.i] -= got;
         if (!this.amt[o.i]) { this.t[o.i] = GROUND; this.tileChanges.push([o.i, GROUND]); this.dirty = true; }
@@ -736,7 +768,7 @@ export class Sim {
   }
   // Takes from the tiles around it first and its own last. It wears out after its 250; if the material is gone sooner, it packs up and returns part of its cost.
   gatherAuto(b, dt) {
-    const own = b.y * N + b.x; b.res = b.res || this.t[own]; b.think += dt * (1 + 0.25 * this.gifts.picks); if (b.think < AUTO_TIME) return; b.think = 0;
+    const own = b.y * N + b.x; b.res = b.res || this.t[own]; b.think += dt * (1 + 0.25 * this.gifts.picks) * this.more('picks'); if (b.think < AUTO_TIME) return; b.think = 0;
     let i = -1; for (let y = Math.max(0, b.y - REACH); y <= Math.min(N - 1, b.y + REACH); y++) for (let x = Math.max(0, b.x - REACH); x <= Math.min(N - 1, b.x + REACH); x++) { const j = y * N + x; if (j !== own && this.t[j] === b.res && this.amt[j] > 0) i = j; }
     if (i < 0 && this.t[own] === b.res && this.amt[own] > 0) i = own;
     const spent = () => { this.say(b.o, `${RIG[b.res]?.name || 'An auto collector'} ran out and packed up`); this.tearDown(b, b.o); };
@@ -750,16 +782,17 @@ export class Sim {
     if (b.prog >= 1 - 1e-9) { b.done = true; b.prog = 1; if (b.k === 'auto') b.hp = b.max; this.dirty = true; this.events.push(['built', r2(b.x + b.s / 2), r2(b.y + b.s / 2), KINDS.indexOf(b.k)]); }
   }
   thinkBuilding(b, dt) {
-    const d = BUILDINGS[b.k];
+    const d = crewed(b.k, b.guard);
     if (!b.done) { if (d.self) this.raiseUp(b, dt); return; }
     if (d.auto) return this.gatherAuto(b, dt);
+    if (b.fit > 0 && CREWS[b.k] && (b.fit -= dt) <= 0) { b.fit = 0; b.guard = (b.guard || 0) + 1; this.events.push(['built', b.x + 0.5, b.y, KINDS.indexOf(b.k)]); }
     if (d.dmg) {
       b.cd -= dt; b.think -= dt;
       if (b.cd <= 0 && b.think <= 0) { b.think = 0.2; const e = this.acquire(b, d.range, false); if (e) this.strike(b, e); }
     }
     if (b.k === 'keep') this.watch(b, dt);
     const it = b.q[0]; if (!it) return;
-    const def = UNITS[it.k] || TECH[it.k]; const quick = (it.to ? 0.6 : 1) / (UNITS[it.k] ? 1 + 0.3 * this.gifts.drill : 1); it.at += dt / ((def.time || TECH_TIME) * quick);
+    const def = UNITS[it.k] || TECH[it.k]; const quick = (it.to ? 0.6 : 1) / (UNITS[it.k] ? (1 + 0.3 * this.gifts.drill) * this.more('drill') : 1); it.at += dt / ((def.time || TECH_TIME) * quick);
     if (UNITS[it.k] && !it.door && (1 - it.at) * def.time * quick <= DOOR) { it.door = true; this.events.push(['door', b.id, it.p]); }
     if (it.at < 1) return;
     b.q.shift();
@@ -863,7 +896,7 @@ export class Sim {
       if (e.lone) { this.due.add(e.join); continue; }
       if (e.u) { if (e.o >= 0) this.players[e.o].used += UNITS[e.k].supply; continue; }
       if (e.done && e.o >= 0) { if (e.k === 'altar') this.players[e.o].altars++; if (e.k === 'tent') this.players[e.o].tents++; }
-      const s = e.done && BUILDINGS[e.k].supply;
+      const s = e.done && BUILDINGS[e.k].supply && BUILDINGS[e.k].supply + (e.k === 'hovel' ? WORKS.beds.add * this.works.beds : 0);
       if (s) { if (e.o < 0) for (const p of this.players) p.cap += s; else this.players[e.o].cap += s; }
       for (const it of e.q) if (it.to) this.due.add(it.to); else if (UNITS[it.k]) this.players[it.p].used += UNITS[it.k].supply;
     }
@@ -872,7 +905,7 @@ export class Sim {
 
   step() {
     if (this.over) return;
-    const dt = DT; this.time += dt; this.left -= dt;
+    const dt = DT; this.time += dt; this.left -= dt; for (const k in this.jobs) if ((this.jobs[k] -= dt) <= 0) this.finishWork(k);
     this.good = []; this.bad = [];
     for (const e of this.ents.values()) (e.o === FOE ? this.bad : this.good).push(e);
     if (this.phase === 'night') {
@@ -915,7 +948,7 @@ export class Sim {
     this.tentT = (this.tentT || 0) - dt;
     if (this.tentT <= 0) {
       const huts = this.good.filter(e => !e.u && e.done && e.hp > 0 && BUILDINGS[e.k].mend); // several huts do not add up
-      if (huts.length) for (const b of this.good) if (!b.u && b.done && b.hp > 0 && b.hp < b.max && b.k !== 'auto') { if (huts.some(h => { const [x, y] = this.mid(h); return this.dist({ x, y }, b) - 0.35 < BUILDINGS[h.k].mend; })) { b.hp = Math.min(b.max, b.hp + b.max * MEND * 0.5); b.healT = this.time + 0.6; } }
+      if (huts.length) for (const b of this.good) if (!b.u && b.done && b.hp > 0 && b.hp < b.max && b.k !== 'auto') { if (huts.some(h => { const [x, y] = this.mid(h); return this.dist({ x, y }, b) - 0.35 < BUILDINGS[h.k].mend; })) { b.hp = Math.min(b.max, b.hp + b.max * MEND * 0.5 * this.more('hut')); b.healT = this.time + 0.6; } }
       this.tentT = 0.5; for (const b of this.good) if (b.k === 'tent' && b.done) for (const o of this.good) if (o.u && o.hp > 0 && o.hp < this.top(o) - 1e-6 && this.dist(o, b) < 4.5) { this.heal(o, 2); o.healT = this.time + 0.5; } }
   }
   cast(p, k, x, y) {
@@ -1013,6 +1046,10 @@ export class Sim {
         return;
       }
       case 'gate': if (b && b.k === 'wall' && b.o === p && pay(priceOf('gate', this.gifts.mason))) this.swapWall(p, b, 'gate'); return;
+      case 'work': { // an upgrade for the whole base
+        const w = Object.hasOwn(WORKS, c.k) && WORKS[c.k]; if (!w || this.jobs[c.k] || this.works[c.k] >= WORK_MAX) return;
+        if (pay(w.costs[this.works[c.k]])) { this.jobs[c.k] = WORK_TIME; this.say(p, `${w.name} on the way`); } return;
+      }
       case 'gift': { // the bonus picked after every third night of free play
         const d = Object.hasOwn(GIFTS, c.k) && GIFTS[c.k]; if (!d || !this.owed || this.gifts[c.k] >= d.max) return;
         this.owed--; this.gifts[c.k]++; if (c.k === 'wagon') { pl.gold += 300; pl.wood += 300; pl.elixir += 100; } return;
@@ -1039,8 +1076,8 @@ export class Sim {
       case 'dusk': // skip the rest of the day; only when nobody else is playing
         if (this.phase === 'day' && this.players.length === 1) this.left = 0;
         break;
-      case 'guard': { // better guards for the keep's roof
-        if (!usable || b.k !== 'keep' || b.fit > 0) return; const g = GUARDS[(b.guard || 0) + 1]; if (g && pay(g.cost)) { b.fit = FIT; this.say(p, `${g.name} on the way`); } return;
+      case 'guard': { // better guards for the keep's roof, or a tower's crew
+        if (!usable || !b.done || b.fit > 0) return; const g = nextCrew(b.k, b.guard); if (g && pay(g.cost)) { b.fit = FIT; this.say(p, `${g.name} on the way`); } return;
       }
       case 'research': {
         if (!usable || !BUILDINGS[b.k].research?.includes(c.k)) return;
@@ -1078,7 +1115,7 @@ export class Sim {
       if (x.u) e.push([x.id, k, x.o, Math.round(x.x * 100), Math.round(x.y * 100), Math.ceil(x.hp), x.max, x.act > 0 ? 1 : 0, x.load ? x.loadK : 0, x.ord.t === 'idle' ? 1 : 0, (x.slowT > this.time ? 1 : 0) | (x.rageT > this.time ? 2 : 0) | (x.wardT > this.time ? 4 : 0) | (x.healT > this.time ? 8 : 0) | (x.iceT > this.time ? 16 : 0), x.lone ? -1 : x.cap || 0, x.aim || 0, this.due.has(x.id) ? 1 : 0, this.even(x) ? x.m.map((h, i) => Math.ceil(h / share(x, i) * 35 - 1e-6).toString(36)).join('') : 0]);
       else e.push([x.id, k, x.o, x.x, x.y, Math.ceil(x.hp), x.max, x.done ? 100 : Math.floor(x.prog * 100), x.q.map(q => [q.k, q.p]), x.q[0] ? Math.floor(x.q[0].at * 100) : 0, x.rally ? [r2(x.rally.x), r2(x.rally.y)] : 0, x.healT > this.time ? 1 : 0, x.guard || 0, x.fit ? r2(x.fit) : 0]);
     }
-    const s = { time: r2(this.time), ph: this.phase, n: this.night, of: this.endless ? 0 : this.nights, left: Math.ceil(this.left), day: this.day, om: this.tonight(), ow: this.owed, half: this.gifts.mason, sides: this.sides, pl: this.players.map(p => [p.gold, p.wood, p.used, p.cap, p.blade, p.plate, Math.floor(p.mana), p.altars, p.tents, Math.ceil(p.medCd), p.elixir, TECH_KEYS.map(k => p[k]), p.flag ? [r2(p.flag.x), r2(p.flag.y)] : 0, SPELL_KEYS.map(k => p.stock[k] || 0)]), z: this.zones.map(z => [SPELL_KEYS.indexOf(z.k), r2(z.x), r2(z.y), z.r, r2(z.end - this.time)]), e, ev: this.events, tc: this.tileChanges, over: this.over };
+    const s = { time: r2(this.time), ph: this.phase, n: this.night, of: this.endless ? 0 : this.nights, left: Math.ceil(this.left), day: this.day, om: this.tonight(), ow: this.owed, wk: WORK_KEYS.map(k => [this.works[k], this.jobs[k] ? r2(this.jobs[k]) : 0]), half: this.gifts.mason, sides: this.sides, pl: this.players.map(p => [p.gold, p.wood, p.used, p.cap, p.blade, p.plate, Math.floor(p.mana), p.altars, p.tents, Math.ceil(p.medCd), p.elixir, TECH_KEYS.map(k => p[k]), p.flag ? [r2(p.flag.x), r2(p.flag.y)] : 0, SPELL_KEYS.map(k => p.stock[k] || 0)]), z: this.zones.map(z => [SPELL_KEYS.indexOf(z.k), r2(z.x), r2(z.y), z.r, r2(z.end - this.time)]), e, ev: this.events, tc: this.tileChanges, over: this.over };
     this.events = []; this.tileChanges = [];
     return s;
   }

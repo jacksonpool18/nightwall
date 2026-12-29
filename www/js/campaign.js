@@ -1,17 +1,17 @@
 // The campaign: the missions along the Grave Road, silver, and the buildings it unlocks.
-import { BUILDINGS, UNITS, BOONS, GIFTS, rng } from './sim.js';
+import { BUILDINGS, UNITS, BOONS, GIFTS, NIGHTS, rng } from './sim.js';
 import { World } from './render.js';
 import { buildingSprite, treeSprite, rockSprite, decalSprite, DECALS, icon } from './art.js';
 
-import { PRIZE, SHOP, MISSIONS, REPLAY, LASTING, SHUFFLE, nightly, worth, omenFor, surprises } from './missions.js';
-export { PRIZE, SHOP, MISSIONS, LASTING };
+import { ODDS, PRIZE, SHOP, MISSIONS, REPLAY, LASTING, SHUFFLE, nightly, worth, omenFor, surprises } from './missions.js';
+export { ODDS, PRIZE, SHOP, MISSIONS, LASTING };
 
 // --- what the player has earned, kept on this device ---------------------------
-export const save = { silver: 0, done: 0, owned: [], best: {}, boons: {}, gentle: false };
+export const save = { silver: 0, done: 0, owned: [], best: {}, tally: Object.fromEntries(Object.keys(PRIZE).map(l => [l, [0, 0]])), boons: {}, gentle: false };
 let keepIt = () => {};
 export function load(store) {
   keepIt = () => store.set('campaign', JSON.stringify(save));
-  try { const s = JSON.parse(store.get('campaign', '{}')); save.silver = Math.max(0, Math.floor(+s.silver) || 0); save.gentle = s.gentle === true; save.done = Math.max(0, Math.min(MISSIONS.length, Math.floor(+s.done) || 0)); save.owned = Object.keys(SHOP).filter(k => s.owned?.includes?.(k)); for (const k in BOONS) save.boons[k] = Math.max(0, Math.min(BOONS[k].max, Math.floor(+s.boons?.[k]) || 0)); for (const l in PRIZE) save.best[l] = Math.max(0, Math.floor(+s.best?.[l]) || 0); } catch { /* start afresh */ }
+  try { const s = JSON.parse(store.get('campaign', '{}')); save.silver = Math.max(0, Math.floor(+s.silver) || 0); save.gentle = s.gentle === true; save.done = Math.max(0, Math.min(MISSIONS.length, Math.floor(+s.done) || 0)); save.owned = Object.keys(SHOP).filter(k => s.owned?.includes?.(k)); for (const k in BOONS) save.boons[k] = Math.max(0, Math.min(BOONS[k].max, Math.floor(+s.boons?.[k]) || 0)); for (const l in PRIZE) { const [n, w] = Array.isArray(s.tally?.[l]) ? s.tally[l].map(v => Math.max(0, Math.floor(+v) || 0)) : [0, 0]; save.tally[l] = [n || 0, Math.min(n || 0, w || 0)]; } for (const l in PRIZE) save.best[l] = Math.max(0, Math.floor(+s.best?.[l]) || 0); } catch { /* start afresh */ }
 }
 export const mission = i => ({ ...MISSIONS[i], i, omen: omenFor(i), locked: Object.keys(SHOP).filter(k => !save.owned.includes(k)) });
 export const prize = i => i < save.done ? Math.round(worth(i) * REPLAY) : worth(i);
@@ -21,8 +21,10 @@ export function pay(over, m) {
   let n = 0; if (over.won) { n = prize(m.i); save.done = Math.max(save.done, m.i + 1); }
   save.silver += n; keepIt(); return n;
 }
+// The win rate counts a free play game once its first night falls, and as won once the seventh is over.
+export function began(level) { save.tally[level][0]++; keepIt(); }
 // Free play pays at every dawn, so nothing is lost by leaving. Also remembers the longest stand.
-export function dawn(level, night) { const n = nightly(level, night); save.silver += n; const record = night > (save.best[level] || 0); if (record) save.best[level] = night; keepIt(); return [n, record]; }
+export function dawn(level, night) { const n = nightly(level, night); save.silver += n; if (night === NIGHTS) save.tally[level][1]++; const record = night > (save.best[level] || 0); if (record) save.best[level] = night; keepIt(); return [n, record]; }
 export function spend(n) { if (save.silver < n) return false; save.silver -= n; keepIt(); return true; }
 export function buy(k) { if (!(k in SHOP) || save.owned.includes(k) || save.silver < SHOP[k]) return false; save.silver -= SHOP[k]; save.owned.push(k); keepIt(); return true; }
 export function train(k) { const v = save.boons[k] || 0; if (!(k in LASTING) || v >= BOONS[k].max || !spend(LASTING[k])) return false; save.boons[k] = v + 1; keepIt(); return true; }

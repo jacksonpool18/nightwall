@@ -1,7 +1,7 @@
-import { GIFTS, Sim, BUILDINGS, N, canPlace, sideAngle } from '../www/js/sim.js';
+import { WORK_KEYS, WORK_MAX, GIFTS, Sim, BUILDINGS, N, canPlace, sideAngle } from '../www/js/sim.js';
 
 // A plain, unhurried player: one decision a second, no micro.
-function bot(sim, p) {
+export function bot(sim, p) {
   const pl = sim.players[p], all = [...sim.ents.values()], my = all.filter(e => e.o === p);
   const ws = my.filter(e => e.k === 'worker'), has = k => sim.locked.has(k) ? 1 : my.filter(e => e.k === k).length, c = N / 2;
   for (const w of ws) if (w.ord.t === 'idle') { const i = sim.nearTile(w.x, w.y, pl.gold > pl.wood + 60 ? 1 : 2, 30); if (i >= 0) sim.cmd(p, { t: 'gather', ids: [w.id], i }); }
@@ -31,7 +31,9 @@ function bot(sim, p) {
   if (sim.owed) { const l = Object.keys(GIFTS).filter(k => sim.gifts[k] < GIFTS[k].max); sim.cmd(p, { t: 'gift', k: l[Math.floor(sim.rand() * l.length)] }); }
   sim.cmd(p, { t: 'chief', ids: my.filter(e => e.cap).map(e => e.id) }); // replace fallen commanders
   if (ws.length + sim.keep.q.length < 14) { if (sim.keep.q.length < 2) sim.cmd(p, { t: 'train', id: sim.keep.id, k: 'worker' }); }
+  const rich = pl.gold > 150 && pl.wood > 150; if (rich && has('barracks') && has('workshop')) { const w = WORK_KEYS.filter(k => k !== 'hut' && k !== 'walls' && sim.works[k] < WORK_MAX && !sim.jobs[k]).sort((a, b) => sim.works[a] - sim.works[b])[0]; if (w) sim.cmd(p, { t: 'work', k: w }); sim.cmd(p, { t: 'guard', id: sim.keep.id }); }
   for (const b of my) {
+    if (rich && (b.k === 'tower' || b.k === 'spire') && b.done) sim.cmd(p, { t: 'guard', id: b.id });
     if (b.k === 'barracks' && b.done && b.q.length < 3) sim.cmd(p, { t: 'train', id: b.id, k: has('archer') > has('footman') ? 'footman' : 'archer' });
     if (b.k === 'workshop' && b.done && !b.q.length && sim.night > 2 && has('ballista') + has('catapult') < 5) sim.cmd(p, { t: 'train', id: b.id, k: has('ballista') > has('catapult') ? 'catapult' : 'ballista' });
     if (b.k === 'sanctum' && b.done && !b.q.length) sim.cmd(p, { t: 'train', id: b.id, k: has('mage') > has('warlock') ? 'warlock' : 'mage' });

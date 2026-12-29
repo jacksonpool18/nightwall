@@ -1,6 +1,8 @@
 // Campaign numbers: missions, silver and prices.
 // Free play is endless. Every night survived pays silver at once: this much for the first, and `more` on top for each night after it.
-export const PRIZE = { beginner: { first: 10, more: 4 }, easy: { first: 15, more: 5 }, normal: { first: 25, more: 8 }, hard: { first: 40, more: 12 } };
+export const PRIZE = { beginner: { first: 10, more: 4 }, easy: { first: 15, more: 5 }, normal: { first: 25, more: 8 }, hard: { first: 40, more: 12 }, brutal: { first: 55, more: 16 }, doom: { first: 75, more: 22 } };
+// How often the test player (test/rates.js) lasts seven nights in free play with no upgrades bought, in percent.
+export const ODDS = { beginner: 100, easy: 85, normal: 67, hard: 55, brutal: 45, doom: 30 };
 export const nightly = (level, n) => PRIZE[level].first + PRIZE[level].more * (n - 1);
 // Silver prices. The first two missions pay enough for either of the cheapest.
 export const SHOP = { tent: 200, academy: 200, workshop: 260, sanctum: 320, altar: 320 };

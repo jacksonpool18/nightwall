@@ -1,7 +1,7 @@
-import { nightly, omenFor, worth, MISSIONS } from '../www/js/missions.js';
+import { ODDS, PRIZE, nightly, omenFor, worth, MISSIONS } from '../www/js/missions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GUARDS, FIT, Sim, SQUAD, alive, chiefCost, N, UNITS, TECH, BUILDINGS, techStat, BOONS, priceOf, salvage, OMENS } from '../www/js/sim.js';
+import { GUARDS, FIT, Sim, SQUAD, alive, chiefCost, N, UNITS, TECH, BUILDINGS, techStat, BOONS, priceOf, salvage, OMENS, LEVELS, crewed, CREWS, WORKS, WORK_KEYS, WORK_MAX, WORK_TIME } from '../www/js/sim.js';
 import { play } from './bot.js';
 
 test('doing nothing loses the keep', () => { const s = play(1, 1, false); assert.equal(s.over?.won, false); });
@@ -370,4 +370,24 @@ test('beginner is gentler, bonuses come every third night of free play, and surp
   s.owed = 1; s.cmd(0, { t: 'gift', k: 'mason' }); assert.equal(s.owed, 1, 'only once'); assert.deepEqual(priceOf('wall', 1), BUILDINGS.wall.cost.map(v => Math.ceil(v / 2))); assert.deepEqual(priceOf('barracks', 1), BUILDINGS.barracks.cost); assert.deepEqual(salvage('wall', true, 1, 1, 1), priceOf('wall', 1).concat(priceOf('wall', 1).length < 3 ? [0] : []), 'no profit from tearing down');
   assert.equal(omenFor(0), null); for (let i = 1; i < MISSIONS.length; i++) for (const r of [0, 0.5, 0.99]) { const o = omenFor(i, () => r), m = MISSIONS[i]; assert.ok(o.night >= m.nights - 1 && o.night <= m.nights && !(m.boss && o.night === m.nights) && OMENS[o.kind]); assert.ok(worth(i) > m.silver); }
   const h = new Sim(5, 1, 'normal', { ...MISSIONS[1], omen: { night: 1, kind: 'hound' } }); h.startNight(); assert.ok(h.queue.every(q => q.k === 'hound')); assert.equal(h.snapshot().om, 3);
+});
+
+test('every difficulty has a reward and a tested win rate, and easier ones are won more often', () => {
+  const l = Object.keys(LEVELS); for (const k of l) assert.ok(PRIZE[k].first > 0 && ODDS[k] > 0 && ODDS[k] <= 100); for (let i = 1; i < l.length; i++) assert.ok(ODDS[l[i]] <= ODDS[l[i - 1]] && PRIZE[l[i]].first > PRIZE[l[i - 1]].first);
+});
+
+test('towers carry a crew that can be upgraded twice', () => {
+  const s = new Sim(3, 1), P = s.players[0]; s.step(); for (const k of ['tower', 'spire']) {
+    P.gold = P.wood = P.elixir = 999; const b = s.addBuilding(k, 0, 24 + (k === 'spire' ? 4 : 0), 20, true); assert.equal(crewed(k).dmg, BUILDINGS[k].dmg, 'a new tower is as strong as ever');
+    for (let l = 1; l < 3; l++) { const g = P.gold; s.cmd(0, { t: 'guard', id: b.id }); assert.equal(P.gold, g - CREWS[k][l].cost[0]); s.cmd(0, { t: 'guard', id: b.id }); assert.equal(P.gold, g - CREWS[k][l].cost[0], 'one at a time'); for (let i = 0; i < FIT * 20 + 5; i++) s.thinkBuilding(b, 0.05); assert.equal(b.guard, l); }
+    const g = P.gold; s.cmd(0, { t: 'guard', id: b.id }); assert.equal(P.gold, g, 'no fourth level'); assert.ok(crewed(k, 2).dmg > crewed(k).dmg && crewed(k, 2).cd < crewed(k).cd && crewed(k, 2).range > crewed(k).range && crewed(k, 2).splash > (crewed(k).splash || 0));
+    const near = s.addUnit('brute', -1, b.x + 3, b.y + 0.5); s.events = []; s.strike(b, near); assert.ok(s.events.some(e => e[0] === 'crew' && e[1] === b.id) && near.hp < near.max); s.kill(near);
+  }
+});
+
+test('upgrades for the whole base reach what stands and what is built later', () => {
+  const s = new Sim(3, 1), P = s.players[0], w = s.addBuilding('wall', 0, 20, 20, true), t = s.addBuilding('tower', 0, 22, 20, true), h = s.addBuilding('hovel', 0, 14, 20, true), K = s.keep.max, cap = () => { s.countSupply(); return P.cap; }, before = cap(), W = w.max, T = t.max;
+  w.hp = W / 2; for (const k of WORK_KEYS) for (let l = 0; l < WORK_MAX; l++) { P.gold = P.wood = P.elixir = 999; s.cmd(0, { t: 'work', k }); assert.equal(P.gold, 999 - WORKS[k].costs[l][0]); s.cmd(0, { t: 'work', k }); assert.equal(P.gold, 999 - WORKS[k].costs[l][0], 'one level at a time'); for (let i = 0; i < WORK_TIME * 20 + 2; i++) { s.left = 60; s.step(); } assert.equal(s.works[k], l + 1); }
+  P.gold = 999; s.cmd(0, { t: 'work', k: 'walls' }); s.cmd(0, { t: 'work', k: 'nope' }); assert.equal(P.gold, 999); assert.ok(Math.abs(w.max / W - 2.05) < 0.03 && Math.abs(w.hp / w.max - 0.5) < 0.05, 'damage stays'); assert.ok(t.max > T * 1.5 && s.keep.max > K * 1.7); assert.equal(cap(), before + 6);
+  assert.equal(s.addBuilding('wall', 0, 24, 20, true).max, Math.round(BUILDINGS.wall.hp * 2.05)); assert.deepEqual(s.snapshot().wk[0], [3, 0]);
 });

@@ -73,8 +73,8 @@ const B = {
     poly(g, '#8a8781', 0.08, 0.98, 1, 0.42, 1, 0.98); poly(g, '#65625f', 1, 0.42, 1.92, 0.98, 1, 0.98); whole(g => { dot(g, '#2f6b66', 1, 0.42, 0.42, 0.36); box(g, '#8a8781', 0.55, 0.42, 0.9, 0.14); dot(g, '#e9b23f', 1, 0.03, 0.07); })(g);
     door(g, 0.84, 1.28, 0.32, 0.57, '#4a3a2e'); lit(g, 0.92, 1.4, 0.16, 0.24); whole(g => { poly(g, '#efe5cd', 0.74, 0.7, 0.99, 0.76, 0.99, 0.94, 0.74, 0.88); poly(g, '#d3c7aa', 1.26, 0.7, 1.01, 0.76, 1.01, 0.94, 1.26, 0.88); })(g); box(g, c, 0.2, 1.02, 1.6, 0.07);
   },
-  tower(g, c) { stone(g, 0.18, -0.35, 0.64, 1.3, 0.1); stone(g, 0.06, -0.7, 0.88, 0.4, 0.22); teeth(g, 0.06, -0.88, 0.88, 4); lit(g, 0.43, -0.12, 0.14, 0.28); flag(g, 0.5, -0.95, c); },
-  spire(g, c) { stone(g, 0.2, -0.3, 0.6, 1.25, 0.1, 1); poly(g, '#33507a', 0.05, -0.32, 0.5, -1.25, 0.5, -0.32); poly(g, '#23385a', 0.5, -1.25, 0.95, -0.32, 0.5, -0.32); whole(g => { dot(g, '#1a2233', 0.5, 0.1, 0.17); dot(g, '#8fe0ff', 0.5, 0.1, 0.13); dot(g, '#fff', 0.5, 0.1, 0.05); })(g); whole(g => { dot(g, '#8fe0ff', 0.5, -1.33, 0.1); })(g); box(g, c, 0.2, 0.45, 0.6, 0.1); },
+  tower(g, c) { stone(g, 0.18, -0.35, 0.64, 1.3, 0.1); stone(g, 0.06, -0.7, 0.88, 0.4, 0.22); teeth(g, 0.06, -0.88, 0.88, 4); lit(g, 0.43, -0.12, 0.14, 0.28); flag(g, 0.96, -0.6, c); },
+  spire(g, c) { stone(g, 0.2, -0.3, 0.6, 1.25, 0.1, 1); stone(g, 0.06, -0.62, 0.88, 0.36, 0.22, 1); for (const x of [0.1, 0.9]) rod(g, '#5b6a86', 0.07, x, -0.7, x, -1.4); poly(g, '#33507a', -0.04, -1.36, 0.5, -1.76, 0.5, -1.36); poly(g, '#23385a', 0.5, -1.76, 1.04, -1.36, 0.5, -1.36); line(g, '#8fa3c8', 0.03, -0.02, -1.36, 1.02, -1.36); whole(g => { dot(g, '#1a2233', 0.5, 0.1, 0.17); dot(g, '#8fe0ff', 0.5, 0.1, 0.13); dot(g, '#fff', 0.5, 0.1, 0.05); })(g); whole(g => { dot(g, '#8fe0ff', 0.5, -1.78, 0.085); })(g); box(g, c, 0.2, 0.45, 0.6, 0.1); },
   workshop(g, c) { // a timber shed built onto a great stone forge. Its fire, smoke and sparks are drawn live.
     planks(g, '#70543b', 0.05, 1.35, 2.35, 1.45, 0.18); roof(g, 0.05, 1.4, 2.35, 1, '#6d6258', '#4b4342'); box(g, '#17100e', 0.63, 1.8, 0.9, 1); box(g, c, 0.61, 1.67, 0.94, 0.1); wheel(g, 0.24, 2.58, 0.25); flag(g, 1.22, 0.45, c); g.save(); FORGE(g);
     // the chimney
@@ -131,12 +131,24 @@ const PROPS = {
   tent(g) { crate(g, 0.02, 1.96, 0.2); for (let i = 0; i < 2; i++) { poly(g, '#8fe59a', 1.62 + i * 0.13, 1.92, 1.72 + i * 0.13, 1.92, 1.71 + i * 0.13, 1.8, 1.63 + i * 0.13, 1.8); box(g, '#c9a066', 1.645 + i * 0.13, 1.75, 0.045, 0.05); } for (const [a, b] of [[0.75, 0.05], [1.25, 1.95]]) line(g, 'rgba(60,44,36,.6)', 0.02, a, 0.32, b, 1.88); for (let i = 0; i < 5; i++) line(g, 'rgba(60,44,36,.3)', 0.018, 0.86 + i * 0.07, 0.4, 0.3 + i * 0.32, 1.82); },
   altar(g) { for (let i = 0; i < 5; i++) line(g, '#7fe6ff', 0.03, 0.56 + i * 0.2, 1.24, 0.64 + i * 0.2, 1.32, 0.58 + i * 0.2, 1.36); for (const x of [0.4, 1.6]) { box(g, '#e8e2cc', x - 0.03, 1.78, 0.06, 0.14); poly(g, '#ffd27a', x - 0.025, 1.78, x, 1.68, x + 0.025, 1.78); } },
 };
-const shell = (g, k, c) => B[k](g, c), trim = (g, k, c) => { PROPS[k]?.(g); homely(g, k, c); };
-export function buildingSprite(k, team) { const s = BUILDINGS[k].size; return sprite('b' + k + team, s + 0.8, s + 2.2, 0.4, 1.9, g => { const c = TEAM[team] || '#a93434'; B[k](g, c); PROPS[k]?.(g); if (s > 1) grass(g, s, s * 4); homely(g, k, c); }, 0.8); }
+// What the base-wide upgrades add to walls, gates, towers and the keep: iron bands, then spikes, then steel plates edged with gold.
+const band = (g, x, y, w) => { box(g, '#24222a', x, y, w, 0.12); box(g, '#5b5a66', x, y, w, 0.04); for (let i = 0; i < Math.max(2, Math.round(w / 0.22)); i++) dot(g, '#b4b3bf', x + 0.09 + i * (w - 0.18) / Math.max(1, Math.round(w / 0.22) - 1), y + 0.075, 0.024); };
+const spikes = (g, x, y, w, n) => { for (let i = 0; i < n; i++) { const a = x + (i + 0.5) * w / n; poly(g, '#24222a', a - 0.075, y + 0.04, a, y - 0.27, a + 0.075, y + 0.04); poly(g, '#b9bdc8', a - 0.045, y + 0.02, a, y - 0.21, a + 0.045, y + 0.02); } };
+const plate = (g, x, y, w, h) => { box(g, '#24222a', x, y, w, h); box(g, '#6f7a8d', x + 0.025, y + 0.025, w - 0.05, h - 0.05); poly(g, '#93a0b5', x + 0.025, y + 0.025, x + w * 0.55, y + 0.025, x + w * 0.3, y + h - 0.025, x + 0.025, y + h - 0.025); for (const [a, b] of [[0.06, 0.06], [w - 0.06, 0.06], [0.06, h - 0.06], [w - 0.06, h - 0.06]]) dot(g, '#d9dde6', x + a, y + b, 0.02); };
+const FORT = { // [bands, spikes, plates and gold], each a list of places
+  wall: [[[0, 0.36, 1], [0, 0.84, 1]], [[0, -0.2, 1, 3]], [[0.03, 0.5, 0.3, 0.32], [0.35, 0.5, 0.3, 0.32], [0.67, 0.5, 0.3, 0.32]], [0, 0.29, 1]],
+  gate: [[[0, 0.34, 0.2], [0.8, 0.34, 0.2], [0, 0.84, 0.2], [0.8, 0.84, 0.2]], [[0, -0.55, 1, 3]], [[0.01, 0.48, 0.17, 0.34], [0.82, 0.48, 0.17, 0.34]], [0, -0.07, 1]],
+  tower: [[[0.16, -0.28, 0.68], [0.16, 0.74, 0.68]], [], [[0.2, 0.2, 0.17, 0.44], [0.63, 0.2, 0.17, 0.44]], [0.05, -0.4, 0.9]],
+  spire: [[[0.18, -0.22, 0.64], [0.18, 0.72, 0.64]], [], [[0.22, 0.58, 0.24, 0.16], [0.54, 0.58, 0.24, 0.16]], [0.05, -0.34, 0.9]],
+  keep: [[[0, 1.42, 0.9], [3.1, 1.42, 0.9], [0, 3.3, 0.9], [3.1, 3.3, 0.9]], [[0, 0.5, 0.9, 3], [3.1, 0.5, 0.9, 3]], [[0.16, 2.6, 0.58, 0.5], [3.26, 2.6, 0.58, 0.5]], [0.95, 1.55, 2.1]],
+};
+const fortify = whole((g, k, lv) => { const F = FORT[k]; if (!F) return; if (lv > 2) for (const p of F[2]) plate(g, ...p); for (const b of F[0]) band(g, ...b); if (lv > 1) for (const p of F[1]) spikes(g, ...p); if (lv > 2) { const [x, y, w] = F[3]; box(g, '#24222a', x, y - 0.02, w, 0.1); box(g, '#e6c25a', x, y, w, 0.055); box(g, '#fff0b0', x, y, w, 0.018); } });
+const shell = (g, k, c) => B[k](g, c), trim = (g, k, c, lv) => { PROPS[k]?.(g); if (lv) fortify(g, k, lv); homely(g, k, c); };
+export function buildingSprite(k, team, lv = 0) { const s = BUILDINGS[k].size; return sprite('b' + k + team + (lv ? '+' + lv : ''), s + 0.8, s + 2.2, 0.4, 1.9, g => { const c = TEAM[team] || '#a93434'; B[k](g, c); PROPS[k]?.(g); if (lv) fortify(g, k, lv); if (s > 1) grass(g, s, s * 4); homely(g, k, c); }, 0.8); }
 // The same building taken apart for the builders: the plain walls and roof, and every object that belongs on them.
-export function kitOf(k, team) {
+export function kitOf(k, team, lv = 0) {
   const s = BUILDINGS[k].size, c = TEAM[team] || '#a93434', at = [s + 0.8, s + 2.2, 0.4, 1.9];
-  return { walls: sprite('w' + k + team, ...at, g => { bare(() => shell(g, k, c)); if (s > 1) grass(g, s, s * 4); }, 0.8), bits: parts(...at, g => shell(g, k, c), g => trim(g, k, c)) };
+  return { walls: sprite('w' + k + team, ...at, g => { bare(() => shell(g, k, c)); if (s > 1) grass(g, s, s * 4); }, 0.8), bits: parts(...at, g => shell(g, k, c), g => trim(g, k, c, lv)) };
 }
 export function treeSprite(v) { // three pines, a dead tree, a broad oak
   return sprite('tree' + v, 2.4, 2.9, 1.2, 2.4, g => {

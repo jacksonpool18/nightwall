@@ -117,12 +117,11 @@ label{font-size:16px;color:var(--dim)}.pair{display:flex;gap:8px}.pair>*{flex:1;
 #stage.narrow #cmd{max-width:60%}
 #stage.narrow #card{--n:3!important}
 
-#bar button[data-a=raze]{width:68px}#bar .x{position:sticky;left:0;z-index:1;width:48px;color:#8b8590}#bar .x.live{color:#fff}#bar .x:before,#bar .x:after{content:'';position:absolute;left:12px;right:12px;top:25px;height:4px;border-radius:2px;background:currentColor;transform:rotate(45deg)}#bar .x:after{transform:rotate(-45deg)}#who .warn{font-style:normal;color:#ff9a80}
+#bar button[data-a=raze]{width:68px}#bar button[data-k=works]{width:66px}#bar .x{position:sticky;left:0;z-index:1;width:48px;color:#8b8590}#bar .x.live{color:#fff}#bar .x:before,#bar .x:after{content:'';position:absolute;left:12px;right:12px;top:25px;height:4px;border-radius:2px;background:currentColor;transform:rotate(45deg)}#bar .x:after{transform:rotate(-45deg)}#who .warn{font-style:normal;color:#ff9a80}
 
 .sheet .corner{position:absolute;right:calc(18px + var(--r));top:calc(14px + var(--t));display:flex;align-items:center;gap:14px}.corner button{display:grid;justify-items:center;width:78px;padding:6px 0 4px;background:#2a262bf0;border:1px solid var(--edge);border-bottom:3px solid #0c0b0d;font-size:15px;font-weight:600}
 .silver{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-variant-numeric:tabular-nums}.silver em{width:.8em;height:.8em;min-width:14px;min-height:14px;border-radius:50%;background:#cfd6de;box-shadow:inset 0 0 0 2px #7f8893,inset 0 0 0 4px #eef2f6}.corner .silver{font-size:20px;text-shadow:0 1px 4px #000}
 .stats b.silver{display:flex;justify-content:center}.stats b.silver em{width:24px;height:24px}
-.seg.tall button{height:62px;font-size:19px;display:grid;place-content:center;justify-items:center;gap:1px}.seg.tall .silver{font-size:15px;gap:5px;white-space:nowrap}
 .sheet.full{display:flex;flex-direction:column;align-items:stretch;padding:0;overflow:hidden;touch-action:none;background:#17151a}
 .full header{flex:none;display:flex;align-items:center;gap:14px;height:56px;padding:0 calc(12px + var(--r)) 0 calc(12px + var(--l));border-bottom:1px solid var(--edge)}.full header h2{margin:0;font-size:32px;flex:1;white-space:nowrap}.full header .silver{font-size:19px}
 .flat{height:44px;padding:0 16px;background:#2a262b;border:1px solid var(--edge);font-size:18px;font-weight:600}.flat.hot{background:var(--blood);border-color:#f3dca2}.flat:disabled{opacity:.45}
@@ -169,5 +168,7 @@ label{font-size:16px;color:var(--dim)}.pair{display:flex;gap:8px}.pair>*{flex:1;
 .version{position:absolute;right:calc(12px + var(--r));bottom:calc(8px + var(--b));font-size:15px;color:var(--dim);text-shadow:0 1px 3px #000}
 .gifts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 8px}.gifts button{height:auto;min-height:128px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 6px;background:#262227;border:1px solid #b08a3c;color:#eadfc6;font-size:15px;line-height:1.15;text-align:center;white-space:normal}.gifts img{width:42px;height:42px;object-fit:contain}.gifts b{font-size:18px;color:#f3dca2}.gifts small{color:#ecb84a;font-size:14px}.have{margin:6px 0 0}.have .silver{display:inline-flex}
 #stopInfo .flat{flex:none;height:56px;padding:0 12px;display:grid;place-content:center;justify-items:center;line-height:1.1}#stopInfo .flat small{font-size:13px;color:#dcd1ba}
-.seg.tall button{padding:0 2px}.seg.tall .silver{font-size:13px;gap:3px}
 #stage:not(.narrow) #stopInfo{gap:14px}
+.dial{margin:0 0 8px}.dial .top{display:flex;align-items:baseline;gap:10px}.dial .top b{font-size:24px;color:#f3dca2;line-height:1.1}.dial .top span{font-size:15px;color:#dcd1ba}
+.dial .slide s{position:absolute;top:16px;left:calc(16px + (100% - 32px)*var(--at) - 3px);width:6px;height:16px;background:#8d8168;border-radius:2px}.dial .slide u{transition:left .12s}
+.dial .odds{margin:0;display:grid;grid-template-columns:auto auto 1fr;gap:1px 10px;align-items:baseline;font-size:16px;line-height:1.2}.dial .odds:empty{display:none}.dial .odds strong{color:#f3dca2;font-size:18px;text-align:right}.dial .odds small{font-size:14px;color:#dcd1ba}.dial .odds em{display:inline-block;width:14px;height:14px;margin-right:4px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff,#b9c2cf 60%,#7d8794);vertical-align:-1px}
