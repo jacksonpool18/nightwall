@@ -5,7 +5,7 @@ import { WORKS, WORK_KEYS, WORK_MAX, WORK_TIME, CREWS, nextCrew, OMENS, OMEN_KEY
 import { World } from './render.js';
 import { Reel } from './reel.js';
 import { Tutorial } from './tutorial.js';
-import { LocalGame, OnlineGame, defaultServer } from './net.js';
+import { LocalGame, OnlineGame, defaultServer, SPEEDS } from './net.js';
 import { TEAM, icon, me, resetIcons } from './art.js';
 import { play, wake, sound, setLevel, tick as airs } from './sound.js';
 import * as road from './campaign.js';
@@ -13,7 +13,7 @@ import * as closet from './wardrobe.js';
 import { redeal } from './figures.js';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const store = { get(k, d) { try { return localStorage.getItem('nw-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nw-' + k, v); } catch { /* private mode */ } } };
+const store = { get(k, d) { try { return localStorage.getItem('nw-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nw-' + k, v); } catch { /* private mode */ } }, drop(k) { try { localStorage.removeItem('nw-' + k); } catch { /* private mode */ } } };
 const stage = $('stage'), cv = $('world'), g = cv.getContext('2d'), menu = $('menu'), hud = $('hud'), mini = $('mini').getContext('2d');
 const touch = matchMedia('(pointer: coarse)').matches;
 let W = 0, H = 0, dpr = 1, turned = false, game = null, world = null, cardKey = '', placing = null, rallying = false, ask = '', after = '', razing = null, level = store.get('level', store.get('campaign', '') ? 'normal' : 'beginner');
@@ -42,13 +42,28 @@ const at = e => turned ? [e.clientY, vw - e.clientX] : [e.clientX, e.clientY]; /
 let reel = null;
 const scene = () => (reel ||= new Reel()).world;
 
+// --- the match you are in, kept on the phone ------------------------------------
+const kept = () => { try { const d = JSON.parse(store.get('match', 'null')); return d?.match && d.about ? d : null; } catch { return null; } };
+function keepMatch() { // whenever you pause, leave, or put the phone away, and now and then in between
+  if (!game?.solo || tut || game.done || game.sim.over || !world?.s) return; const s = game.sim, at = s.phase === 'night' ? `night ${s.night}` : `day ${s.night + 1}`;
+  store.set('match', JSON.stringify({ ...game.save(), cam: [world.cam.x, world.cam.y, world.cam.z], about: `${game.mission ? game.mission.name : `Free play, ${LEVEL[game.level]}`}, ${at}` }));
+}
+setInterval(() => { if (game && !game.still) keepMatch(); }, 15000);
+function comeBack() {
+  const d = kept(); let gm = null; try { gm = d && LocalGame.load(d); } catch { /* from a version too different to read */ }
+  if (!gm) { store.drop('match'); home(); show('<h2>Sorry</h2><p>That game could not be opened. Your silver and progress are safe.</p><button class="big go" data-a="home">Main menu</button>'); return; }
+  if (gm.mission) road.choose(gm.mission.i); begin(gm, 0); if (d.cam) [world.cam.x, world.cam.y, world.cam.z] = d.cam;
+}
+let onward = null; // what to start once the saved match may go
+function fresh(go) { const d = kept(); if (!d) return go(); onward = go; show(`<h2>Start a new game?</h2><p>You have a saved game: ${esc(d.about)}. A new game takes its place.</p><button class="big go" data-a="comeBack">Return to the keep</button><button class="big" data-a="replace">Start a new game</button><button class="big" data-a="home">Main menu</button>`); }
+
 // --- screens -------------------------------------------------------------------
 const show = (html, shade) => { menu.hidden = false; menu.classList.remove('full'); menu.classList.toggle('shade', !!shade); menu.innerHTML = `<div class="panel">${html}</div>`; };
 function home() {
-  checkNew(); tut = null; if (game) game.leave(); game = null; world = scene(); hud.hidden = true; me.team = 0; resetIcons();
-  const fresh = !store.get('taught', '') && !road.save.done && !Object.values(road.save.best).some(Boolean); // first time here: offer the lesson first
+  keepMatch(); checkNew(); tut = null; if (game) game.leave(); game = null; world = scene(); hud.hidden = true; me.team = 0; resetIcons();
+  const saved = kept(), fresh = !saved && !store.get('taught', '') && !road.save.done && !Object.values(road.save.best).some(Boolean); // first time here: offer the lesson first
   show(`<h1>Nightwall</h1><p>Build by day. Hold the keep by night.</p>
-    ${fresh ? '<button class="big go" data-a="tutorial">New here? Learn to play (2 min)</button>' : ''}<button class="big ${fresh ? '' : 'go'}" data-a="campaign">Campaign</button><button class="big ${fresh ? '' : 'go'}" data-a="free">Free play</button><div class="pair">${hosted && !SERVER ? '' : '<button class="big" data-a="online">Play online</button>'}${fresh ? touch ? '<button class="big" data-a="flip">Rotate the game</button>' : '' : '<button class="big" data-a="tutorial">Tutorial (2 min)</button>'}</div>${touch && !fresh ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}`);
+    ${saved ? `<button class="big go" data-a="comeBack">Return to the keep<small>${esc(saved.about)}</small></button>` : ''}${fresh ? '<button class="big go" data-a="tutorial">New here? Learn to play (2 min)</button>' : ''}${saved ? '<div class="pair">' : ''}<button class="big ${fresh || saved ? '' : 'go'}" data-a="campaign">Campaign</button><button class="big ${fresh || saved ? '' : 'go'}" data-a="free">Free play</button>${saved ? '</div>' : ''}<div class="pair">${hosted && !SERVER ? '' : '<button class="big" data-a="online">Play online</button>'}${fresh ? touch ? '<button class="big" data-a="flip">Rotate the game</button>' : '' : '<button class="big" data-a="tutorial">Tutorial (2 min)</button>'}</div>${touch && !fresh ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}`);
   menu.insertAdjacentHTML('beforeend', `<small class="version">Version ${VERSION}</small><div class="corner">${road.purse()}<button data-a="wardrobe" aria-label="Wardrobe"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 9.2a3.6 3.6 0 1 1 5 3.2c-1 .5-1.6 1-1.6 2.3L28 22.6c1.5 1 .9 2.9-.9 2.9H4.9c-1.800 0-2.400-1.900-.9-2.900L16 14.700"/></svg><span>Wardrobe</span></button></div>`);
 }
 const LEVEL = { beginner: 'Beginner', easy: 'Easy', normal: 'Medium', hard: 'Hard', brutal: 'Extra hard', doom: 'Impossible' };
@@ -147,6 +162,10 @@ $('dusk').addEventListener('click', () => {
   const now = performance.now(); if (now > sureTill) { sureTill = now + 3000; play('tap'); return; }
   sureTill = 0; if (tut) tut.did.add('dusk'); else game?.cmd({ t: 'dusk' });
 });
+// Under the clock: stop time, or run it faster. Orders can be given while it stands still.
+function hold(on) { if (!game?.solo) return; game.held = on; if (on) for (const e of world.ents.values()) e.moving = false; }
+$('halt').addEventListener('click', () => { wake(); play('tap'); hold(!game.held); if (game.held) keepMatch(); });
+$('rate').addEventListener('click', () => { wake(); play('tap'); game.speed = SPEEDS[(SPEEDS.indexOf(game.speed) + 1) % SPEEDS.length]; if (game.held) hold(false); });
 const sure = () => performance.now() < sureTill;
 function coach(dt) { // the instruction panel, and a ring around the thing to tap
   if (tut?.over) return finishTutorial(); // the last step was skipped
@@ -159,12 +178,12 @@ function coach(dt) { // the instruction panel, and a ring around the thing to ta
 }
 function finishTutorial() {
   const part = tut.part; tut = null; game.paused = true; $('coach').hidden = $('ring').hidden = true; store.set('taught', '1');
-  show(`<h2>${part === 1 ? 'You can play now' : 'You know it all'}</h2><p>${part === 1 ? 'That is all you need: gather, build, train, fight. The first mission is short and easy.' : 'In free play the nights never end, so hold out as long as you can. Start on Beginner.'}</p><button class="big go" data-a="campaign">${road.save.done ? 'Campaign' : 'Play the first mission'}</button>${part === 1 ? '<button class="big" data-a="lesson2">Learn more: walls and upgrades (3 min)</button>' : '<button class="big" data-a="free">Free play</button>'}<button class="big" data-a="home">Main menu</button>`, true);
+  show(`<h2>${part === 1 ? 'You can play now' : 'You know it all'}</h2><p>${part === 1 ? 'That is all you need: gather, build, train, fight. The first mission is easy, and you can pause any time.' : 'In free play the nights never end, so hold out as long as you can. Start on Beginner.'}</p><button class="big go" data-a="campaign">${road.save.done ? 'Campaign' : 'Play the first mission'}</button>${part === 1 ? '<button class="big" data-a="lesson2">Learn more: walls and upgrades (3 min)</button>' : '<button class="big" data-a="free">Free play</button>'}<button class="big" data-a="home">Main menu</button>`, true);
 }
 $('skip').addEventListener('click', () => { if (!tut) return; play('tap'); tut.next(); });
 function paused() {
   if (game?.solo) game.paused = true;
-  show(`<h2>${game?.solo ? 'Paused' : 'Menu'}</h2>${game?.solo ? '' : `<p>The battle goes on. Game code: ${esc(game.code)}</p>`}<button class="big go" data-a="resume">Return to the keep</button><button class="big" data-a="sounds">Sound</button><button class="big" data-a="how">Quick guide</button>${touch ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}<button class="big" data-a="home">Leave the game</button>`, true);
+  show(`<h2>${game?.solo ? 'Paused' : 'Menu'}</h2>${game?.solo ? '' : `<p>The battle goes on. Game code: ${esc(game.code)}</p>`}<button class="big go" data-a="resume">Return to the keep</button><button class="big" data-a="sounds">Sound</button><button class="big" data-a="how">Quick guide</button>${touch ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}<button class="big" data-a="home">${game?.solo && !tut ? 'Save and leave' : 'Leave the game'}</button>`, true); keepMatch();
 }
 // The sound section of the pause menu. The sliders are our own, because a phone gets its built-in ones
 // wrong while the game is turned on its side.
@@ -190,7 +209,7 @@ function results(o) {
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled || dragged) return; wake(); play('tap'); if (closet.act[b.dataset.a]) { closet.act[b.dataset.a](b.dataset); return wardrobe(); }
   ({ home, free, campaign, shop, boons, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
-    march: () => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }, gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); },
+    march: () => fresh(() => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }), gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => fresh(() => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); }), comeBack, replace: () => { store.drop('match'); const go = onward; onward = null; go?.(); },
     sounds, unpause: () => (game ? paused() : home()),
     host: () => connect({ j: 'create' }), join: () => { const c = $('cd').value.trim().toUpperCase(); c.length === 4 ? connect({ j: 'join', code: c }) : $('cd').focus(); }, begin: () => game.send({ j: 'start' }) })[b.dataset.a]();
 });
@@ -253,14 +272,15 @@ function onSnap(s) {
     else if (v[0] === 'door') { const b = world.ents.get(v[1]); if (b && v[2] === world.my) { const [sx, sy] = world.toScreen(b.x + b.s / 2, b.y + b.s), near = sx > 0 && sy > 0 && sx < W && sy < H; play('door', near ? 1 : 0.55, near ? (sx / W - 0.5) * 1.3 : 0); } }
     else if (v[0] === 'built') play('built');
     else if (v[0] === 'hit' || v[0] === 'parry' || v[0] === 'boom') heard(v[0] === 'boom' ? 'blast' : v[0], v[1], v[2]);
-    else if (v[0] === 'shot') { heard(SHOTS[v[5]] || 'arrow', v[1], v[2]); const land = LANDS[v[5]]; if (land && !v[7]) { const w = world; setTimeout(() => { if (world === w && !game?.paused) heard(land, v[3], v[4], v[5] === 3 && !v[6] ? 0.6 : 1); }, v[5] === 4 ? 700 : v[5] < 4 ? 320 : 200); } }
+    else if (v[0] === 'shot') { heard(SHOTS[v[5]] || 'arrow', v[1], v[2]); const land = LANDS[v[5]]; if (land && !v[7]) { const w = world; setTimeout(() => { if (world === w && !game?.still) heard(land, v[3], v[4], v[5] === 3 && !v[6] ? 0.6 : 1); }, v[5] === 4 ? 700 : v[5] < 4 ? 320 : 200); } }
     else if (v[0] === 'die') { const k = KINDS[v[3]], u = UNITS[k]; heard(u ? DIE[k] || 'cry' : 'crumble', v[1], v[2]); }
     else if (v[0] === 'boss') play('boss');
     else if (v[0] === 'land') { if (LANDS[v[3]]) heard(LANDS[v[3]], v[1], v[2]); }
     else if (v[0] === 'cast') play(CASTS[v[3]]);
   }
   if (s.ow && !s.over && !tut) { if (!game.giftAt) game.giftAt = now + 1500; else if (now > game.giftAt && menu.hidden) { game.giftAt = 0; game.paused = true; road.newCards(game.sim.gifts); show(road.gifts(game.sim.gifts), true); const l = [...menu.querySelectorAll('button')]; for (const x of l) x.style.pointerEvents = 'none'; setTimeout(() => { for (const x of l) x.style.pointerEvents = ''; }, 500); play('dawn'); } } // the short wait keeps a tap meant for the battlefield off the cards
-  if (s.over) { if (game.mission) game.won = road.pay(s.over, game.mission); play(s.over.won ? 'dawn' : 'boss'); const gm = game; setTimeout(() => { if (game === gm) { hud.hidden = true; results(s.over); } }, 1400); }
+  if (s.ev.some(v => v[0] === 'dawn')) keepMatch(); // tonight's silver has been paid, so it cannot be earned again from an older save
+  if (s.over) { if (game.solo && !tut) store.drop('match'); if (game.mission) game.won = road.pay(s.over, game.mission); play(s.over.won ? 'dawn' : 'boss'); const gm = game; setTimeout(() => { if (game === gm) { hud.hidden = true; results(s.over); } }, 1400); }
 }
 
 // --- selection and orders ------------------------------------------------------
@@ -524,6 +544,7 @@ function hudTick(now, dt) {
   coach(dt);
   const s = world.s, p = pl(), night = s.ph === 'night'; hud.classList.toggle('night', night);
   { const can = !night && !!game.solo && !s.over; $('dusk').hidden = !can; $('clock').classList.toggle('can', can); $('dusk').classList.toggle('sure', sure()); set('duskT', sure() ? 'Sure?' : 'Skip'); }
+  { const on = !!game.solo && !tut && !s.over; $('pace').hidden = !on; if (on) { $('pace').classList.toggle('held', game.held); set('haltT', game.held ? 'Unpause' : ''); $('halt').setAttribute('aria-label', game.held ? 'Unpause' : 'Pause'); set('rate', game.speed + 'x'); $('rate').classList.toggle('on', game.speed > 1); } }
   set('phase', night ? s.of ? `Night ${s.n} of ${s.of}` : `Night ${s.n}` : s.n ? `Day ${s.n + 1}` : 'Day 1'); $('sun').style.width = Math.min(100, s.left / (night ? NIGHT : s.day || DAY) * 100) + '%';
   set('threat', offline ? 'Reconnecting' : night ? (s.left ? `Dawn in ${s.left}s` : `Slay the ${boss() === 'lich' ? game.mission?.guard ? 'Lich King and his giants' : 'Lich King' : game.mission?.guard ? 'behemoths' : 'behemoth'}`) : `Nightfall in ${s.left}s, from ${fronts(s)}`);
   set('gold', String(p[0])); set('wood', String(p[1])); set('elixir', String(p[10])); set('men', `${p[2]}/${p[3]}`);
@@ -562,7 +583,8 @@ const jump = e => { tut?.did.add('jump'); const m = $('mini'), r = m.getBounding
 $('mini').addEventListener('pointerdown', e => { e.preventDefault(); $('mini').setPointerCapture(e.pointerId); jump(e); }); $('mini').addEventListener('pointermove', e => { if (e.buttons) jump(e); });
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.key.toLowerCase()); if (!game || !world.s) return; if (e.key === 'Escape') { if (!menu.hidden) { if (game.started || game.solo) { menu.hidden = true; game.paused = false; } } else if (placing || rallying || casting) act.no(); else if (razing) razing = null; else if (mode) mode = ''; else if (world.sel.size) choose([]); else paused(); } if (e.key === 'Enter' && placing) confirmPlace(); if (e.key === ' ' && menu.hidden) { e.preventDefault(); act.army(); } });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
-document.addEventListener('visibilitychange', () => { if (document.hidden && game?.solo && !game.done && menu.hidden) paused(); });
+const away = () => { if (!game?.solo || game.done) return; if (!tut) hold(true); if (menu.hidden) paused(); else keepMatch(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) away(); }); addEventListener('pagehide', away);
 
 // --- main loop -----------------------------------------------------------------
 let prev = performance.now(), frames = 0;
@@ -577,7 +599,7 @@ function frame(now) {
   world.ghost = placing; world.raze = razing; world.draw(g, W, H, dpr, now, dt, drag?.far && !placing && !casting ? [...drag.a, ...drag.b] : null);
   if (world.still && reel.cut > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = `rgba(8,7,10,${reel.cut})`; g.fillRect(0, 0, cv.width, cv.height); }
   if (game && world.s && !world.still && !hud.hidden) hudTick(now, menu.hidden ? dt : 0);
-  { const mid = game && world.s && !world.still; airs(!mid || world.s.ph === 'night', !mid || !(game.paused || world.s.over) || (!menu.hidden && !!menu.querySelector('.slide'))); }
+  { const mid = game && world.s && !world.still; airs(!mid || world.s.ph === 'night', !mid || !(game.paused || game.held || world.s.over) || (!menu.hidden && !!menu.querySelector('.slide'))); }
   requestAnimationFrame(frame);
 }
 home(); requestAnimationFrame(frame);

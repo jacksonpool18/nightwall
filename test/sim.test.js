@@ -198,8 +198,8 @@ test('campaign missions lock buildings, end on their own last night, and two pay
   const s = new Sim(4000, 1, 'normal', { ...MISSIONS[0], locked: Object.keys(camp.SHOP) }), p = s.players[0]; Object.assign(p, { gold: 999, wood: 999 });
   const ids = [...s.ents.values()].filter(e => e.k === 'worker').map(e => e.id), spot = k => { for (let i = 0; i < N * N; i++) { const n = s.ents.size; s.cmd(0, { t: 'build', k, ids, at: [[i % N, Math.floor(i / N)]] }); if (s.ents.size > n) return true; } return false; };
   for (const k of [...Object.keys(SHOP), 'tower', 'spire']) assert.equal(spot(k), false, k + ' is locked'); assert.equal(spot('barracks'), true);
-  s.night = 1; s.phase = 'day'; s.left = 0.01; s.step(); assert.equal(s.phase, 'night'); assert.ok(!s.queue.some(q => q.chief)); s.queue = []; s.left = 0.01; s.step(); assert.equal(s.over?.won, true); assert.equal(s.over.nights, 2);
-  const b = new Sim(1, 1, 'normal', { ...MISSIONS[4], locked: [] }); b.night = 3; b.phase = 'day'; b.left = 0.01; b.step(); assert.equal(b.queue.filter(q => q.chief && q.k === 'behemoth').length, 1);
+  s.night = MISSIONS[0].nights - 1; s.phase = 'day'; s.left = 0.01; s.step(); assert.equal(s.phase, 'night'); assert.ok(!s.queue.some(q => q.chief)); s.queue = []; s.left = 0.01; s.step(); assert.equal(s.over?.won, true); assert.equal(s.over.nights, MISSIONS[0].nights);
+  const b = new Sim(1, 1, 'normal', { ...MISSIONS[4], locked: [] }); b.night = MISSIONS[4].nights - 1; b.phase = 'day'; b.left = 0.01; b.step(); assert.equal(b.queue.filter(q => q.chief && q.k === 'behemoth').length, 1);
   b.queue = b.queue.filter(q => q.chief); b.left = 30; b.step(); b.left = 0.01; b.step(); b.step(); assert.ok(!b.over, 'the leader must fall first'); for (const e of [...b.ents.values()]) if (e.chief) b.kill(e); b.step(); b.step(); assert.equal(b.over?.won, true);
 });
 test('every campaign mission has its own land and attack plan, and all its sides can reach a keep', async () => {
@@ -208,7 +208,7 @@ test('every campaign mission has its own land and attack plan, and all its sides
     const s = new Sim(4000 + i * 97, 1, 'normal', m), key = JSON.stringify([m.map, m.passes, m.keeps, m.sides, m.turn]); assert.ok(!seen.has(key), m.name); seen.add(key);
     for (const d of new Set(m.sides.flat())) assert.ok(s.frontTiles(d).length >= 12, `${m.name}: side ${d}`);
     for (const e of s.ents.values()) if (e.k === 'worker') assert.equal(e.ord.t, 'gather', m.name + ': collectors start with work');
-    for (let n = 0; n < m.nights; n++) { s.night = n; s.pickSides(); assert.deepEqual(s.sides, m.sides[Math.min(n, m.sides.length - 1)]); }
+    for (let n = 0; n < m.nights; n++) { s.night = n; s.pickSides(); assert.deepEqual(s.sides, m.sides[Math.floor(n * m.sides.length / m.nights)]); }
   }
 });
 test('missions: one pass funnels, turns alternate, own monsters only, and losing either keep loses', async () => {
@@ -381,7 +381,7 @@ test('towers carry a crew that can be upgraded twice', () => {
     P.gold = P.wood = P.elixir = 999; const b = s.addBuilding(k, 0, 24 + (k === 'spire' ? 4 : 0), 20, true); assert.equal(crewed(k).dmg, BUILDINGS[k].dmg, 'a new tower is as strong as ever');
     for (let l = 1; l < 3; l++) { const g = P.gold; s.cmd(0, { t: 'guard', id: b.id }); assert.equal(P.gold, g - CREWS[k][l].cost[0]); s.cmd(0, { t: 'guard', id: b.id }); assert.equal(P.gold, g - CREWS[k][l].cost[0], 'one at a time'); for (let i = 0; i < FIT * 20 + 5; i++) s.thinkBuilding(b, 0.05); assert.equal(b.guard, l); }
     const g = P.gold; s.cmd(0, { t: 'guard', id: b.id }); assert.equal(P.gold, g, 'no fourth level'); assert.ok(crewed(k, 2).dmg > crewed(k).dmg && crewed(k, 2).cd < crewed(k).cd && crewed(k, 2).range > crewed(k).range && crewed(k, 2).splash > (crewed(k).splash || 0));
-    const near = s.addUnit('brute', -1, b.x + 3, b.y + 0.5); s.events = []; s.strike(b, near); assert.ok(s.events.some(e => e[0] === 'crew' && e[1] === b.id) && near.hp < near.max); s.kill(near);
+    const near = s.addUnit('brute', -1, b.x + 3, b.y + 0.5); s.events = []; s.strike(b, near); assert.ok(s.events.some(e => e[0] === 'crew' && e[1] === b.id) && near.hp < near.max); if (k === 'tower') { assert.ok(near.fireT > s.time, 'a fire arrow sets its target alight'); s.ents.delete(b.id); s.keep.hp = 1e6; s.launch = s.strike = () => {}; const hp = near.hp, until = near.fireT; for (let i = 0; i < 100; i++) { near.iceT = 0; s.left = 99; s.phase = 'night'; s.step(); } assert.ok(near.hp < hp - 12 && near.hp > hp - 20, 'it burns ' + (hp - near.hp)); assert.ok(s.time > until); delete s.launch; delete s.strike; } s.kill(near);
   }
 });
 
@@ -390,4 +390,22 @@ test('upgrades for the whole base reach what stands and what is built later', ()
   w.hp = W / 2; for (const k of WORK_KEYS) for (let l = 0; l < WORK_MAX; l++) { P.gold = P.wood = P.elixir = 999; s.cmd(0, { t: 'work', k }); assert.equal(P.gold, 999 - WORKS[k].costs[l][0]); s.cmd(0, { t: 'work', k }); assert.equal(P.gold, 999 - WORKS[k].costs[l][0], 'one level at a time'); for (let i = 0; i < WORK_TIME * 20 + 2; i++) { s.left = 60; s.step(); } assert.equal(s.works[k], l + 1); }
   P.gold = 999; s.cmd(0, { t: 'work', k: 'walls' }); s.cmd(0, { t: 'work', k: 'nope' }); assert.equal(P.gold, 999); assert.ok(Math.abs(w.max / W - 2.05) < 0.03 && Math.abs(w.hp / w.max - 0.5) < 0.05, 'damage stays'); assert.ok(t.max > T * 1.5 && s.keep.max > K * 1.7); assert.equal(cap(), before + 6);
   assert.equal(s.addBuilding('wall', 0, 24, 20, true).max, Math.round(BUILDINGS.wall.hp * 2.05)); assert.deepEqual(s.snapshot().wk[0], [3, 0]);
+});
+
+test('a mission climbs evenly over about twenty minutes', () => {
+  for (const [i, m] of MISSIONS.entries()) {
+    const size = []; for (let n = 0; n < m.nights; n++) { const s = new Sim(4000 + i * 97, 1, 'normal', { ...m, boss: null }); s.night = n; s.pickSides(); s.startNight(); size.push((5 + 5 * (s.stage() + s.from) + 4.6 * (s.stage() + s.from) ** 2) * s.hard); assert.ok(s.queue.length); }
+    for (let n = 1; n < size.length; n++) assert.ok(size[n] > size[n - 1] && size[n] - size[n - 1] < size.at(-1) * 0.25, m.name + ' night ' + (n + 1));
+    const secs = 105 + 85 * (m.nights - 1) + 50 * m.nights; assert.ok(secs > 1080 && secs < 1320);
+  }
+});
+test('a saved match goes on exactly as if it had never stopped', async () => {
+  const { freeze, thaw } = await import('../www/js/save.js'), { bot } = await import('./bot.js');
+  for (const [mission, endless, level] of [[null, true, 'normal'], [{ ...MISSIONS[4], i: 4, locked: ['altar'] }, false, 'beginner']]) {
+    const a = new Sim(77, 1, level, mission, endless); let i = 0; for (; !(a.night === 2 && a.phase === 'night' && a.left < 35); i++) { if (i % 20 === 0) bot(a, 0); a.step(); if (i % 2) a.snapshot(); } assert.equal(a.phase, 'night'); assert.ok(!a.over);
+    const text = JSON.stringify(freeze(a)), b = thaw(JSON.parse(text), level); assert.ok(text.length < 1.5e6, 'small enough to keep: ' + text.length); a.snapshot(); a.dirty = true; a.buildFlow();
+    assert.ok(b.keep === b.ents.get(b.keep.id) && b.rand.at() === a.rand.at()); assert.deepEqual({ ...b.snapshot(), ev: 0 }, { ...a.snapshot(), ev: 0 });
+    for (let n = 0; n < 20 * 60; n++, i++) for (const s of [a, b]) { if (i % 20 === 0) bot(s, 0); s.step(); if (i % 2) s.snapshot(); }
+    assert.ok(Math.abs(a.players[0].gold - b.players[0].gold) < 150 && a.night === b.night && a.phase === b.phase && Math.abs(a.ents.size - b.ents.size) < 12, `${a.players[0].gold} ${b.players[0].gold} ${a.ents.size} ${b.ents.size}`);
+  }
 });

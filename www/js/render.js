@@ -9,6 +9,7 @@ import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
 import { doorOf, openDoor, shutDoor, doorLight, drawDoor } from './doors.js';
 import { HEARTH } from './homely.js';
+import { FLIGHT, along, arrow, burning } from './blaze.js';
 import { taller } from './stages.js';
 import { rooftop, lookout, loose } from './rooftop.js';
 import { FORGE } from './art.js';
@@ -47,7 +48,7 @@ export class World {
     for (const v of s.ev) {
       if (v[0] === 'guard') { const b = this.ents.get(v[1]); if (b) { loose(b, v[2], v[3], now); this.volley = b.id; } continue; }
       if (v[0] === 'crew') { const b = this.ents.get(v[1]); if (b) { loose(b, v[2], v[3], now); this.lit2 = b; } continue; }
-      if (v[0] === 'shot' && this.lit2) { const b = this.lit2; this.lit2 = null; if (b.k === 'tower') { const hot = !!v[6]; this.fx.push({ t: 'shot', a: v, t0: now, d: 0.24, small: hot }); if (hot) this.fx.push({ t: 'boom', x: v[3], y: v[4] + 0.3, c: 5, sm: false, t0: now + 240, d: 0.4 }); continue; } }
+      if (v[0] === 'shot' && this.lit2) { const b = this.lit2; this.lit2 = null; if (b.k === 'tower') { const hot = !!v[6]; this.fx.push({ t: 'shot', a: v, t0: now, d: hot ? FLIGHT : 0.24, small: hot }); if (hot) this.fx.push({ t: 'boom', x: v[3], y: v[4] + 0.3, c: 5, sm: false, t0: now + FLIGHT * 1000, d: 0.4 }); continue; } }
       if (v[0] === 'shot' && this.volley) { const b = this.ents.get(this.volley); this.volley = 0; const rain = !v[5]; for (let i = 0; i < (rain ? 3 : 1); i++) this.fx.push({ t: 'shot', a: i ? [0, v[1], v[2], v[3] + Math.sin(i * 2.6 + v[4] * 9) * 0.45, v[4] + Math.cos(i * 2.6 + v[3] * 9) * 0.3, 0] : v, t0: now + i * 50, d: v[7], rain, fire: b.guard > 1 }); continue; }
       if (v[0] === 'shot') { const d = v[7] || (v[5] && v[5] < 4 ? 0.32 : 0.2); const who = v[5] === 1 || v[5] === 3 ? this.swings.find(e => (e.k === 'mage' || e.k === 'warlock') && Math.hypot(e.x - v[1], e.y - 0.5 - v[2]) < 0.4) : null, tint = who && glow(who.k, who.o, who.id) !== FIG[who.k].glow ? glow(who.k, who.o, who.id) : 0, gem = who && gemOf(who.k, who.o, who.id);
         const dark = !v[5] && this.swings.some(e => e.k === 'bones' && Math.hypot(e.x - v[1], e.y - 0.5 - v[2]) < 0.4); // a skeleton's arrow
@@ -253,6 +254,7 @@ export class World {
     this.lights(g, w, h, Z, ox, oy, dpr);
     this.glints(g, list, Z, ox, oy, now);
     g.setTransform(dpr * Z, 0, 0, dpr * Z, ox * dpr, oy * dpr);
+    this.blaze(g, list, now);
     for (const o of list) if (o.e && !(o.e.vis < 0.5)) this.bars(g, o.e, now);
     if (this.raze) { // marked for demolition
       g.fillStyle = 'rgba(255,60,40,.35)'; g.strokeStyle = '#ff6a50'; g.lineWidth = 0.07;
@@ -355,7 +357,7 @@ export class World {
       if (f.t === 'shot') {
         const [, x0, y0, x1, y1, k] = f.a, x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p - Math.sin(p * 3.14) * (k === 4 ? 1 + Math.hypot(x1 - x0, y1 - y0) * 0.36 : f.rain ? 1.3 : k ? 0.2 : 0.4), a = f.rain ? Math.atan2(y1 - y0 - Math.cos(p * 3.14) * 4.1, x1 - x0) : Math.atan2(y1 - y0, x1 - x0);
         if (f.fire) for (let i = 0; i < 7; i++) { g.fillStyle = ['#ffe08a', '#ff9430', '#e2461a'][i >> 1] || 'rgba(90,60,50,.6)'; g.beginPath(); g.arc(x - Math.cos(a) * i * 0.13 + Math.sin(now / 40 + i) * 0.04, y - Math.sin(a) * i * 0.13 - i * 0.02, 0.17 - i * 0.018, 0, 7); g.fill(); }
-        if (f.small) for (let i = 0; i < 5; i++) { g.fillStyle = ['#ffe08a', '#ff9430', '#e2461a'][i >> 1]; g.beginPath(); g.arc(x - Math.cos(a) * i * 0.09 + Math.sin(now / 40 + i) * 0.03, y - Math.sin(a) * i * 0.09, 0.1 - i * 0.015, 0, 7); g.fill(); }
+        if (f.small) continue; // a fire arrow is drawn later, over the night
         if (k === 4) { // its shadow runs along the ground below it
           const up = Math.sin(p * 3.14); g.fillStyle = `rgba(0,0,0,${0.4 - up * 0.2})`; g.beginPath(); g.ellipse(x0 + (x1 - x0) * p, y0 + 0.5 + (y1 - y0 - 0.5) * p, 0.24 + up * 0.08, 0.1 + up * 0.03, 0, 0, 7); g.fill();
           g.save(); g.translate(x, y); g.scale(1 + up * 0.25, 1 + up * 0.25); g.rotate((x1 > x0 ? 1 : -1) * (now - f.t0) / 170); g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < 9; i++) { const R = 0.25 + (i * 7 % 4) * 0.015, t = i / 9 * 6.2832; g.lineTo(Math.cos(t) * R, Math.sin(t) * R); } g.closePath(); g.fillStyle = '#77716a'; g.fill(); g.strokeStyle = '#1d1a1a'; g.lineWidth = 0.04; g.stroke(); g.fillStyle = 'rgba(30,26,26,.35)'; g.beginPath(); g.arc(0.09, 0.08, 0.07, 0, 7); g.arc(-0.1, -0.06, 0.045, 0, 7); g.fill(); g.restore();
@@ -382,6 +384,10 @@ export class World {
   findLights(now, dt) {
     const L = this.lamps = [], fl = (e, k = 1) => 1 + (Math.sin(now / 90 + e.ph) * 0.5 + Math.sin(now / 37 + e.ph * 2.3) * 0.3 + Math.sin(now / 410 + e.ph) * 0.7) * 0.035 * k;
     for (const e of this.ents.values()) {
+      if (e.u) { // on fire: it takes hold when the arrow lands, lights up the ground around, then dies down
+        if (e.fl & 32) { e.lit0 ||= now; if (now - e.lit0 > FLIGHT * 1000 - 60) { if (!e.fire) { e.fire = 0.04; this.lit.push(e); } e.fire = Math.min(1, e.fire + dt * 4); } } else { e.lit0 = 0; e.fire = Math.max(0, (e.fire || 0) - dt * 1.6); }
+        if (e.fire > 0) L.push([e.rx, e.ry - 0.4, (FIG[e.k].big ? 3 : 2.3) * fl(e, 2.5), 0.8 * e.fire, '255,120,40', 0.16 * e.fire]);
+      }
       if (e.u) { if (e.o >= 0) { // a torch each: dropped low in a fight, lit again a moment after it ends
           if ((e.swing && now - e.swing < 400 && e.k !== 'worker' && e.k !== 'nurse') || now - e.hurt < 400) e.fought = now;
           const busy = e.fought && now - e.fought < 2200, was = e.busy; e.busy = busy; if (was && !busy) { e.relit = now; if (this.dark > 0.5) this.lit.push(e); }
@@ -394,7 +400,7 @@ export class World {
     for (let i = 0; i < N * N; i++) if (this.t[i] === ELIXIR) L.push([i % N + 0.5, Math.floor(i / N) + 0.4, 1.7, 0.55, '240,90,215', 0.3 + Math.sin(now / 500 + i) * 0.05]);
     for (const [k, x, y, rad, left] of this.s?.z || []) if (k === 5) { const f = this.dropping(x, y), q = f ? Math.min(1, (now - f.t0) / 800) ** 3 : 1; L.push([x, y, rad * 1.35 * (0.3 + 0.7 * q), 0.95 * q, '90,255,120', 0.3 * q]); } else if (k === 1) { const f = this.dropping(x, y); if (!f || now - f.t0 > FALL * 1000) L.push([x, y, rad * 2.2 * (0.5 + 0.5 * Math.min(1, left / 1.6)) * fl({ ph: x }, 2.5), 1, '255,120,45', 0.34 * Math.min(1, left / 1.6)]); } else L.push([x, y, rad * 1.9 * fl({ ph: x }, k === 1 ? 2.5 : 1), 1, ['120,230,130', '255,110,40', '130,190,235'][k], k === 2 ? 0.07 : 0.55]);
     for (const f of this.fx) { const p = (now - f.t0) / 1000 / f.d; if (p < 0 || p > 1) continue; // bolts light the ground they cross
-      if (f.t === 'shot' && f.a[5] && f.a[5] < 4) L.push([f.a[1] + (f.a[3] - f.a[1]) * p, f.a[2] + (f.a[4] - f.a[2]) * p, 1.9, 0.8, f.tint || GLOW[f.a[5]], 0.5]); else if (f.t === 'boom') L.push([f.x, f.y, f.big ? 6 : f.sm ? 1.6 : 3.4, 1 - p, f.tint || GLOW[f.c], 0.7 * (1 - p)]); else if (f.t === 'parry') L.push([f.x, f.y - 0.4, 1.7, 1 - p, '200,225,255', 0.5 * (1 - p)]); else if (f.t === 'bomb') { const s = (now - f.t0) / 1000, q = Math.min(1, s / FALL), b = (s - FALL) / (f.d - FALL); if (b < 0) L.push([f.x, f.y - (1 - q * q) * 6 - 0.2, 3, 1, '255,150,60', 0.3]); else { L.push([f.x, f.y, 19, (1 - b) ** 1.3, '255,170,90', 0.3 * (1 - b) ** 2]); L.push([f.x, f.y, 6, 1 - b, '255,225,170', 0.75 * Math.max(0, 1 - b * 3)]); } } // the flash reaches right across the field
+      if (f.small) { const [x, y] = along(f.a, p); L.push([x, y, 2, 0.85, '255,130,50', 0.22]); } else if (f.t === 'shot' && f.a[5] && f.a[5] < 4) L.push([f.a[1] + (f.a[3] - f.a[1]) * p, f.a[2] + (f.a[4] - f.a[2]) * p, 1.9, 0.8, f.tint || GLOW[f.a[5]], 0.5]); else if (f.t === 'boom') L.push([f.x, f.y, f.big ? 6 : f.sm ? 1.6 : 3.4, 1 - p, f.tint || GLOW[f.c], 0.7 * (1 - p)]); else if (f.t === 'parry') L.push([f.x, f.y - 0.4, 1.7, 1 - p, '200,225,255', 0.5 * (1 - p)]); else if (f.t === 'bomb') { const s = (now - f.t0) / 1000, q = Math.min(1, s / FALL), b = (s - FALL) / (f.d - FALL); if (b < 0) L.push([f.x, f.y - (1 - q * q) * 6 - 0.2, 3, 1, '255,150,60', 0.3]); else { L.push([f.x, f.y, 19, (1 - b) ** 1.3, '255,170,90', 0.3 * (1 - b) ** 2]); L.push([f.x, f.y, 6, 1 - b, '255,225,170', 0.75 * Math.max(0, 1 - b * 3)]); } } // the flash reaches right across the field
       else if (f.t === 'drop') { const q = Math.min(1, p * 1.15 / 0.8); if (q < 1) L.push([f.x, f.y - (1 - q * q) * 5 - 0.2, 2.1, 0.95, '90,255,120', 0.12]); } }
     for (const e of this.ents.values()) if (e.u) e.ice = Math.max(0, (e.ice || 0) + Math.max(e.o < 0 ? -dt / THAW : -dt * 1.5, Math.min(dt * 3, (e.fl & 16 ? e.o < 0 ? 1 : 0.35 : 0) - (e.ice || 0)))); // caked in ice, or just dusted
     const fog = this.s?.om === 1 ? 1 : 0; this.mist = (this.mist || 0) + (fog - (this.mist || 0)) * Math.min(1, dt * 0.8); this.gore2 = (this.gore2 || 0) + ((this.s?.om === 2 ? 1 : 0) - (this.gore2 || 0)) * Math.min(1, dt * 0.8);
@@ -441,6 +447,13 @@ export class World {
       }
     }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+  // Fire arrows on their way, and everyone they have set alight.
+  blaze(g, list, now) {
+    g.lineCap = g.lineJoin = 'round';
+    for (const o of list) { const lead = o.e || o.of; if (!lead?.u || !(lead.fire > 0.03) || (o.e && lead.cap)) continue; const e = o.m || lead, f = FIG[e.k], z = o.m ? MAN : size(e.k);
+      const x = o.m ? e.rx : e.rx + (e.men ? e.bx || 0 : 0), y = o.m ? e.ry : e.ry + (e.men ? e.by || 0 : 0); burning(g, x, y, (f.big ? 1.5 : f.hoof ? 1 : f.wide ? 0.85 : 0.5) * z, (f.big ? 1.6 : f.hoof ? 1.2 : f.wide ? 1.2 : 0.95) * z, lead.fire, now, e.ph * 3, e.face || 1, !o.m, blob); }
+    for (const f of this.fx) if (f.small) { const p = (now - f.t0) / 1000 / f.d; if (p >= 0 && p <= 1) arrow(g, f.a, p, now, blob); }
   }
   mini(g, S, now) {
     if (!this.miniBase) {

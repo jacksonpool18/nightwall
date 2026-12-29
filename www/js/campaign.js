@@ -40,7 +40,7 @@ export function choose(i) { chosen = i; }
 export const picked = () => chosen;
 export function details() {
   const m = MISSIONS[chosen], won = chosen < save.done, shut = chosen > save.done;
-  return `<div><b>${chosen + 1}. ${m.name}</b><p>${m.text}${surprises(chosen) ? ' One night will be strange.' : ''}</p></div><button class="flat" data-a="gentle" aria-label="Difficulty: ${save.gentle ? 'Beginner' : 'Normal'}. Tap to change"><small>Difficulty</small>${save.gentle ? 'Beginner' : 'Normal'}</button><div class="pay"><span>${m.nights} nights</span><span class="silver">Reward: <em></em>${prize(chosen)}</span></div><button class="big go" data-a="march" ${shut ? 'disabled' : ''}>${shut ? 'Locked' : won ? 'Play again' : 'Start'}</button>`;
+  return `<div><b>${chosen + 1}. ${m.name}</b><p>${m.text} About 20 minutes.${surprises(chosen) ? ' One night will be strange.' : ''}</p></div><button class="flat" data-a="gentle" aria-label="Difficulty: ${save.gentle ? 'Beginner' : 'Normal'}. Tap to change"><small>Difficulty</small>${save.gentle ? 'Beginner' : 'Normal'}</button><div class="pay"><span>${m.nights} nights</span><span class="silver">Reward: <em></em>${prize(chosen)}</span></div><button class="big go" data-a="march" ${shut ? 'disabled' : ''}>${shut ? 'Locked' : won ? 'Play again' : 'Start'}</button>`;
 }
 export function road(H) {
   chosen = Math.min(save.done, MISSIONS.length - 1);
