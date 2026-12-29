@@ -128,13 +128,6 @@ const PROPS = {
   altar(g) { for (let i = 0; i < 5; i++) line(g, '#7fe6ff', 0.03, 0.56 + i * 0.2, 1.24, 0.64 + i * 0.2, 1.32, 0.58 + i * 0.2, 1.36); for (const x of [0.4, 1.6]) { box(g, '#e8e2cc', x - 0.03, 1.78, 0.06, 0.14); poly(g, '#ffd27a', x - 0.025, 1.78, x, 1.68, x + 0.025, 1.78); } },
 };
 export function buildingSprite(k, team) { const s = BUILDINGS[k].size; return sprite('b' + k + team, s + 0.8, s + 2.2, 0.4, 1.9, g => { B[k](g, TEAM[team] || '#a93434'); PROPS[k]?.(g); if (s > 1) grass(g, s, s * 4); homely(g, k, TEAM[team] || '#a93434'); }, 0.8); }
-export function siteSprite(size) {
-  return sprite('site' + size, size + 0.4, size + 0.8, 0.2, 0.6, g => {
-    box(g, 'rgba(60,46,36,.85)', 0.05, 0.05, size - 0.1, size - 0.1);
-    for (let i = 0; i <= size; i++) { const x = Math.min(size - 0.1, Math.max(0.1, i)); line(g, '#8d6b48', 0.07, x, 0.1, x, size - 0.1); line(g, '#a5825a', 0.07, 0.1, x, size - 0.1, x); }
-    line(g, '#a5825a', 0.09, 0.15, size - 0.1, 0.15, -0.4); line(g, '#a5825a', 0.09, size - 0.15, size - 0.1, size - 0.15, -0.4); line(g, '#8d6b48', 0.07, 0.15, -0.3, size - 0.15, -0.3);
-  });
-}
 export function treeSprite(v) { // three pines, a dead tree, a broad oak
   return sprite('tree' + v, 2.4, 2.9, 1.2, 2.4, g => {
     dot(g, 'rgba(0,0,0,.35)', 0.1, 0.05, 0.55, 0.18); const r = rng(v * 31 + 7);

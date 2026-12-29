@@ -3,7 +3,8 @@ import { rig, rigSprite } from './rigs.js';
 import { person, hulk, lodged } from './fallen.js';
 import { sprite, cache, shade, skull } from './brush.js';
 import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, sideAngle, edgePoint, FRONT, LURE, crowded } from './sim.js';
-import { buildingSprite, decalSprite, DECALS, siteSprite, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
+import { raising } from './raise.js';
+import { buildingSprite, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
 import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
 import { doorOf, openDoor, shutDoor, doorLight, drawDoor } from './doors.js';
@@ -316,7 +317,8 @@ export class World {
   }
   look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o) : buildingSprite(e.k, e.o); }
   building(g, e) {
-    if (e.prog < 100) { put(g, siteSprite(e.s), e.x, e.y); const sp = this.look(e), f = e.prog / 100, ph = sp.c.height; g.globalAlpha = 0.9; g.drawImage(sp.c, 0, ph * (1 - f), sp.c.width, ph * f, e.x - sp.ax, e.y - sp.ay + sp.h * (1 - f), sp.w, sp.h * f); g.globalAlpha = 1; return; }
+    if (e.prog < 100) { raising(g, e, this.look(e), performance.now()); return; }
+    if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
     put(g, this.look(e), e.x, e.y);
     if (BUILDINGS[e.k].auto) { // the material it gathers rises from it
