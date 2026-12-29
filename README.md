@@ -15,6 +15,10 @@ A dark fantasy RTS for iPhone and Samsung/Android phones. Up to four players hol
 | `www/js/net.js`, `server/server.js` | Online play. The server runs the match; phones only send orders |
 | `test/balance.js` | `node test/balance.js 3 2`: a bot match on map 3 with 2 players |
 
+## Web page
+
+Every push to `main` puts `www/` on GitHub Pages (`.github/workflows/pages.yml`). `tools/pages.mjs` adds the worker that lets it run offline from a phone's home screen. In the repository's settings, Pages must have GitHub Actions as its source.
+
 ## Phone apps
 
 1. Host `server/server.js` somewhere with HTTPS (it reads `PORT`) and put its address in `www/js/config.js`, for example `wss://your-server.example/play`. Solo works without this.
