@@ -1,6 +1,7 @@
 // Everyone who walks. Figures face right with their feet at (0, 0). Each is up to three layers, so
 // they can move: the body, a shield, and an arm holding a weapon that turns about its shoulder.
 import { batter } from './wounds.js';
+import { solid, shadeOf, softly } from './relief.js';
 import { rng, UNITS, SQUAD } from './sim.js';
 import { sprite, cache, poly as edge, worn as poly, pill as box, orbit as dot, line, bough as rod, arc, shade, flow, swell, skull } from './brush.js';
 import { arsenal, lances, helms, horns, wings, sign as emblem, fancyShield, fancyBow, BOWS, fancyStaff, GEMS, flagOn } from './gear.js';
@@ -88,7 +89,8 @@ const robe = (g, c, h = 0.6, w = 0.24, foot = -0.1) => { // hangs from round sho
 };
 const cape = (g, c, h = 0.6) => { poly(g, c, -0.13, -h, -0.32, -0.1, -0.22, -0.16, -0.14, -0.07, -0.04, -0.14, 0.05, -h); folds(g, -0.32, 0, -h * 0.8, -0.14, 3); };
 const belt = (g, c, y, w = 0.4) => { box(g, c, -w / 2, y, w, 0.055); box(g, '#e6c25a', 0.02, y - 0.008, 0.07, 0.07); box(g, '#3a2a1c', 0.04, y + 0.012, 0.03, 0.03); };
-function face(g, skin, x, y, o = {}) {
+const face = (...a) => softly(() => visage(...a));
+function visage(g, skin, x, y, o = {}) {
   if (o.hair) { if (o.long) flow(g, o.hair, x - 0.16, y - 0.06, x - 0.2, y + 0.08, x - 0.17, y + 0.21, x - 0.08, y + 0.19, x - 0.05, y + 0.04); flow(g, o.hair, x - 0.17, y + 0.03, x - 0.185, y - 0.06, x - 0.13, y - 0.16, x - 0.02, y - 0.185, x + 0.07, y - 0.14, x + 0.03, y + 0.02, x - 0.08, y + 0.12); }
   flow(g, skin, x - 0.115, y, x - 0.1, y - 0.09, x - 0.01, y - 0.128, x + 0.09, y - 0.095, x + 0.122, y - 0.03, x + 0.156, y + 0.024, x + 0.122, y + 0.05, x + 0.106, y + 0.1, x + 0.03, y + 0.136, x - 0.07, y + 0.095); swell(g, x + 0.03, y + 0.05, 0.05, 0.035, 0.14); swell(g, x + 0.06, y - 0.03, 0.055, 0.03, -0.2); dot(g, shade(skin, 0.86), x - 0.055, y + 0.01, 0.024, 0.034);
   dot(g, '#f6f1e6', x + 0.055, y - 0.025, 0.027, 0.022); dot(g, '#1d1512', x + 0.066, y - 0.024, 0.014); line(g, shade(o.hair || '#3a2618', 0.8), 0.018, x + 0.02, y - 0.066, x + 0.09, y - 0.06);
@@ -247,7 +249,7 @@ export const FIG = {
 const colour = team => TEAM[team] || '#999999';
 const tier = (k, team) => k === 'worker' && team >= 0 && !mine.show && mine.picks ? '^' + mine.picks : ''; // collectors carry better tools as the picks upgrade goes up
 const HEAD = ['#8b8178', '#a9adb3', '#cfd8e6', '#e6eefc'];
-const layer = (part, k, team, id) => { const f = FIG[k]; if (!f[part]) return null; const v = lookOf(k, id), fit = fitOf(k, team, id); const foot = !f.big && !f.hoof && !f.wide; return sprite(part + k + team + tier(k, team) + (fit ? '~' + mine.rev + (mine.show ? 's' : '.' + wears(k, id)) : '') + '/' + v, foot ? 1.5 : 3.4, foot ? 1.6 : 3.2, foot ? 0.7 : 1.5, foot ? 1.5 : 2.5, g => f[part](g, paint(k, team, fit), look(k, v, fit)), f.big ? 0.5 : 0.3); };
+const layer = (part, k, team, id) => { const f = FIG[k]; if (!f[part]) return null; const v = lookOf(k, id), fit = fitOf(k, team, id); const foot = !f.big && !f.hoof && !f.wide; return sprite(part + k + team + tier(k, team) + (fit ? '~' + mine.rev + (mine.show ? 's' : '.' + wears(k, id)) : '') + '/' + v, foot ? 1.5 : 3.4, foot ? 1.6 : 3.2, foot ? 0.7 : 1.5, foot ? 1.5 : 2.5, g => { const c = paint(k, team, fit), o = look(k, v, fit); solid(g, () => f[part](g, c, o), part === 'body' && (() => { if (f.shield) shadeOf(m => f.shield(m, c, o), 0.5); shadeOf(m => f.arm(m, c, o), 0.3); }), team < 0 && (f.how === 'claw' || f.how === 'bite' || f.how === 'gore' || f.wide)); }, f.big ? 0.42 : 0.22); };
 // Battle damage, the only sign of how a figure is doing: 0 is fresh, 1 is cut and dirty, 2 is badly hurt, with torn edges and an arrow still in, 3 is barely standing.
 export const harm = e => { const f = e.hp / e.max; return f < 0.3 ? 3 : f < 0.6 ? 2 : f < 0.88 ? 1 : 0; };
 function scar(part, k, team, id, hurt) {
@@ -268,9 +270,9 @@ export const style = (k, id, team) => { const h = FIG[k].how; if (h !== 'tool') 
 export function legs(g, k, swing) { // two boots, or four hooves, `swing` from -1 to 1
   const f = FIG[k];
   if (f.hoof) { const [xs, y, w, c, d] = { 1: [[-0.36, -0.22, 0.2, 0.34], -0.36, 0.085, '#3f322b', '#1a1412'], 2: [[-0.36, -0.22, 0.2, 0.34], -0.36, 0.06, '#a89f86', '#4a4438'], 3: [[-0.46, -0.3, 0.2, 0.36], -0.34, 0.1, '#5a5060', '#e6dec6'], 4: [[-0.7, -0.46, 0.3, 0.54], -0.5, 0.22, '#5c5452', '#d9d0b8'] }[f.hoof];
-    xs.forEach((x, i) => { const s = (i % 2 ? -swing : swing) * 0.13, kx = x + s * 0.4 + (i < 2 ? -0.02 : 0.03); line(g, '#120c10', w + 0.035, x, y, kx, y * 0.5, x + s, -0.02 - Math.max(0, s) * 0.5); line(g, c, w, x, y, kx, y * 0.5, x + s, -0.02 - Math.max(0, s) * 0.5); line(g, '#120c10', w * 1.4 + 0.02, x, y, x + (kx - x) * 0.5, y * 0.74); line(g, c, w * 1.4, x, y, x + (kx - x) * 0.5, y * 0.74); line(g, 'rgba(255,244,220,.16)', w * 0.35, x - w * 0.3, y, kx - w * 0.22, y * 0.5); line(g, d, w * 0.9, x + s, -0.02 - Math.max(0, s) * 0.5, x + s + 0.03, -0.01 - Math.max(0, s) * 0.5); }); return; }
+    xs.forEach((x, i) => { const s = (i % 2 ? -swing : swing) * 0.13, kx = x + s * 0.4 + (i < 2 ? -0.02 : 0.03); line(g, '#120c10', w + 0.035, x, y, kx, y * 0.5, x + s, -0.02 - Math.max(0, s) * 0.5); line(g, c, w, x, y, kx, y * 0.5, x + s, -0.02 - Math.max(0, s) * 0.5); line(g, '#120c10', w * 1.4 + 0.02, x, y, x + (kx - x) * 0.5, y * 0.74); line(g, c, w * 1.4, x, y, x + (kx - x) * 0.5, y * 0.74); line(g, 'rgba(14,6,26,.42)', w * 0.42, x + w * 0.45, y, kx + w * 0.3, y * 0.5, x + s + w * 0.28, -0.05 - Math.max(0, s) * 0.5); line(g, 'rgba(255,244,220,.3)', w * 0.26, x - w * 0.42, y, kx - w * 0.28, y * 0.5, x + s - w * 0.26, -0.06 - Math.max(0, s) * 0.5); line(g, d, w * 0.9, x + s, -0.02 - Math.max(0, s) * 0.5, x + s + 0.03, -0.01 - Math.max(0, s) * 0.5); }); return; }
   if (!f.leg) return; const w = f.wide ? 0.2 : f.thin ? 0.045 : 0.085, a = f.wide ? 0.2 : 0.085;
-  for (const [x, s] of [[-a, swing], [a, -swing]]) { const e = x + s * 0.11, up = Math.max(0, s) * 0.06; line(g, '#120c10', w + 0.035, x, -0.24, e, -0.03 - up, e + 0.05, -0.02 - up); line(g, f.leg, w, x, -0.24, e, -0.03 - up, e + 0.05, -0.02 - up); }
+  for (const [x, s] of [[-a, swing], [a, -swing]]) { const e = x + s * 0.11, up = Math.max(0, s) * 0.06; line(g, '#120c10', w + 0.035, x, -0.24, e, -0.03 - up, e + 0.05, -0.02 - up); line(g, f.leg, w, x, -0.24, e, -0.03 - up, e + 0.05, -0.02 - up); line(g, 'rgba(14,6,26,.38)', w * 0.42, x + w * 0.28, -0.24, e + w * 0.28, -0.05 - up); line(g, 'rgba(255,244,220,.3)', w * 0.24, x - w * 0.26, -0.22, e - w * 0.24, -0.06 - up); line(g, 'rgba(255,244,220,.26)', w * 0.22, e + 0.01, -0.045 - up, e + 0.055, -0.04 - up); }
 }
 export const bowAt = (k, team, id, f = FIG[k]) => { const b = fitOf(k, team, id)?.bow; return b ? [f.bow[0], f.bow[1], BOWS[b]] : f.bow; };
 // The whole figure standing still, for button pictures.
