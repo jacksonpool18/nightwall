@@ -4,6 +4,7 @@
 import { GOLD, TREE, ELIXIR } from './sim.js';
 import { whole, bare, parts, sprite, poly, box, dot, line, rod } from './brush.js';
 import { TEAM } from './figures.js';
+import { rigged } from './stages.js';
 
 const flag = whole((g, c, x, y) => { rod(g, '#4a3628', 0.035, x, y, x, y - 0.42); poly(g, c, x + 0.01, y - 0.42, x + 0.3, y - 0.34, x + 0.01, y - 0.22); });
 const wheel = (g, x, y, r, a, spokes, rim, hub) => { g.strokeStyle = rim; g.lineWidth = r * 0.2; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); for (let i = 0; i < spokes; i++) { const q = a + i * Math.PI / spokes; line(g, rim, r * 0.11, x - Math.cos(q) * r, y - Math.sin(q) * r, x + Math.cos(q) * r, y + Math.sin(q) * r); } dot(g, hub, x, y, r * 0.24); };
@@ -63,5 +64,5 @@ const RIGS = {
     } },
 };
 export const rig = kind => RIGS[kind] || RIGS[GOLD];
-export const rigSprite = (kind, team) => { const r = RIGS[kind] ? kind : GOLD; return sprite('rig' + r + '.' + team, 1.9, 3.2, 0.45, 1.9, g => RIGS[r].still(g, TEAM[team] || '#a93434'), 0.8); };
-export const rigKit = (kind, team) => { const r = RIGS[kind] ? kind : GOLD, c = TEAM[team] || '#a93434', at = [1.9, 3.2, 0.45, 1.9], draw = g => RIGS[r].still(g, c); return { walls: sprite('wrig' + r + '.' + team, ...at, g => bare(() => draw(g)), 0.8), bits: parts(...at, draw) }; };
+export const rigSprite = (kind, team, lv = 0) => { const r = RIGS[kind] ? kind : GOLD; return sprite('rig' + r + '.' + team + '+' + lv, 1.9, 3.2, 0.45, 1.9, g => { RIGS[r].still(g, TEAM[team] || '#a93434'); rigged(g, TEAM[team] || '#a93434', lv); }, 0.8); };
+export const rigKit = (kind, team, lv = 0) => { const r = RIGS[kind] ? kind : GOLD, c = TEAM[team] || '#a93434', at = [1.9, 3.2, 0.45, 1.9], draw = g => RIGS[r].still(g, c); return { walls: sprite('wrig' + r + '.' + team, ...at, g => bare(() => draw(g)), 0.8), bits: parts(...at, draw, g => rigged(g, c, lv)) }; };

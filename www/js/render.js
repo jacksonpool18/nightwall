@@ -9,10 +9,11 @@ import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
 import { doorOf, openDoor, shutDoor, doorLight, drawDoor } from './doors.js';
 import { HEARTH } from './homely.js';
+import { taller } from './stages.js';
 import { rooftop, lookout, loose } from './rooftop.js';
 import { FORGE } from './art.js';
 import { spellShot, spellBurst } from './gear.js';
-import { FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, armSprite, shieldSprite, ammoSprite } from './figures.js';
+import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, armSprite, shieldSprite, ammoSprite } from './figures.js';
 
 export class World {
   constructor(map, my) {
@@ -23,7 +24,7 @@ export class World {
     const r = rng(map.seed + 5); this.vary = Uint8Array.from({ length: N * N }, () => r() * 256);
   }
   snap(s, now) {
-    this.swings.length = this.hurts.length = 0; this.s = s; for (const [i, k] of s.tc) { this.t[i] = k; this.miniBase = null; }
+    this.swings.length = this.hurts.length = 0; this.s = s; mine.picks = s.wk?.[3][0] || 0; this.ahead(s); for (const [i, k] of s.tc) { this.t[i] = k; this.miniBase = null; }
     const seen = new Set(); this.at.fill(0);
     for (const a of s.e) {
       const id = a[0], k = KINDS[a[1]], isU = !!UNITS[k]; let e = this.ents.get(id);
@@ -317,11 +318,13 @@ export class World {
     g.restore(); g.globalAlpha = 1;
     if (e.fl & 8) { const t = (now / 800 + e.ph) % 1, y = e.ry - 1 - t * 0.4; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(e.rx - 0.11, y - 0.035, 0.22, 0.07); g.fillRect(e.rx - 0.035, y - 0.11, 0.07, 0.22); g.globalAlpha = 1; }
   }
-  look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o) : buildingSprite(e.k, e.o, this.fort(e.k)); }
+  // While an upgrade is on its way, paint its new look, so nothing stutters when it is done.
+  ahead(s) { if (!s.wk) return; this.soon ||= {}; for (const k in SHOWN) { const [lv, busy] = s.wk[SHOWN[k]]; if (!busy || k === 'auto' || this.soon[k] > lv) continue; this.soon[k] = lv + 1; warm(this.my, Array.from({ length: k === 'wall' ? 4 : 1 }, (_, v) => () => buildingSprite(k, this.my, lv + 1, v))); } }
+  look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o, this.fort('auto')) : buildingSprite(e.k, e.o, this.fort(e.k), kindOfWall(e)); }
   // How far the base-wide upgrade that shows on this building has come.
-  fort(k) { const i = { keep: 0, wall: 1, gate: 1, tower: 2, spire: 2 }[k]; return i == null ? 0 : this.s?.wk?.[i][0] || 0; }
+  fort(k) { const i = SHOWN[k]; return i == null ? 0 : this.s?.wk?.[i][0] || 0; }
   building(g, e) {
-    if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o) : kitOf(e.k, e.o, this.fort(e.k))); return; }
+    if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o, this.fort('auto')) : kitOf(e.k, e.o, this.fort(e.k), kindOfWall(e))); return; }
     if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
     put(g, this.look(e), e.x, e.y);
@@ -329,10 +332,10 @@ export class World {
       const kind = this.t[e.y * N + e.x]; g.save(); g.translate(e.x, e.y); rig(kind).live(g, performance.now() / 1000 + e.ph); g.restore(); const t = (performance.now() / 1300 + e.ph) % 1; g.globalAlpha = 1 - t; g.fillStyle = kind === GOLD ? '#ffc83c' : kind === ELIXIR ? '#ff7ae6' : '#d0a478'; g.beginPath(); g.arc(e.x + 0.5, e.y - 1.1 - t * 0.6, 0.12, 0, 7); g.fill(); g.globalAlpha = 1;
     }
     if (e.open) drawDoor(g, e, performance.now());
-    if (torch(e)) { const n = performance.now(), x = e.x + 0.5, y = e.y - 0.32, h = 0.3 + Math.sin(n / 90 + e.ph) * 0.05, w = Math.sin(n / 130 + e.ph * 3) * 0.04; g.fillStyle = '#3a2618'; g.fillRect(x - 0.035, y - 0.02, 0.07, 0.24); g.fillStyle = '#ff8a2c'; g.beginPath(); g.moveTo(x - 0.1, y); g.quadraticCurveTo(x - 0.09, y - h * 0.6, x + w, y - h); g.quadraticCurveTo(x + 0.1, y - h * 0.5, x + 0.1, y); g.fill(); g.fillStyle = '#ffe27a'; g.beginPath(); g.moveTo(x - 0.05, y); g.lineTo(x + w * 0.6, y - h * 0.55); g.lineTo(x + 0.05, y); g.fill(); }
-    const [hx, hy] = HEARTH[e.k] || []; if (hx) { const t = performance.now() / 1000 + e.ph; for (let i = 0; i < 3; i++) { const q = (t * 0.16 + i / 3) % 1; g.globalAlpha = Math.min(1, q * 5) * (1 - q) * 0.38; g.fillStyle = '#8b8582'; g.beginPath(); g.arc(e.x + hx + Math.sin(t * 0.7 + i * 2) * 0.05 + q * q * 0.35, e.y + hy - q * 0.95, 0.07 + q * 0.17, 0, 7); g.fill(); } g.globalAlpha = 1; } // supper on the fire
+    if (torch(e)) { const n = performance.now(), x = e.x + 0.5, y = e.y - 0.32 - taller('wall', this.fort('wall')), h = 0.3 + Math.sin(n / 90 + e.ph) * 0.05, w = Math.sin(n / 130 + e.ph * 3) * 0.04; g.fillStyle = '#3a2618'; g.fillRect(x - 0.035, y - 0.02, 0.07, 0.24); g.fillStyle = '#ff8a2c'; g.beginPath(); g.moveTo(x - 0.1, y); g.quadraticCurveTo(x - 0.09, y - h * 0.6, x + w, y - h); g.quadraticCurveTo(x + 0.1, y - h * 0.5, x + 0.1, y); g.fill(); g.fillStyle = '#ffe27a'; g.beginPath(); g.moveTo(x - 0.05, y); g.lineTo(x + w * 0.6, y - h * 0.55); g.lineTo(x + 0.05, y); g.fill(); }
+    const [hx, hy] = HEARTH[e.k]?.[this.fort(e.k)] || []; if (hx) { const t = performance.now() / 1000 + e.ph; for (let i = 0; i < 3; i++) { const q = (t * 0.16 + i / 3) % 1; g.globalAlpha = Math.min(1, q * 5) * (1 - q) * 0.38; g.fillStyle = '#8b8582'; g.beginPath(); g.arc(e.x + hx + Math.sin(t * 0.7 + i * 2) * 0.05 + q * q * 0.35, e.y + hy - q * 0.95, 0.07 + q * 0.17, 0, 7); g.fill(); } g.globalAlpha = 1; } // supper on the fire
     if (e.k === 'keep') rooftop(g, e, e.o < 0 ? this.my : e.o, (g, m, now) => this.unit(g, m, now), performance.now());
-    if (CREWS[e.k]) lookout(g, e, e.o, (g, m, now) => this.unit(g, m, now), performance.now());
+    if (CREWS[e.k]) lookout(g, e, e.o, (g, m, now) => this.unit(g, m, now), performance.now(), taller(e.k, this.fort(e.k)), this.fort(e.k) > 2);
     if (e.k === 'workshop') { g.save(); g.translate(e.x, e.y); FORGE(g); forge(g, 0, 0, performance.now(), e.ph, e.q?.length > 0); g.restore(); }
     if (BUILDINGS[e.k].lure) spirit(g, e.x + 0.64, e.y - 0.44, performance.now(), e.ph);
     if (e.mend) { const t = (performance.now() / 1100 + e.ph) % 1, x = e.x + e.s * 0.72, y = e.y - t * 0.5; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(x - 0.13, y - 0.04, 0.26, 0.08); g.fillRect(x - 0.04, y - 0.13, 0.08, 0.26); g.globalAlpha = 1; } // being repaired
@@ -340,7 +343,7 @@ export class World {
   bars(g, e, now) {
     if (e.u && !UNITS[e.k].boss) return; // units show their wounds instead
     const sel = this.sel.has(e.id), hurt = e.hp < e.max && (sel || now - e.hurt < 2500 || !e.u);
-    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.3 : ['brute', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? 1.5 : CREWS[e.k] ? 1.55 : 1.15);
+    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.3 : ['brute', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? 1.5 : CREWS[e.k] ? 1.55 : 1.15) - (e.u || e.prog < 100 ? 0 : taller(e.k, this.fort(e.k)));
     if (!e.u && e.prog < 100) { g.fillStyle = '#120e0d'; g.fillRect(x, y, w, 0.13); g.fillStyle = '#e8c06a'; g.fillRect(x, y, w * e.prog / 100, 0.13); return; }
     if (hurt || (sel && e.u)) { const f = e.hp / e.max; g.fillStyle = '#120e0d'; g.fillRect(x - 0.03, y - 0.03, w + 0.06, 0.15); g.fillStyle = e.o === -1 ? '#d8483a' : e.k === 'auto' ? '#e8c06a' : f > 0.5 ? '#8fcf6a' : f > 0.25 ? '#e8b84a' : '#e0563f'; g.fillRect(x, y, w * f, 0.09); }
   }
@@ -520,6 +523,8 @@ const spirit = (g, x, y, now, ph) => {
   for (let i = 0; i < 3; i++) { const q = (t * 0.45 + i * 0.33) % 1; g.globalAlpha = (1 - q) * 0.7; g.fillStyle = '#c9d8ff'; g.beginPath(); g.arc(x + Math.sin(t * 2 + i * 2.1) * 0.14, y - 0.5 - q * 0.75, 0.035 * (1 - q * 0.5), 0, 7); g.fill(); } g.globalAlpha = 1;
 };
 const TOGETHER = { ph: 0 };
+const SHOWN = { keep: 0, wall: 1, gate: 1, tower: 2, spire: 2, auto: 3, hut: 4, barracks: 5, hovel: 6 }; // which upgrade shows on which building
+const kindOfWall = e => (e.x * 7 + e.y * 13 + ((e.x * e.y) >> 1)) % 4;
 const torch = e => e.k === 'wall' && e.prog === 100 && (e.x + e.y) % 3 === 0;
 // Glowing spots on each monster: [x, y, size, colour, is it an eye].
 const RED = '255,62,42', ORANGE = '255,110,50', TEAL = '80,250,205';

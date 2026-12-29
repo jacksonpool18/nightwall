@@ -425,7 +425,7 @@ $('who').addEventListener('pointermove', e => { if (sliding >= 0) slide(e); });
 for (const t of ['pointerup', 'pointercancel']) $('who').addEventListener(t, () => { sliding = -1; });
 $('who').addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key], k = e.target.dataset?.h; if (d && k) { e.preventDefault(); e.stopPropagation(); const c = split(world.sel.size); setCut(+k, (+k ? c.gold + c.wood : c.gold) + d); } });
 $('pause').addEventListener('click', () => { wake(); paused(); });
-const btn = (a, k, d, poor) => `<button data-a="${a}" data-k="${k}" class="${poor ? 'poor' : ''}" aria-label="${d.name}" title="${d.name}${d.info ? '. ' + d.info : ''}" style="background-image:url(${icon(k === 'roof' ? 'ballista' : d.icon || k)})"><span>${d.short || d.name}<br>${d.cost[0] ? `<i>${d.cost[0]}</i>` : ''}${d.cost[1] ? `<i style="color:#d0a478">${d.cost[1]}</i>` : ''}${d.cost[2] ? `<i style="color:#f59be8">${d.cost[2]}</i>` : ''}</span>${a === 'train' || a === 'research' ? `<u data-p="${k}"></u>` : ''}</button>`;
+const btn = (a, k, d, poor) => `<button data-a="${a}" data-k="${k}" class="${poor ? 'poor' : ''}" aria-label="${d.name}" title="${d.name}${d.info ? '. ' + d.info : ''}" style="background-image:url(${icon(k === 'roof' ? 'ballista' : d.icon || k, d.look)})"><span>${d.short || d.name}<br>${d.cost[0] ? `<i>${d.cost[0]}</i>` : ''}${d.cost[1] ? `<i style="color:#d0a478">${d.cost[1]}</i>` : ''}${d.cost[2] ? `<i style="color:#f59be8">${d.cost[2]}</i>` : ''}</span>${a === 'train' || a === 'research' ? `<u data-p="${k}"></u>` : ''}</button>`;
 const txt = (a, t, c = '') => `<button data-a="${a}" class="txt ${c}"><span>${t}</span></button>`;
 // An auto collector goes by what it stands on.
 const named = (k, x, y) => BUILDINGS[k].auto ? { ...BUILDINGS[k], ...RIG[world.t[y * N + x]] } : { ...BUILDINGS[k], cost: priceOf(k, world.s?.half) };
@@ -451,9 +451,9 @@ function worksCard(poor) {
   if (workTip === 'roof' && g && !K.fit) return [about(g, 1, poor(g) ? '<i class="warn">Not enough yet</i>' : ''), txt('unwork', 'Back') + (poor(g) ? '' : txt('doWork', 'Upgrade', 'yes')), 2];
   if (WORKS[workTip]) {
     const d = WORKS[workTip], [lv, busy] = at(workTip), say = v => d.add ? `+${d.add * v}` : `+${Math.round(d.gain * v * 100)}%`;
-    if (!busy && lv < WORK_MAX) { const it = { ...d, cost: d.costs[lv], info: `${d.info} ${lv ? `Now ${say(lv)}, then ${say(lv + 1)}` : say(1)} ${d.stat}.` }; return [about(it, 1, poor(it) ? '<i class="warn">Not enough yet</i>' : `level ${lv + 1} of ${WORK_MAX}`), txt('unwork', 'Back') + (poor(it) ? '' : txt('doWork', 'Upgrade', 'yes')), 2]; }
+    if (!busy && lv < WORK_MAX) { const it = { ...d, cost: d.costs[lv], info: `${d.info} ${lv ? `Now ${say(lv)}, then ${say(lv + 1)}` : say(1)} ${d.stat}.` }; return [about(it, 1, poor(it) ? '<i class="warn">Not enough yet</i>' : `level ${lv + 1} of ${WORK_MAX}`) + `<div class="grow"><img src="${icon(d.icon, lv)}" alt="Now"><i></i><img src="${icon(d.icon, lv + 1)}" alt="Next"></div>`, txt('unwork', 'Back') + (poor(it) ? '' : txt('doWork', 'Upgrade', 'yes')), 2]; }
   }
-  const h = WORK_KEYS.map(k => { const d = WORKS[k], [lv, busy] = at(k), full = lv >= WORK_MAX, it = { ...d, short: busy ? `${Math.ceil(busy)}s` : `${d.short} ${lv}/${WORK_MAX}`, cost: full || busy ? [0, 0] : d.costs[lv] }; return btn('work', k, it, full || busy || poor(it)); }).join('');
+  const h = WORK_KEYS.map(k => { const d = WORKS[k], [lv, busy] = at(k), full = lv >= WORK_MAX, it = { ...d, look: lv, short: busy ? `${Math.ceil(busy)}s` : `${d.short} ${lv}/${WORK_MAX}`, cost: full || busy ? [0, 0] : d.costs[lv] }; return btn('work', k, it, full || busy || poor(it)); }).join('');
   return ['<b>Upgrades</b> For your whole base', h + (g ? btn('work', 'roof', { ...g, short: K.fit ? `${Math.ceil(K.fit)}s` : g.short, cost: K.fit ? [0, 0] : g.cost }, K.fit || poor(g)) : ''), 4];
 }
 function buildCard(poor) {

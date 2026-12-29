@@ -57,7 +57,7 @@ export const ORDER = ['wall', 'charge', 'magic', 'town', 'siege', 'spells', 'dec
 export class Reel {
   constructor() { this.i = -1; this.cut = 1; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.next(performance.now()); }
   next(now) {
-    this.i = (this.i + 1) % ORDER.length; const c = this.clip = CLIPS[ORDER[this.i]], s = this.sim = new Sim(11 + this.i, 1); s.phase = 'night'; s.night = 3; s.left = 9999; for (const e of [...s.ents.values()]) if (e.k === 'worker') s.ents.delete(e.id);
+    this.i = (this.i + 1) % ORDER.length; const c = this.clip = CLIPS[ORDER[this.i]], s = this.sim = new Sim(11 + this.i, 1); s.phase = 'night'; s.night = 3; s.left = 9999; for (const k in s.works) s.works[k] = 1 + this.i % 3; for (const e of [...s.ents.values()]) if (e.k === 'worker') s.ents.delete(e.id);
     this.kit = kit(s); c.set(this.kit); for (let i = 0; i < c.lead / DT; i++) s.step();
     s.tileChanges = []; s.events = []; const w = this.world = new World(s.map(), 0); w.still = true; w.mood = w.dark = c.dark; w.snap(this.shot(), now); this.eye = null; this.t = this.acc = this.n = this.done = 0;
   }

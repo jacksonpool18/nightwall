@@ -22,12 +22,13 @@ export function rooftop(g, e, o, unit, now) {
 }
 // The archers or mages on top of a tower, behind its battlements.
 export const DECK = { tower: -0.62, spire: -0.56 };
-export function lookout(g, e, o, unit, now) {
-  const n = CREWS[e.k][e.guard || 0].men, y = e.y + DECK[e.k], t = now / 1000, s = n > 1 ? 0.56 : 0.64;
+export function lookout(g, e, o, unit, now, up = 0, rich = false) {
+  const n = CREWS[e.k][e.guard || 0].men, y = e.y + DECK[e.k] - up, t = now / 1000, s = n > 1 ? 0.56 : 0.64;
   for (const m of pair(e).slice(0, n)) { m.o = o; m.k = e.k === 'tower' ? 'archer' : 'mage'; m.rx = m.ry = 0; if (m.swing && now - m.swing > 3000) m.swing = 0; g.save(); g.translate(e.x + (n > 1 ? m.i ? 0.71 : 0.29 : 0.5), y); g.scale(s, s); unit(g, m, now); g.restore(); }
   const cold = e.k === 'spire', w = 0.9, x = e.x + 0.05; g.fillStyle = '#17131a'; g.fillRect(x - 0.03, y - 0.1, w + 0.06, 0.17); g.fillStyle = cold ? '#7d8698' : '#8f8b84'; g.fillRect(x, y - 0.08, w, 0.13); g.fillStyle = 'rgba(255,248,232,.3)'; g.fillRect(x, y - 0.08, w, 0.02);
   for (let i = 0; i < 4; i++) { const a = x + i * w * 0.262, b = w * 0.213; g.fillStyle = '#17131a'; g.fillRect(a - 0.025, y - 0.21, b + 0.05, 0.14); g.fillStyle = cold ? '#98a3b8' : '#a9a59c'; g.fillRect(a, y - 0.185, b, 0.13); g.fillStyle = 'rgba(255,248,232,.4)'; g.fillRect(a, y - 0.185, b, 0.02); }
+  if (rich) { g.fillStyle = '#24222a'; g.fillRect(x - 0.02, y + 0.03, w + 0.04, 0.065); g.fillStyle = '#e6c25a'; g.fillRect(x - 0.01, y + 0.04, w + 0.02, 0.04); }
   if ((e.guard || 0) > 1) for (const a of [0.02, 0.98]) { const X = e.x + a; if (cold) { const p = 0.75 + Math.sin(t * 3 + a * 5) * 0.25; g.fillStyle = `rgba(143,224,255,${0.3 * p})`; g.beginPath(); g.arc(X, y - 0.32, 0.17, 0, 7); g.fill(); g.fillStyle = '#1a2233'; g.beginPath(); g.moveTo(X - 0.085, y - 0.3); g.lineTo(X, y - 0.52); g.lineTo(X + 0.085, y - 0.3); g.lineTo(X, y - 0.16); g.fill(); g.fillStyle = '#aeeaff'; g.beginPath(); g.moveTo(X - 0.055, y - 0.3); g.lineTo(X, y - 0.47); g.lineTo(X + 0.055, y - 0.3); g.lineTo(X, y - 0.2); g.fill(); }
     else { g.fillStyle = '#2b2a31'; g.fillRect(X - 0.075, y - 0.26, 0.15, 0.08); g.fillRect(X - 0.025, y - 0.2, 0.05, 0.16); flame(g, X, y - 0.25, 0.75, t + a * 3); } }
-  if (e.fit > 0) { const q = t * 1.6 % 1, by = e.y - 1.72; g.fillStyle = `rgba(255,214,130,${1 - q})`; for (let i = 0; i < 4; i++) { const a = i * 1.6 + Math.floor(t * 1.6); g.beginPath(); g.arc(e.x + 0.5 + Math.cos(a) * q * 0.45, y - 0.2 - Math.sin(q * 3.14) * 0.25 + Math.sin(a) * q * 0.2, 0.03, 0, 7); g.fill(); } g.fillStyle = '#120e0d'; g.fillRect(e.x + 0.05, by, 0.9, 0.12); g.fillStyle = '#e8c06a'; g.fillRect(e.x + 0.05, by, 0.9 * (1 - e.fit / FIT), 0.12); }
+  if (e.fit > 0) { const q = t * 1.6 % 1, by = e.y - 1.72 - up; g.fillStyle = `rgba(255,214,130,${1 - q})`; for (let i = 0; i < 4; i++) { const a = i * 1.6 + Math.floor(t * 1.6); g.beginPath(); g.arc(e.x + 0.5 + Math.cos(a) * q * 0.45, y - 0.2 - Math.sin(q * 3.14) * 0.25 + Math.sin(a) * q * 0.2, 0.03, 0, 7); g.fill(); } g.fillStyle = '#120e0d'; g.fillRect(e.x + 0.05, by, 0.9, 0.12); g.fillStyle = '#e8c06a'; g.fillRect(e.x + 0.05, by, 0.9 * (1 - e.fit / FIT), 0.12); }
 }

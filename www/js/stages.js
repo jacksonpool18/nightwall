@@ -1,0 +1,141 @@
+// How a building looks at each level of its upgrade for the whole base: bare at 0, then bigger, better built and more lived in, up to 3.
+// `base` is walls and roofs, `more` is what people have added since. Doors, posts and the building's own tiles never move.
+import { whole, poly, box, dot, line, rod } from './brush.js';
+import { rng } from './sim.js';
+import { stone, teeth, roof, planks, door, lit, flag, torch, barrel, crate, sack, crossed, band, spikes, plate } from './art.js';
+import { lantern, ivy, washing, flowers, bucket, logs, axe, bench, shield, hay, broom, sign, hen, cat, crow, moss, patch, ladder, steps, dummy, barrow, garden } from './homely.js';
+
+// How much taller each level stands, in tiles.
+export const LIFT = { wall: [0, 0.07, 0.15, 0.25], gate: [0, 0.07, 0.15, 0.25], tower: [0, 0.1, 0.22, 0.36], spire: [0, 0.1, 0.22, 0.36] };
+const RISE = { keep: [0, 0, 0.35, 0.45], hovel: [0, 0, 0.35, 0.65], barracks: [0, 0, 0.35, 0.8], hut: [0, 0, 0.3, 0.55] };
+export const taller = (k, lv) => (LIFT[k] || RISE[k])?.[lv] || 0;
+const SLATE = ['#4d5f78', '#38465c'], THATCH = ['#9a834c', '#76633a'], GOLD = '#e6c25a';
+
+const crack = (g, x, y, s = 1) => { // a jagged split, wide in the middle, with one short branch
+  const P = [[0.06, 0], [0.02, 0.07], [0.08, 0.12], [0.04, 0.2], [0.1, 0.26], [0.07, 0.36]], at = ([a, b], d = 0) => [x + (a + d) * s, y + b * s]; poly(g, '#1f181e', ...at(P[0]), ...at(P[1], -0.012), ...at(P[2], -0.02), ...at(P[3], -0.022), ...at(P[4], -0.014), ...at(P[5]), ...at(P[4], 0.014), ...at(P[3], 0.022), ...at(P[2], 0.02), ...at(P[1], 0.012));
+  line(g, '#1f181e', 0.014, ...at(P[2]), x + 0.15 * s, y + 0.16 * s); line(g, 'rgba(255,246,226,.28)', 0.012, ...P.slice(1).flatMap(p => at(p, 0.034))); };
+const missing = whole((g, x, y, w = 0.2) => { box(g, '#1f181e', x, y, w, 0.12); box(g, '#3a3338', x + 0.015, y + 0.05, w - 0.03, 0.07); line(g, 'rgba(255,246,226,.35)', 0.016, x, y + 0.13, x + w, y + 0.13); }); // a brick has fallen out
+const fresh = (g, x, y, n = 3) => { for (let i = 0; i < n; i++) { const a = x + (i % 2) * 0.13 + Math.floor(i / 2) * 0.05, b = y + Math.floor(i / 2) * 0.1; box(g, '#1f181e', a - 0.01, b - 0.01, 0.14, 0.1); box(g, ['#a8785c', '#b98a6a', '#9a6a52'][i % 3], a, b, 0.12, 0.08); } }; // mended with new brick
+const gild = (g, x, y, w) => { box(g, '#24222a', x, y - 0.02, w, 0.1); box(g, GOLD, x, y, w, 0.055); box(g, '#fff0b0', x, y, w, 0.018); };
+const ridge = (g, x, y, w, h) => { const m = x + w / 2; line(g, '#5a4218', 0.075, x - 0.14, y, m, y - h, x + w + 0.14, y); line(g, GOLD, 0.045, x - 0.14, y, m, y - h, x + w + 0.14, y); dot(g, '#5a4218', m, y - h - 0.04, 0.075); dot(g, GOLD, m, y - h - 0.04, 0.055); };
+// An upper floor: pale plaster between dark beams.
+function framed(g, x, y, w, h, n = 3) {
+  const r = rng(Math.round(x * 91 + y * 57 + w * 13) + 9); box(g, '#cdbd9b', x, y, w, h); for (let i = 0; i < w * h * 22; i++) dot(g, r() < 0.5 ? 'rgba(255,250,232,.22)' : 'rgba(110,84,60,.16)', x + r() * w, y + r() * h, 0.03 + r() * 0.06, 0.02 + r() * 0.03);
+  box(g, 'rgba(16,8,28,.2)', x + w * 0.74, y, w * 0.26, h); const beam = (...p) => { line(g, '#2a1a14', 0.095, ...p); line(g, '#6b4a32', 0.065, ...p); };
+  for (let i = 0; i <= n; i++) beam(x + 0.03 + i * (w - 0.06) / n, y, x + 0.03 + i * (w - 0.06) / n, y + h); beam(x, y + 0.03, x + w, y + 0.03); beam(x, y + h - 0.02, x + w, y + h - 0.02); beam(x + 0.05, y + h - 0.04, x + w / n - 0.02, y + 0.06); beam(x + w - 0.05, y + h - 0.04, x + w - w / n + 0.02, y + 0.06);
+}
+const chimney = (g, x, y, h, w = 0.22) => { stone(g, x, y, w, h, 0.04, 1); box(g, '#1d1819', x + 0.04, y - 0.05, w - 0.08, 0.04); };
+const crane = whole((g, x, y, load) => { line(g, '#2a1a14', 0.1, x, y + 0.5, x, y - 0.32); line(g, '#8a6440', 0.065, x, y + 0.5, x, y - 0.32); line(g, '#2a1a14', 0.1, x, y - 0.3, x + 0.56, y - 0.3); line(g, '#a57a4e', 0.065, x, y - 0.3, x + 0.56, y - 0.3); line(g, '#6b4a2e', 0.05, x, y, x + 0.3, y - 0.3); dot(g, '#4d4f55', x + 0.5, y - 0.28, 0.06); line(g, '#d9d0b8', 0.02, x + 0.5, y - 0.26, x + 0.5, y + 0.1); if (load) { box(g, '#24222a', x + 0.36, y + 0.09, 0.29, 0.2); box(g, '#a19d95', x + 0.38, y + 0.11, 0.25, 0.16); line(g, '#d9d0b8', 0.018, x + 0.38, y + 0.11, x + 0.5, y + 0.02, x + 0.63, y + 0.11); } else { g.strokeStyle = '#8d929b'; g.lineWidth = 0.028; g.beginPath(); g.arc(x + 0.5, y + 0.14, 0.045, -1.5, 3); g.stroke(); } });
+const banner = whole((g, x, y, c, h = 0.55, w = 0.24) => { box(g, '#4a3526', x - 0.03, y - 0.04, w + 0.06, 0.045); poly(g, c, x, y, x + w, y, x + w, y + h, x + w / 2, y + h - 0.12, x, y + h); line(g, 'rgba(255,246,226,.45)', 0.02, x + 0.03, y + 0.02, x + 0.03, y + h - 0.06); dot(g, GOLD, x + w / 2, y + h * 0.38, w * 0.24); });
+const rack = whole(g => { rod(g, '#6f5136', 0.05, 2.0, 2.86, 2.72, 2.86); rod(g, '#6f5136', 0.05, 2.0, 2.52, 2.72, 2.52); for (let i = 0; i < 4; i++) { rod(g, '#8a6b48', 0.028, 2.1 + i * 0.17, 2.92, 2.1 + i * 0.17, 2.3); poly(g, '#d4d8dd', 2.06 + i * 0.17, 2.32, 2.1 + i * 0.17, 2.16, 2.14 + i * 0.17, 2.32); } });
+const target = whole((g, x, y) => { for (const s of [-1, 1]) rod(g, '#6b4a2e', 0.035, x, y - 0.35, x + s * 0.13, y); dot(g, '#a9423a', x, y - 0.32, 0.16); dot(g, '#efe5cd', x, y - 0.32, 0.105); dot(g, '#a9423a', x, y - 0.32, 0.05); line(g, '#c9b79a', 0.018, x + 0.03, y - 0.34, x + 0.24, y - 0.42); });
+
+export const STAGES = {
+  // Four sorts of wall stand side by side (v), so a long one does not repeat itself.
+  wall: {
+    base(g, c, lv) { const l = LIFT.wall[lv]; stone(g, 0, 0.3 - l, 1, 0.7 + l, 0.42); teeth(g, 0, -0.08 - l, 1, 3); if (lv) stone(g, -0.01, 0.86, 1.02, 0.14, 0.05, lv > 1 ? 0 : 1); },
+    more(g, c, lv, v) {
+      const l = LIFT.wall[lv]; if (!lv) return;
+      if (v === 0) { crack(g, 0.6, 0.36, 0.9); if (lv > 1) fresh(g, 0.14, 0.52, 4); } if (v === 1) { ivy(g, 0.06, 0.3 - l, 0.34, 0.62, 10 + lv * 9); moss(g, 0.8, 0.12 - l); }
+      if (v === 2) { missing(g, 0.2, 0.5); crack(g, 0.72, 0.48, 0.7); moss(g, 0.3, 0.1 - l); } if (v === 3) { ivy(g, 0.62, 0.4 - l, 0.3, 0.5, 6 + lv * 7); if (lv < 2) missing(g, 0.14, 0.66, 0.17); else fresh(g, 0.12, 0.42 - l, 3); }
+      if (lv > 2) for (const x of v === 1 ? [0.67] : v === 3 ? [0.03, 0.35] : [0.03, 0.35, 0.67]) plate(g, x, 0.42, 0.3, 0.32);
+      if (lv > 1) { band(g, 0, 0.3 - l, 1); band(g, 0, 0.78, 1); } if (lv > 2) { spikes(g, 0, -0.2 - l, 1, 3); gild(g, 0, 0.21 - l, 1); if (v === 0) banner(g, 0.38, 0.3 - l, c, 0.5); }
+    },
+  },
+  gate: {
+    base(g, c, lv) { const l = LIFT.gate[lv]; stone(g, 0, -0.05 - l, 1, 1.05 + l, 0.32); teeth(g, 0, -0.35 - l, 1, 3); whole(g => { poly(g, '#1a1110', 0.2, 1, 0.2, 0.45, 0.5, 0.2, 0.8, 0.45, 0.8, 1); for (let i = 0; i < 3; i++) line(g, lv > 2 ? '#a9adb8' : lv > 1 ? '#8d8f99' : '#7d6a56', 0.04, 0.32 + i * 0.18, 0.4, 0.32 + i * 0.18, 1); if (lv > 1) for (const y of [0.55, 0.8]) line(g, '#5b5a66', 0.04, 0.22, y, 0.78, y); })(g); box(g, c, 0.2, 0.03 - l, 0.6, 0.1); },
+    more(g, c, lv) {
+      const l = LIFT.gate[lv]; if (!lv) return; crack(g, 0.84, 0.0, 0.7); ivy(g, 0.01, 0.0 - l, 0.18, 0.8, 6 + lv * 6); lantern(g, 0.1, 0.42); if (lv > 1) { lantern(g, 1, 0.42); for (const x of [0, 0.8]) { band(g, x, 0.3, 0.2); band(g, x, 0.86, 0.2); } }
+      if (lv > 2) { for (const x of [0.01, 0.82]) plate(g, x, 0.48, 0.17, 0.34); spikes(g, 0, -0.5 - l, 1, 3); gild(g, 0, -0.07 - l, 1); shield(g, 0.5, 0.06 - l, c, 0.13); }
+    },
+  },
+  tower: {
+    base(g, c, lv) { const l = LIFT.tower[lv]; stone(g, 0.18, -0.35 - l, 0.64, 1.3 + l, 0.1); if (lv) stone(g, 0.1, 0.72, 0.8, 0.23, 0.06, 1); if (lv > 2) stone(g, 0.05, 0.84, 0.9, 0.13, 0.05); stone(g, 0.06, -0.7 - l, 0.88, 0.4, 0.22); teeth(g, 0.06, -0.88 - l, 0.88, 4); lit(g, 0.43, -0.12 - l, 0.14, 0.28); if (lv > 1) lit(g, 0.45, 0.32 - l, 0.1, 0.18); flag(g, 0.78, -0.62 - l, c); },
+    more(g, c, lv) {
+      const l = LIFT.tower[lv]; if (!lv) return; ivy(g, 0.2, 0.2 - l, 0.22, 0.7 + l, 8 + lv * 5); crack(g, 0.68, 0.02, 0.7); ladder(g, 0.72, 1.1, 0.75 + l); for (let i = 0; i < 4; i++) line(g, i % 2 ? '#d8574f' : '#efe5cd', 0.022, 0.03 + i * 0.045, 0.98, 0.02 + i * 0.05, 0.76); poly(g, '#7a5636', -0.02, 1.1, 0.0, 0.86, 0.2, 0.86, 0.2, 1.1);
+      if (lv > 1) { for (const [a, b] of [[0.2, 0.08], [0.8, 0.92]]) line(g, '#5a3f2a', 0.06, a, -0.06 - l, b, -0.3 - l); band(g, 0.16, -0.24 - l, 0.68); band(g, 0.16, 0.66, 0.68); lantern(g, 0.12, 0.3); }
+      shield(g, 0.5, 0.53, c, 0.1); if (lv > 2) { for (const x of [0.2, 0.66]) plate(g, x, 0.18 - l, 0.15, 0.4); gild(g, 0.05, -0.4 - l, 0.9); banner(g, 0.38, 0.0, c, 0.42); }
+    },
+  },
+  spire: {
+    base(g, c, lv) {
+      const l = LIFT.spire[lv]; stone(g, 0.2, -0.3 - l, 0.6, 1.25 + l, 0.1, 1); if (lv) stone(g, 0.12, 0.74, 0.76, 0.21, 0.06); if (lv > 2) stone(g, 0.06, 0.85, 0.88, 0.12, 0.05, 1); stone(g, 0.06, -0.62 - l, 0.88, 0.36, 0.22, 1);
+      g.save(); g.translate(0, -l); for (const x of [0.1, 0.9]) rod(g, lv > 1 ? '#8b9cc0' : '#5b6a86', 0.07, x, -0.7, x, -1.4); const h = -1.76 - lv * 0.05; poly(g, lv ? '#33507a' : '#4a4f5c', -0.04, -1.36, 0.5, h, 0.5, -1.36); poly(g, lv ? '#23385a' : '#363a46', 0.5, h, 1.04, -1.36, 0.5, -1.36); line(g, lv > 2 ? GOLD : '#8fa3c8', 0.035, -0.02, -1.36, 1.02, -1.36); if (lv > 2) line(g, GOLD, 0.03, -0.02, -1.36, 0.5, h, 1.02, -1.36); whole(g => { dot(g, '#8fe0ff', 0.5, h - 0.02, 0.07 + lv * 0.014); })(g); g.restore();
+      whole(g => { dot(g, '#1a2233', 0.5, 0.1 - l, 0.17); dot(g, '#8fe0ff', 0.5, 0.1 - l, 0.13); dot(g, '#fff', 0.5, 0.1 - l, 0.05); })(g); box(g, c, 0.2, 0.45, 0.6, 0.1);
+    },
+    more(g, c, lv) {
+      const l = LIFT.spire[lv]; if (!lv) return; ivy(g, 0.22, 0.3, 0.24, 0.6, 5 + lv * 5); crack(g, 0.66, 0.0, 0.7); box(g, '#e8e2cc', 0.06, 0.99, 0.045, 0.12); poly(g, '#a8ecff', 0.06, 0.99, 0.083, 0.91, 0.105, 0.99); if (lv > 1) { band(g, 0.18, -0.2 - l, 0.64); band(g, 0.18, 0.66, 0.64); lantern(g, 0.88, 0.3, '#8fe0ff'); for (let i = 0; i < 4; i++) box(g, ['#7a3a4a', '#3a5a7a', '#6a6a3a', '#5a3a7a'][i], 0.74, 1.07 - i * 0.05, 0.19, 0.045); }
+      if (lv > 2) { gild(g, 0.05, -0.36 - l, 0.9); for (const x of [0.3, 0.7]) whole(g => { poly(g, '#1a2233', x - 0.08, 0.74, x, 0.5, x + 0.08, 0.74); poly(g, '#8fe0ff', x - 0.05, 0.73, x, 0.56, x + 0.05, 0.73); })(g); for (const a of [-1, 1]) line(g, '#8fe0ff', 0.022, 0.5 + a * 0.2, 0.1 - l, 0.5 + a * 0.27, 0.02 - l, 0.5 + a * 0.24, 0.24 - l); }
+    },
+  },
+  hovel: { // one room under thatch, then stone, then a second floor, then a fine town house
+    base(g, c, lv) {
+      if (!lv) { planks(g, '#7c6248', 0.42, 1.32, 1.16, 0.53); roof(g, 0.4, 1.36, 1.2, 0.62, ...THATCH); door(g, 0.85, 1.42, 0.3, 0.43, '#54402f'); lit(g, 0.55, 1.5, 0.14, 0.14); return; }
+      if (lv === 1) { chimney(g, 1.35, 0.32, 0.5); stone(g, 0.25, 1.05, 1.5, 0.8, 0.1, 1); roof(g, 0.25, 1.1, 1.5, 0.95); door(g, 0.85, 1.38, 0.32, 0.47); for (const x of [0.42, 1.38]) lit(g, x, 1.35, 0.2, 0.2); box(g, c, 0.8, 1.2, 0.42, 0.1); return; }
+      const top = lv > 2 ? 0.42 : 0.55, h = lv > 2 ? 1.02 : 0.85; chimney(g, 1.42, top - 0.72, 0.6); if (lv > 2) chimney(g, 0.3, top - 0.62, 0.5, 0.2);
+      stone(g, 0.18, 1.2, 1.64, 0.65, 0.05, lv > 2 ? 0 : 1); framed(g, 0.1, top, 1.8, 1.2 - top, 4); roof(g, 0.12, top + 0.05, 1.76, h, ...(lv > 2 ? SLATE : [])); door(g, 0.84, 1.36, 0.32, 0.49, lv > 2 ? '#7a3a34' : '#5e432e');
+      for (const x of [0.36, 1.42]) lit(g, x, 1.42, 0.2, 0.2); for (const x of [0.24, 0.69, 1.14, 1.59]) lit(g, x, (top + 1.2) / 2 - 0.1, 0.15, 0.22);
+      if (lv > 2) { framed(g, 0.76, top - 0.42, 0.48, 0.34, 1); lit(g, 0.92, top - 0.36, 0.16, 0.2); roof(g, 0.74, top - 0.4, 0.52, 0.3, ...SLATE); ridge(g, 0.12, top + 0.05, 1.76, h); }
+      box(g, c, 0.78, 1.21, 0.44, 0.09);
+    },
+    more(g, c, lv) {
+      if (!lv) return; const top = lv > 2 ? 0.42 : 0.55; flowers(g, 0.4, 1.62 + (lv > 1 ? 0.05 : 0), 0.25); broom(g, 1.27, 1.9); barrel(g, 0.36, 1.92, 0.1); steps(g, 1.01, 1.87, 0.36);
+      if (lv === 1) { patch(g, 0.72, 0.72, -0.6); moss(g, 1.3, 0.75); crack(g, 1.62, 1.3, 0.8); return; }
+      flowers(g, 1.4, 1.67, 0.25); ivy(g, 1.62, 1.0, 0.18, 0.85, 20); garden(g, 0.12, 2.12, 0.5); hen(g, 1.42, 2.14); washing(g, 1.32, 1.28, 0.54, '#efe5cd', c, '#b8905a'); for (let i = 0; i < 3; i++) dot(g, '#a07a50', 1.56 + i * 0.1, 1.92 - (i === 1 ? 0.08 : 0), 0.055);
+      if (lv === 2) { patch(g, 0.66, 0.22, -0.7); moss(g, 1.3, 0.3); cat(g, 0.72, top + 0.02, '#a8703c'); return; }
+      whole(g => { box(g, '#3a2620', 0.6, 1.13, 0.8, 0.07); for (let i = 0; i < 8; i++) line(g, '#8a6440', 0.028, 0.63 + i * 0.105, 1.14, 0.63 + i * 0.105, 0.98); line(g, '#a57a4e', 0.04, 0.6, 0.97, 1.4, 0.97); })(g); flowers(g, 0.66, 0.96, 0.24); flowers(g, 1.1, 0.96, 0.24); // the balcony
+      lantern(g, 0.76, 1.46); lantern(g, 1.32, 1.46); hen(g, 1.72, 2.1, -1, '#b5793f'); bucket(g, 0.7, 1.98); cat(g, 1.2, 2.08, '#a8703c'); crow(g, 0.5, top - 0.36, -1); dot(g, GOLD, 1, 1.255, 0.035);
+    },
+  },
+  barracks: { // a plank hall, then stone with a watchtower, then a second floor, then two towers under slate
+    base(g, c, lv) {
+      if (!lv) { planks(g, '#745a42', 0.4, 1.8, 2.25, 1); roof(g, 0.4, 1.84, 2.25, 0.85, '#6b5745', '#4f4038'); door(g, 1.25, 2.08, 0.55, 0.72); lit(g, 2.1, 2.1, 0.18, 0.2); crossed(g, 1.525, 1.5, c); return; }
+      if (lv === 1) { stone(g, 0.2, 1.5, 2.6, 1.3, 0.2, 1); roof(g, 0.2, 1.5, 2.6, 1.1); stone(g, 0.05, 1.05, 0.7, 1.8, 0.25); teeth(g, 0.05, 0.82, 0.7, 3); door(g, 1.25, 2.08, 0.55, 0.72); lit(g, 2.1, 1.95, 0.2, 0.26); lit(g, 0.33, 1.5, 0.14, 0.3); flag(g, 0.4, 0.65, c); crossed(g, 1.52, 1.12, c); return; }
+      const top = lv > 2 ? 1.0 : 1.1, h = lv > 2 ? 1.3 : 1.12; stone(g, 0.12, 1.8, 2.76, 1, 0.05, lv > 2 ? 0 : 1); framed(g, 0.12, top, 2.76, 1.8 - top, 6); roof(g, 0.14, top + 0.04, 2.72, h, ...(lv > 2 ? SLATE : [])); if (lv > 2) ridge(g, 0.14, top + 0.04, 2.72, h);
+      for (const x of [0.96, 1.42, 1.88]) lit(g, x, top + 0.24, 0.2, 0.3); door(g, 1.25, 2.08, 0.55, 0.72, lv > 2 ? '#6e2f2b' : '#5e432e'); lit(g, 0.94, 2.1, 0.16, 0.28); lit(g, 1.98, 2.1, 0.16, 0.28); crossed(g, 1.5, top - 0.36, c);
+      const t = lv > 2 ? 0.28 : 0.6; for (const x of lv > 2 ? [0, 2.25] : [0]) { stone(g, x, t, 0.75, 2.55 - t + 0.27, 0.2); teeth(g, x, t - 0.18, 0.75, 3); lit(g, x + 0.3, t + 0.3, 0.15, 0.32); lit(g, x + 0.3, t + 1.15, 0.15, 0.32); if (lv > 2) { stone(g, x + 0.1, t - 0.42, 0.55, 0.32, 0.03, 1); roof(g, x + 0.12, t - 0.4, 0.51, 0.72, ...SLATE); ridge(g, x + 0.12, t - 0.4, 0.51, 0.72); } else flag(g, x + 0.36, t - 0.34, c); }
+    },
+    more(g, c, lv) {
+      if (!lv) return; rack(g); steps(g, 1.525, 2.82, 0.6); ivy(g, 0.08, 1.9, 0.3, 0.95, 8 + lv * 8); if (lv === 1) { moss(g, 1, 1.36); patch(g, 2.24, 1.3, 0.5); crack(g, 0.86, 1.8); target(g, 0.42, 3.08); return; }
+      target(g, 0.4, 3.08); dummy(g, 0.86, 3.12); lantern(g, 1.18, 2.2); lantern(g, 1.98, 2.2); bench(g, 1.9, 3.16, 0.42); hay(g, 2.5, 3.16, 0.32); shield(g, 0.37, 2.4, c, 0.14); washing(g, 2.0, 1.5, 0.5, '#8fa7c4', '#efe5cd');
+      if (lv > 2) { shield(g, 2.62, 2.2, c, 0.14); banner(g, 0.26, 1.0, c, 0.4, 0.22); banner(g, 2.52, 1.0, c, 0.4, 0.22); gild(g, 0.76, 1.79, 1.48); torch(g, 1.08, 2.8); dummy(g, 1.2, 3.14); band(g, 0, 2.62, 0.75); band(g, 2.25, 2.62, 0.75); } else { patch(g, 2.2, 0.8, 0.6); moss(g, 1.1, 0.86); crow(g, 0.6, 0.42, -1); }
+    },
+  },
+  hut: { // a shack, then a workshop, then an upper floor with a crane, then stone and slate
+    base(g, c, lv) {
+      const hammer = (x, y, m = '#c3c7cc') => whole(g => { line(g, '#8a6b48', 0.07, x - 0.2, y + 0.22, x + 0.18, y - 0.2); box(g, m, x, y - 0.3, 0.34, 0.15); })(g);
+      if (!lv) { planks(g, '#7c6248', 0.42, 1.28, 1.16, 0.62); roof(g, 0.4, 1.32, 1.2, 0.55, ...THATCH); door(g, 0.62, 1.42, 0.32, 0.48, '#54402f'); hammer(1.2, 1.62); return; }
+      if (lv === 1) { planks(g, '#8a6a48', 0.25, 0.95, 1.5, 0.95); roof(g, 0.19, 1.05, 1.62, 0.8, '#b8904e', '#94713a'); door(g, 0.45, 1.38, 0.34, 0.52); lit(g, 1.02, 1.3, 0.22, 0.22); hammer(1.02, 0.7); for (let i = 0; i < 3; i++) box(g, i % 2 ? '#c9a066' : '#b58a52', 1.4, 1.78 - i * 0.1, 0.5, 0.09); flag(g, 0.35, 0.8, c); return; }
+      const top = lv > 2 ? 0.5 : 0.65; if (lv > 2) chimney(g, 0.36, top - 0.66, 0.5); stone(g, 0.16, 1.25, 1.68, 0.65, 0.05, lv > 2 ? 0 : 1); if (lv > 2) framed(g, 0.1, top, 1.8, 1.25 - top, 4); else planks(g, '#94714c', 0.12, top, 1.76, 0.6); roof(g, 0.12, top + 0.04, 1.76, lv > 2 ? 0.95 : 0.78, ...(lv > 2 ? SLATE : ['#a0623e', '#7e4a30'])); if (lv > 2) ridge(g, 0.12, top + 0.04, 1.76, 0.95);
+      door(g, 0.42, 1.4, 0.36, 0.5); lit(g, 1.04, 1.44, 0.24, 0.22); lit(g, 0.3, top + 0.24, 0.17, 0.22); lit(g, 1.5, top + 0.24, 0.17, 0.22); box(g, '#17100e', 0.8, top + 0.2, 0.4, lv > 2 ? 0.52 : 0.38); hammer(1.0, top - 0.24, lv > 2 ? GOLD : '#c3c7cc'); crane(g, 1.3, top + 0.42, lv > 2); box(g, c, 0.16, 1.26, 1.68, 0.07); if (lv < 3) flag(g, 0.3, top - 0.1, c);
+    },
+    more(g, c, lv) {
+      if (!lv) return; broom(g, 0.26, 1.96); bucket(g, -0.02, 2.02, '#b8b2a6'); logs(g, 0.92, 2.14, lv > 1 ? 4 : 3); if (lv === 1) { ladder(g, 1.76, 2.04, 0.95); patch(g, 0.66, 0.72, -0.6); moss(g, 1.36, 0.78); return; }
+      ladder(g, 1.72, 2.06, lv > 2 ? 1.35 : 1.2); barrow(g, 0.32, 2.2); lantern(g, 0.34, 1.42); flowers(g, 1.03, 1.71, 0.26); ivy(g, 0.12, 1.2, 0.2, 0.7, 14); poly(g, '#efe5cd', 1.42, 1.42, 1.6, 1.4, 1.61, 1.64, 1.44, 1.66); line(g, '#4d7f96', 0.014, 1.47, 1.59, 1.52, 1.47, 1.57, 1.58);
+      for (let i = 0; i < 6; i++) { const x = 1.5 + (i % 3) * 0.17 + (i > 2 ? 0.08 : 0), y = 2.12 - (i > 2 ? 0.11 : 0); if (i === 5) break; box(g, '#24222a', x - 0.01, y - 0.11, 0.17, 0.12); box(g, i % 2 ? '#a19d95' : '#8d8991', x, y - 0.1, 0.15, 0.1); } if (lv > 2) { gild(g, 0.16, 1.2, 1.68); lantern(g, 0.94, 1.42); axe(g, 0.76, 2.2); cat(g, 1.42, 2.26); } else patch(g, 0.6, 0.36, -0.7);
+    },
+  },
+  keep: { // the gate, the roof and the guards' posts stay put; what rises behind and hangs in front does not
+    base(g, c, lv) {
+      if (lv > 1) { const y = lv > 2 ? -0.98 : -0.82; stone(g, 1.32, y, 1.36, 1.1, 0.26); teeth(g, 1.32, y - 0.2, 1.36, 4); lit(g, 1.92, y + 0.12, 0.16, 0.24); if (lv > 2) { stone(g, 1.52, y - 0.5, 0.96, 0.42, 0.04, 1); lit(g, 1.93, y - 0.42, 0.14, 0.2); roof(g, 1.5, y - 0.46, 1, 0.85, ...SLATE); ridge(g, 1.5, y - 0.46, 1, 0.85); } }
+      if (lv > 2) for (const x of [-0.02, 3.56]) { stone(g, x, 0.12, 0.46, 0.9, 0.04, 1); lit(g, x + 0.17, 0.26, 0.12, 0.2); roof(g, x + 0.05, 0.16, 0.36, 0.72, ...SLATE); ridge(g, x + 0.05, 0.16, 0.36, 0.72); }
+      stone(g, 0.3, 1.5, 3.4, 2.2, 0.9); teeth(g, 0.3, 0.62, 3.4, 8); stone(g, 1.05, 0.1, 1.9, 1.9, 0.4); teeth(g, 1.05, -0.28, 1.9, 5);
+      for (const x of [0, 3.1]) { stone(g, x, 1, 0.9, 2.8, 0.35); teeth(g, x, 0.67, 0.9, 3); lit(g, x + 0.38, 1.7); if (lv > 1) lit(g, x + 0.38, 2.5); } if (lv > 1) for (const x of [0.94, 2.86]) { poly(g, '#24222a', x - 0.02, 3.74, x + 0.02, 2.3, x + 0.18, 2.3, x + 0.24, 3.74); stone(g, x, 2.6, 0.2, 1.1, 0.12, 1); } // buttresses
+      poly(g, '#17100f', 1.55, 3.7, 1.55, 2.8, 2, 2.4, 2.45, 2.8, 2.45, 3.7); g.globalAlpha = 0.7; for (let i = 0; i < 4; i++) line(g, lv > 1 ? '#8d8f99' : '#6e5a48', 0.05, 1.66 + i * 0.23, 2.75, 1.66 + i * 0.23, 3.7); g.globalAlpha = 1; if (lv > 2) line(g, GOLD, 0.055, 1.52, 3.7, 1.52, 2.78, 2, 2.36, 2.48, 2.78, 2.48, 3.7);
+      lit(g, 1.9, 0.75, 0.2, 0.42); if (lv) { lit(g, 1.35, 0.9, 0.18, 0.34); lit(g, 2.46, 0.9, 0.18, 0.34); }
+      if (lv < 3) flag(g, 2, -0.4 - (lv > 1 ? 0.8 : 0), c); if (lv && lv < 3) { flag(g, 0.45, 0.5, c); flag(g, 3.55, 0.5, c); }
+    },
+    more(g, c, lv) {
+      if (!lv) return; torch(g, 1.36, 3.5); torch(g, 2.64, 3.5); barrel(g, 1.2, 3.92, 0.1); crate(g, 2.86, 3.92); logs(g, 0.14, 3.92, 4); steps(g, 2, 3.74, 0.86); shield(g, 2, 2.12, c, 0.17); for (const x of [1.18, 2.62]) banner(g, x, 2.02, lv > 1 ? c : '#8c2f33', 0.6); ivy(g, 0.02, 2.5, 0.5, 1.25, 10 + lv * 14);
+      if (lv === 1) { crack(g, 3.3, 2.2, 1.4); crack(g, 0.6, 1.7, 1.2); missing(g, 1.06, 3.1, 0.22); moss(g, 3.4, 3.6); fresh(g, 2.74, 3.0, 4); return; }
+      band(g, 0, 1.42, 0.9); band(g, 3.1, 1.42, 0.9); band(g, 0, 3.4, 0.9); band(g, 3.1, 3.4, 0.9); ivy(g, 3.55, 2.1, 0.4, 1.65, 40); ivy(g, 1.08, 1.0, 0.24, 0.9, 16); flowers(g, 1.31, 1.3, 0.26); flowers(g, 2.42, 1.3, 0.26); lantern(g, 0.72, 2.35); lantern(g, 3.34, 2.35); hay(g, 3.18, 3.92, 0.34); bucket(g, 3.62, 3.92); axe(g, 0.72, 3.94); hen(g, 1.42, 4.06); hen(g, 2.72, 4.08, -1, '#b5793f'); cat(g, 2.76, 3.5); fresh(g, 0.2, 2.0, 4);
+      if (lv === 2) { washing(g, 1.12, 2.98, 0.4, '#efe5cd', '#a9635a'); return; } for (const x of [0.16, 3.26]) plate(g, x, 2.82, 0.58, 0.46); spikes(g, 0.32, 0.42, 0.62, 2); spikes(g, 3.06, 0.42, 0.62, 2); gild(g, 0.95, 1.55, 2.1); gild(g, 0, 0.98, 0.9); gild(g, 3.1, 0.98, 0.9);
+    },
+  },
+};
+// What the picks upgrade adds around an auto collector.
+export function rigged(g, c, lv) {
+  if (!lv) return; const f = [0, 1.02]; line(g, '#3a2620', 0.07, -0.1, f[1], 1.1, f[1]); line(g, '#a57a4e', 0.04, -0.1, f[1], 1.1, f[1]); bucket(g, -0.12, 1.12); moss(g, 0.9, 0.94);
+  if (lv > 1) { lantern(g, 1.12, 0.5); rod(g, '#6b4a2e', 0.04, 1.02, 1.0, 1.02, 0.32); band(g, -0.04, 0.9, 1.08); }
+  if (lv > 2) { gild(g, -0.06, 0.82, 1.12); banner(g, -0.22, 0.42, c, 0.4, 0.18); rod(g, '#6b4a2e', 0.04, -0.13, 1.0, -0.13, 0.4); }
+}

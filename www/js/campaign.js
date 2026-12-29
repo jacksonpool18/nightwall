@@ -63,7 +63,7 @@ export function paintRoad(cv, H, dpr) {
   for (let i = 0; i < WIDE / 14; i++) L.push([r() * W, r() * H, () => decalSprite(Math.floor(r() * DECALS)), Z]);
   for (let i = 0; i < WIDE / 11; i++) { const x = r() * W, y = r() * (H + 40), t = x / W; if (Math.abs(y - yAt(x)) < 44 && true) continue; if (y > yAt(x) && y < yAt(x) + 105) continue; if (MISSIONS.some((_, k) => { const [a, b] = spot(k, H); return Math.abs(x - a) < 62 && y > b - 40 && y < b + 130; })) continue; L.push([x, y, () => r() < 0.12 ? rockSprite(t > 0.45 ? 0 : 1) : treeSprite(t > 0.6 ? 3 : r() < 0.3 ? 4 : Math.floor(r() * 3)), Z * (0.9 + r() * 0.3)]); }
   L.sort((a, b) => a[1] - b[1]); for (const [x, y, s, z] of L) put(s(), x, y, z);
-  const k = buildingSprite('keep', 0), l = buildingSprite('sanctum', -1); put(k, -14, H * 0.62 - 100, 27); put(l, W - 126, H * 0.5 - 116, 44);
+  const k = buildingSprite('keep', 0, 3), l = buildingSprite('sanctum', -1); put(k, -14, H * 0.62 - 100, 27); put(l, W - 126, H * 0.5 - 116, 44);
   MISSIONS.forEach((m, i) => { const [x, y] = spot(i, H), z = m.foe === 'lich' || m.foe === 'behemoth' ? 34 : 40; g.save(); g.translate(x + 48, y - 14); g.scale(z, z); World.prototype.unit.call(null, g, { id: 1, k: m.foe, o: -1, u: true, rx: 0, ry: 0, face: -1, ph: 0, hp: 1, max: 1, fl: 0, hurt: -999 }, 0); g.restore(); });
   const fog = g.createLinearGradient(pts[Math.min(save.done + 1, MISSIONS.length)][0] + 40, 0, pts[Math.min(save.done + 1, MISSIONS.length)][0] + 420, 0); if (save.done < MISSIONS.length - 1) { fog.addColorStop(0, 'rgba(14,12,22,0)'); fog.addColorStop(1, 'rgba(14,12,22,.5)'); g.fillStyle = fog; g.fillRect(0, 0, W, H); }
 }
