@@ -1,20 +1,21 @@
 // The campaign: the missions along the Grave Road, silver, and the buildings it unlocks.
-import { BUILDINGS, UNITS, BOONS, rng } from './sim.js';
+import { BUILDINGS, UNITS, BOONS, GIFTS, rng } from './sim.js';
 import { World } from './render.js';
 import { buildingSprite, treeSprite, rockSprite, decalSprite, DECALS, icon } from './art.js';
 
-import { PRIZE, SHOP, MISSIONS, REPLAY, LASTING, nightly } from './missions.js';
+import { PRIZE, SHOP, MISSIONS, REPLAY, LASTING, SHUFFLE, nightly, worth, omenFor, surprises } from './missions.js';
 export { PRIZE, SHOP, MISSIONS, LASTING };
 
 // --- what the player has earned, kept on this device ---------------------------
-export const save = { silver: 0, done: 0, owned: [], best: {}, boons: {} };
+export const save = { silver: 0, done: 0, owned: [], best: {}, boons: {}, gentle: false };
 let keepIt = () => {};
 export function load(store) {
   keepIt = () => store.set('campaign', JSON.stringify(save));
-  try { const s = JSON.parse(store.get('campaign', '{}')); save.silver = Math.max(0, Math.floor(+s.silver) || 0); save.done = Math.max(0, Math.min(MISSIONS.length, Math.floor(+s.done) || 0)); save.owned = Object.keys(SHOP).filter(k => s.owned?.includes?.(k)); for (const k in BOONS) save.boons[k] = Math.max(0, Math.min(BOONS[k].max, Math.floor(+s.boons?.[k]) || 0)); for (const l in PRIZE) save.best[l] = Math.max(0, Math.floor(+s.best?.[l]) || 0); } catch { /* start afresh */ }
+  try { const s = JSON.parse(store.get('campaign', '{}')); save.silver = Math.max(0, Math.floor(+s.silver) || 0); save.gentle = s.gentle === true; save.done = Math.max(0, Math.min(MISSIONS.length, Math.floor(+s.done) || 0)); save.owned = Object.keys(SHOP).filter(k => s.owned?.includes?.(k)); for (const k in BOONS) save.boons[k] = Math.max(0, Math.min(BOONS[k].max, Math.floor(+s.boons?.[k]) || 0)); for (const l in PRIZE) save.best[l] = Math.max(0, Math.floor(+s.best?.[l]) || 0); } catch { /* start afresh */ }
 }
-export const mission = i => ({ ...MISSIONS[i], i, locked: Object.keys(SHOP).filter(k => !save.owned.includes(k)) });
-export const prize = i => i < save.done ? Math.round(MISSIONS[i].silver * REPLAY) : MISSIONS[i].silver;
+export const mission = i => ({ ...MISSIONS[i], i, omen: omenFor(i), locked: Object.keys(SHOP).filter(k => !save.owned.includes(k)) });
+export const prize = i => i < save.done ? Math.round(worth(i) * REPLAY) : worth(i);
+export function gentle(v = !save.gentle) { save.gentle = v; keepIt(); }
 // Pays for a finished mission and returns the silver won.
 export function pay(over, m) {
   let n = 0; if (over.won) { n = prize(m.i); save.done = Math.max(save.done, m.i + 1); }
@@ -37,7 +38,7 @@ export function choose(i) { chosen = i; }
 export const picked = () => chosen;
 export function details() {
   const m = MISSIONS[chosen], won = chosen < save.done, shut = chosen > save.done;
-  return `<div><b>${chosen + 1}. ${m.name}</b><p>${m.text}</p></div><div class="pay"><span>${m.nights} nights</span><span class="silver">Reward: <em></em>${prize(chosen)}</span></div><button class="big go" data-a="march" ${shut ? 'disabled' : ''}>${shut ? 'Locked' : won ? 'Play again' : 'Start'}</button>`;
+  return `<div><b>${chosen + 1}. ${m.name}</b><p>${m.text}${surprises(chosen) ? ' One night will be strange.' : ''}</p></div><button class="flat" data-a="gentle" aria-label="Difficulty: ${save.gentle ? 'Beginner' : 'Normal'}. Tap to change"><small>Difficulty</small>${save.gentle ? 'Beginner' : 'Normal'}</button><div class="pay"><span>${m.nights} nights</span><span class="silver">Reward: <em></em>${prize(chosen)}</span></div><button class="big go" data-a="march" ${shut ? 'disabled' : ''}>${shut ? 'Locked' : won ? 'Play again' : 'Start'}</button>`;
 }
 export function road(H) {
   chosen = Math.min(save.done, MISSIONS.length - 1);
@@ -86,3 +87,10 @@ export function shop() {
     const d = BUILDINGS[k], own = save.owned.includes(k), short = cost - save.silver;
     return `<div class="${own ? 'own' : ''}"><img src="${icon(k)}" alt=""><b>${d.name}</b><p>${d.trains ? 'Trains ' + d.trains.map(u => (UNITS[u].many || UNITS[u].name + 's').toLowerCase()).join(' and ') + '.' + (k === 'workshop' ? ' Unlocks towers.' : k === 'tent' ? ' Unlocks medipacks.' : '') : d.info.replace('Gathers mana over time. ', '')}</p>${own ? '<em>Unlocked</em>' : `<button class="big ${short > 0 ? '' : 'go'}" data-a="buy" data-k="${k}" ${short > 0 ? 'disabled' : ''}><span class="silver"><em></em>${cost}</span></button>`}</div>`; }).join('')}</div></div>`;
 }
+// Free play's bonus after every third night: three cards out of the ten, and a fresh three for silver.
+let cards = [], drawn = 0;
+const shuffleCost = () => SHUFFLE.first + SHUFFLE.more * drawn;
+function deal(have) { const l = Object.keys(GIFTS).filter(k => have[k] < GIFTS[k].max), fresh = l.filter(k => !cards.includes(k)), pool = fresh.length >= 3 ? fresh : l; for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; } cards = pool.slice(0, 3); }
+export function newCards(have) { cards = []; drawn = 0; deal(have); }
+export function reshuffle(have) { if (!spend(shuffleCost())) return false; drawn++; deal(have); return true; }
+export const gifts = have => `<h2>Choose a bonus</h2><p>It lasts for the rest of this run.</p><div class="gifts">${cards.map(k => { const d = GIFTS[k]; return `<button data-a="gift" data-k="${k}"><img src="${icon(d.icon)}" alt=""><b>${d.name}</b><span>${d.each}</span>${d.max > 1 && have[k] ? `<small>You have ${have[k]}</small>` : ''}</button>`; }).join('')}</div><button class="big" data-a="reshuffle" ${save.silver < shuffleCost() ? 'disabled' : ''}>Show three others for&nbsp;<span class="silver"><em></em>${shuffleCost()}</span></button><p class="have">You have <span class="silver"><em></em>${save.silver}</span></p>`;

@@ -1,10 +1,10 @@
 // Draws the world from the latest server snapshot.
-import { rig, rigSprite } from './rigs.js';
+import { rig, rigSprite, rigKit } from './rigs.js';
 import { person, hulk, lodged } from './fallen.js';
 import { sprite, cache, shade, skull } from './brush.js';
 import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, sideAngle, edgePoint, FRONT, LURE, crowded } from './sim.js';
 import { raising } from './raise.js';
-import { buildingSprite, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
+import { kitOf, buildingSprite, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
 import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
 import { doorOf, openDoor, shutDoor, doorLight, drawDoor } from './doors.js';
@@ -317,7 +317,7 @@ export class World {
   }
   look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o) : buildingSprite(e.k, e.o); }
   building(g, e) {
-    if (e.prog < 100) { raising(g, e, this.look(e), performance.now()); return; }
+    if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o) : kitOf(e.k, e.o)); return; }
     if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
     put(g, this.look(e), e.x, e.y);
@@ -388,6 +388,8 @@ export class World {
       if (f.t === 'shot' && f.a[5] && f.a[5] < 4) L.push([f.a[1] + (f.a[3] - f.a[1]) * p, f.a[2] + (f.a[4] - f.a[2]) * p, 1.9, 0.8, f.tint || GLOW[f.a[5]], 0.5]); else if (f.t === 'boom') L.push([f.x, f.y, f.big ? 6 : f.sm ? 1.6 : 3.4, 1 - p, f.tint || GLOW[f.c], 0.7 * (1 - p)]); else if (f.t === 'parry') L.push([f.x, f.y - 0.4, 1.7, 1 - p, '200,225,255', 0.5 * (1 - p)]); else if (f.t === 'bomb') { const s = (now - f.t0) / 1000, q = Math.min(1, s / FALL), b = (s - FALL) / (f.d - FALL); if (b < 0) L.push([f.x, f.y - (1 - q * q) * 6 - 0.2, 3, 1, '255,150,60', 0.3]); else { L.push([f.x, f.y, 19, (1 - b) ** 1.3, '255,170,90', 0.3 * (1 - b) ** 2]); L.push([f.x, f.y, 6, 1 - b, '255,225,170', 0.75 * Math.max(0, 1 - b * 3)]); } } // the flash reaches right across the field
       else if (f.t === 'drop') { const q = Math.min(1, p * 1.15 / 0.8); if (q < 1) L.push([f.x, f.y - (1 - q * q) * 5 - 0.2, 2.1, 0.95, '90,255,120', 0.12]); } }
     for (const e of this.ents.values()) if (e.u) e.ice = Math.max(0, (e.ice || 0) + Math.max(e.o < 0 ? -dt / THAW : -dt * 1.5, Math.min(dt * 3, (e.fl & 16 ? e.o < 0 ? 1 : 0.35 : 0) - (e.ice || 0)))); // caked in ice, or just dusted
+    const fog = this.s?.om === 1 ? 1 : 0; this.mist = (this.mist || 0) + (fog - (this.mist || 0)) * Math.min(1, dt * 0.8); this.gore2 = (this.gore2 || 0) + ((this.s?.om === 2 ? 1 : 0) - (this.gore2 || 0)) * Math.min(1, dt * 0.8);
+    if (this.mist > 0.01) for (const l of L) { l[2] *= 1 - 0.4 * this.mist; if (l[6]) l[6] *= 1 - 0.4 * this.mist; } // fog swallows the light
     const night = Math.max(0, Math.min(1, (this.dark - 0.45) / 0.4)), ease = Math.min(1, dt * 7);
     for (const e of this.ents.values()) if (e.u) {
       let sum = 0, best = 0, bx = 0, by = 0;
@@ -400,7 +402,7 @@ export class World {
   lights(g, w, h, Z, ox, oy, dpr) {
     const q = 5, lc = this.lc ||= document.createElement('canvas'), W = Math.ceil(w / q), H = Math.ceil(h / q);
     if (lc.width !== W || lc.height !== H) { lc.width = W; lc.height = H; }
-    const l = lc.getContext('2d'); l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H); l.fillStyle = `rgba(9,9,22,${this.dark})`; l.fillRect(0, 0, W, H);
+    const l = lc.getContext('2d'); l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H); const b = this.gore2 || 0, m = this.mist || 0; l.fillStyle = `rgba(${Math.round(9 + 46 * b + 34 * m)},${Math.round(9 - 3 * b + 38 * m)},${Math.round(22 - 6 * b + 30 * m)},${this.dark})`; l.fillRect(0, 0, W, H);
     l.globalCompositeOperation = 'destination-out'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'lighter';
     // The troops' torches run together into one soft pool, however many stand there.
     const u = 10, tc = this.tc ||= document.createElement('canvas'), tw = Math.ceil(w / u), th = Math.ceil(h / u); if (tc.width !== tw || tc.height !== th) { tc.width = tw; tc.height = th; }
@@ -416,6 +418,8 @@ export class World {
       if (gl) { g.globalAlpha = Math.min(1, gl * (0.12 + this.dark * 0.85)); const R = r * 0.72; g.drawImage(blob(c), cx - R, cy - R, R * 2, R * 2); }
     }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = true; g.drawImage(lc, 0, 0, W * q, H * q);
+    if (b > 0.01) { g.globalAlpha = 0.16 * b; g.fillStyle = '#c01818'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
+    if (m > 0.01) { const t = performance.now() / 1000; g.globalAlpha = 0.2 * m; for (let i = 0; i < 9; i++) { const R = h * (0.5 + i % 3 * 0.16), span = w + R * 2, x = ((i * 0.37 * span + t * (9 + i % 4 * 5) + ox * 0.9) % span + span) % span - R, y = ((i * 0.23 * h * 1.6 + oy * 0.9) % (h * 1.6) + h * 1.6) % (h * 1.6) - h * 0.3; g.drawImage(blob('176,188,204'), x - R, y - R * 0.45, R * 2, R * 0.9); } g.globalAlpha = 1; }
   }
   // What shines in the dark: eyes, grave fire, embers between the ribs.
   glints(g, list, Z, ox, oy, now) {
@@ -440,7 +444,7 @@ export class World {
     const blip = (x, y, r, c) => { g.fillStyle = '#0b0a0d'; g.beginPath(); g.arc(x * k, y * k, r + 1.5, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r, 0, 7); g.fill(); };
     const all = [...this.ents.values()], col = e => e.o === -1 ? '#ff3b2e' : e.o === -2 ? '#ffffff' : e.o === this.my ? '#5ab4ff' : '#58e08a';
     for (const e of all) if (!e.u) { g.fillStyle = '#0b0a0d'; g.fillRect(e.x * k - 1, e.y * k - 1, e.s * k + 2, e.s * k + 2); g.fillStyle = col(e); g.fillRect(e.x * k, e.y * k, e.s * k, e.s * k); }
-    for (const foe of [false, true]) for (const e of all) if (e.u && (e.o === -1) === foe) blip(e.x, e.y, e.k === 'lich' ? 8 : e.max > 200 ? 5 : foe ? 3.8 : 3.2, col(e));
+    for (const foe of [false, true]) for (const e of all) if (e.u && (e.o === -1) === foe && !(foe && this.s?.om === 1 && (e.vis ?? 1) < 0.3)) blip(e.x, e.y, e.k === 'lich' ? 8 : e.max > 200 ? 5 : foe ? 3.8 : 3.2, col(e));
     for (const f of this.pings) { const p = (now - f.t0) / 1600; if (p < 1) { g.strokeStyle = `rgba(255,90,70,${1 - p})`; g.lineWidth = 3; g.beginPath(); g.arc(f.x * k, f.y * k, 6 + p * 26, 0, 7); g.stroke(); } }
     this.pings = this.pings.filter(f => now - f.t0 < 1600);
     if (this.s && now % 1000 < 650) for (const d of this.s.sides) { // a red band along the threatened edge, and an arrow pointing in

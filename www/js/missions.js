@@ -1,12 +1,22 @@
 // Campaign numbers: missions, silver and prices.
 // Free play is endless. Every night survived pays silver at once: this much for the first, and `more` on top for each night after it.
-export const PRIZE = { easy: { first: 15, more: 5 }, normal: { first: 25, more: 8 }, hard: { first: 40, more: 12 } };
+export const PRIZE = { beginner: { first: 10, more: 4 }, easy: { first: 15, more: 5 }, normal: { first: 25, more: 8 }, hard: { first: 40, more: 12 } };
 export const nightly = (level, n) => PRIZE[level].first + PRIZE[level].more * (n - 1);
 // Silver prices. The first two missions pay enough for either of the cheapest.
 export const SHOP = { tent: 200, academy: 200, workshop: 260, sanctum: 320, altar: 320 };
 // Lasting upgrades for the campaign: the same ones as in free play, for a third more silver, since they are never used up.
 export const LASTING = { guards: 40, walls: 35, keep: 35, workers: 40, troops: 50, stores: 35, potions: 25, bombs: 40 };
 export const REPLAY = 0.3; // a mission already won pays this share
+// From the second mission on, one of the last two nights is a surprise (the one before last if a giant or the Lich King closes the mission).
+// That night pays half as much again as a night's share of the reward.
+export const surprises = i => i > 0;
+export const worth = i => Math.round(MISSIONS[i].silver * (surprises(i) ? 1 + 0.5 / MISSIONS[i].nights : 1));
+export function omenFor(i, rand = Math.random) {
+  if (!surprises(i)) return null; const m = MISSIONS[i], has = k => m.pool?.filter(p => p[0] === k).length, kinds = ['fog', 'blood', ...(!has('hound') ? ['hound'] : !has('rider') ? ['rider'] : [])];
+  return { night: m.nights - (m.boss || rand() < 0.5 ? 1 : 0), kind: kinds[Math.floor(rand() * kinds.length)] };
+}
+// Drawing another three bonuses in free play: the first time costs this much, and `more` on top each time after that.
+export const SHUFFLE = { first: 15, more: 10 };
 // Sides count clockwise: 0 north, 2 east, 4 south, 6 west, odd numbers between. `sides` lists them night by night
 // (the last entry repeats). `turn`: they come one side after another, not together. `pool`: [monster, share, first night].
 // `map` reshapes the land, `passes` are its only ways in, `keeps` and `posts` are what stands there at the start.

@@ -1,7 +1,7 @@
 import { rig } from './rigs.js';
 import { hosted, keepFresh, checkNew } from './install.js';
 import { SERVER, VERSION } from './config.js';
-import { RIG, SPELL_KEYS, NIGHTS, GUARDS, N, KINDS, UNITS, BUILDINGS, TECH, TECH_KEYS, TECH_MAX, techStat, SPELLS, DAY, NIGHT, isResource, SIDES, sideAngle, edgePoint, Sim, scrap, breakable, salvage, GOLD, ELIXIR, SQUAD, chiefCost } from './sim.js';
+import { OMENS, OMEN_KEYS, priceOf, RIG, SPELL_KEYS, NIGHTS, GUARDS, N, KINDS, UNITS, BUILDINGS, TECH, TECH_KEYS, TECH_MAX, techStat, SPELLS, DAY, NIGHT, isResource, SIDES, sideAngle, edgePoint, Sim, scrap, breakable, salvage, GOLD, ELIXIR, SQUAD, chiefCost } from './sim.js';
 import { World } from './render.js';
 import { Reel } from './reel.js';
 import { Tutorial } from './tutorial.js';
@@ -16,7 +16,7 @@ const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"
 const store = { get(k, d) { try { return localStorage.getItem('nw-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nw-' + k, v); } catch { /* private mode */ } } };
 const stage = $('stage'), cv = $('world'), g = cv.getContext('2d'), menu = $('menu'), hud = $('hud'), mini = $('mini').getContext('2d');
 const touch = matchMedia('(pointer: coarse)').matches;
-let W = 0, H = 0, dpr = 1, turned = false, game = null, world = null, cardKey = '', placing = null, rallying = false, ask = '', after = '', razing = null, level = store.get('level', 'normal');
+let W = 0, H = 0, dpr = 1, turned = false, game = null, world = null, cardKey = '', placing = null, rallying = false, ask = '', after = '', razing = null, level = store.get('level', store.get('campaign', '') ? 'normal' : 'beginner');
 for (const k of Object.keys(sound)) { const v = parseFloat(store.get('vol-' + k, '1')); setLevel(k, v >= 0 && v <= 1 ? v : 1); } if (store.get('sound', '1') === '0' && !store.get('vol-all', '')) setLevel('all', 0); road.load(store); closet.load(store);
 
 // Phones report their new size late, and sometimes in steps, when they are turned. So the game
@@ -51,11 +51,11 @@ function home() {
     ${fresh ? '<button class="big go" data-a="tutorial">New here? Learn to play (2 min)</button>' : ''}<button class="big ${fresh ? '' : 'go'}" data-a="campaign">Campaign</button><button class="big ${fresh ? '' : 'go'}" data-a="free">Free play</button><div class="pair">${hosted && !SERVER ? '' : '<button class="big" data-a="online">Play online</button>'}${fresh ? touch ? '<button class="big" data-a="flip">Rotate the game</button>' : '' : '<button class="big" data-a="tutorial">Tutorial (2 min)</button>'}</div>${touch && !fresh ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}`);
   menu.insertAdjacentHTML('beforeend', `<small class="version">Version ${VERSION}</small><div class="corner">${road.purse()}<button data-a="wardrobe" aria-label="Wardrobe"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 9.2a3.6 3.6 0 1 1 5 3.2c-1 .5-1.6 1-1.6 2.3L28 22.6c1.5 1 .9 2.9-.9 2.9H4.9c-1.800 0-2.400-1.900-.9-2.900L16 14.700"/></svg><span>Wardrobe</span></button></div>`);
 }
-const LEVEL = { easy: 'Easy', normal: 'Medium', hard: 'Hard' };
+const LEVEL = { beginner: 'Beginner', easy: 'Easy', normal: 'Medium', hard: 'Hard' };
 function free() {
   game = null; hud.hidden = true; if (!world?.still) world = scene();
   show(`<h2>Free play</h2><p>Every building is unlocked and the nights never end. Each one you survive pays silver right away, and every night pays more than the last.</p>
-    <div class="seg tall" role="group" aria-label="Difficulty">${Object.keys(LEVEL).map(l => `<button data-a="level" data-v="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL[l]}<span class="silver">Night 1: <em></em>${road.PRIZE[l].first}</span></button>`).join('')}</div><p>${`Each night after that pays <span class="silver"><em></em>${road.PRIZE[level].more}</span> more.${road.save.best[level] ? ` Your best: ${road.save.best[level]} night${road.save.best[level] > 1 ? 's' : ''}.` : ''}`}</p>
+    <div class="seg tall" role="group" aria-label="Difficulty">${Object.keys(LEVEL).map(l => `<button data-a="level" data-v="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL[l]}<span class="silver">Night 1: <em></em>${road.PRIZE[l].first}</span></button>`).join('')}</div><p>${`${level === 'beginner' ? 'Few monsters, gentler hits and longer days. ' : ''}Each night after that pays <span class="silver"><em></em>${road.PRIZE[level].more}</span> more.${road.save.best[level] ? ` Your best: ${road.save.best[level]} night${road.save.best[level] > 1 ? 's' : ''}.` : ''}`}</p>
     <button class="big go" data-a="solo">Play</button><button class="big" data-a="home">Back</button>`);
 }
 // Screens that fill the stage. Their long parts are dragged by our own code, because a phone
@@ -82,7 +82,7 @@ function dragScroll(el, across) {
   if (across) el.addEventListener('wheel', e => { el.scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); }, { passive: false });
 }
 function how() {
-  show(`<h2>How to play</h2><p>Left thumb moves the view. The bar along the bottom picks your units, builds and trains, so you never have to hunt for anyone.</p><p>Tap Select all for your whole army. Attack goes for the closest enemy or your rally point. Defend guards the main fort or your rally point. Tap your keep to set that point. You can also tap any spot or enemy yourself.</p><p>Pick your collectors, use the two handles to split them between gold, wood and elixir, then tap Collect. Mages and warlocks are paid for with elixir, from the pink springs. Auto collectors gather by themselves: place one on gold for a drill, on trees for a sawmill, or on elixir for a pump. Each gathers 250, then wears out, and monsters leave it alone.</p><p>Ready early? Tap the moon next to the clock twice to skip the rest of the day.</p><p>On the map, blue blips are you, green are friends, red are monsters. Everyone can walk through trees, and building on them clears them. Demolish removes trees, ore and your own buildings, and gives materials back. Red edges show where the next attack comes from. A lure lantern draws nearby monsters to it.</p><p>A medical tent gives you nurses and medipacks. A spell altar gives you five spells. Tap one to see what it does, then tap where to drop it, or tap the X under it to put it away.</p><button class="big" data-a="back">Back</button>`, true);
+  show(`<h2>How to play</h2><p>Left thumb moves the view. The bar along the bottom picks your units, builds and trains, so you never have to hunt for anyone.</p><p>Tap Select all for your whole army. Attack goes for the closest enemy or your rally point. Defend guards the main fort or your rally point. Tap your keep to set that point. You can also tap any spot or enemy yourself.</p><p>Pick your collectors, use the two handles to split them between gold, wood and elixir, then tap Collect. Mages and warlocks are paid for with elixir, from the pink springs. Auto collectors gather by themselves: place one on gold for a drill, on trees for a sawmill, or on elixir for a pump. Each gathers 250, then wears out, and monsters leave it alone.</p><p>In free play you pick a bonus after every third night. In the campaign, one late night is a surprise: fog, a blood moon, or a single kind of monster.</p><p>Ready early? Tap the moon next to the clock twice to skip the rest of the day.</p><p>On the map, blue blips are you, green are friends, red are monsters. Everyone can walk through trees, and building on them clears them. Demolish removes trees, ore and your own buildings, and gives materials back. Red edges show where the next attack comes from. A lure lantern draws nearby monsters to it.</p><p>A medical tent gives you nurses and medipacks. A spell altar gives you five spells. Tap one to see what it does, then tap where to drop it, or tap the X under it to put it away.</p><button class="big" data-a="back">Back</button>`, true);
 }
 function online(err = '') {
   const srv = store.get('server', '') || defaultServer();
@@ -143,7 +143,7 @@ function coach(dt) { // the instruction panel, and a ring around the thing to ta
 }
 function finishTutorial() {
   const part = tut.part; tut = null; game.paused = true; $('coach').hidden = $('ring').hidden = true; store.set('taught', '1');
-  show(`<h2>${part === 1 ? 'You can play now' : 'You know it all'}</h2><p>${part === 1 ? 'That is all you need: gather, build, train, fight. The first mission is short and easy.' : 'In free play the nights never end, so hold out as long as you can. Start on Easy.'}</p><button class="big go" data-a="campaign">${road.save.done ? 'Campaign' : 'Play the first mission'}</button>${part === 1 ? '<button class="big" data-a="lesson2">Learn more: walls and upgrades (3 min)</button>' : '<button class="big" data-a="free">Free play</button>'}<button class="big" data-a="home">Main menu</button>`, true);
+  show(`<h2>${part === 1 ? 'You can play now' : 'You know it all'}</h2><p>${part === 1 ? 'That is all you need: gather, build, train, fight. The first mission is short and easy.' : 'In free play the nights never end, so hold out as long as you can. Start on Beginner.'}</p><button class="big go" data-a="campaign">${road.save.done ? 'Campaign' : 'Play the first mission'}</button>${part === 1 ? '<button class="big" data-a="lesson2">Learn more: walls and upgrades (3 min)</button>' : '<button class="big" data-a="free">Free play</button>'}<button class="big" data-a="home">Main menu</button>`, true);
 }
 $('skip').addEventListener('click', () => { if (!tut) return; play('tap'); tut.next(); });
 function paused() {
@@ -169,12 +169,12 @@ function sounds() {
 function results(o) {
   const solo = game.solo, m = game.mission, last = m && m.i === road.MISSIONS.length - 1;
   show(`<h1>${o.won ? 'Dawn breaks' : 'The keep has fallen'}</h1><p>${o.won ? m && (m.won || !last) ? m.won || `${m.name} is won. The road goes on.` : 'The Lich King is dust. Nightwall stands.' : o.nights ? `You held for ${o.nights} night${o.nights > 1 ? 's' : ''}.${game.record ? ' That is your longest stand yet.' : ''}` : 'The first night took you.'}</p>
-    <div class="stats"><span><b>${o.nights}</b>nights held</span><span><b>${o.kills}</b>monsters slain</span><span><b>${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')}</b>time</span>${solo ? `<span><b class="silver"><em></em>${game.won || 0}</b>silver won</span>` : ''}</div>${m ? `<button class="big go" data-a="${o.won ? 'campaign' : 'march'}">${o.won ? 'Back to the road' : 'Try again'}</button>${o.won && road.canBuy() ? '<button class="big" data-a="shop">Buy a building</button>' : o.won ? '' : '<button class="big" data-a="campaign">The Grave Road</button>'}` : solo ? '<button class="big go" data-a="solo">Play again</button>' : ''}<button class="big" data-a="home">Main menu</button>`, true);
+    <div class="stats"><span><b>${o.nights}</b>nights held</span><span><b>${o.kills}</b>monsters slain</span><span><b>${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')}</b>time</span>${solo ? `<span><b class="silver"><em></em>${game.won || 0}</b>silver won</span>` : ''}</div>${m ? `<button class="big go" data-a="${o.won ? 'campaign' : 'march'}">${o.won ? 'Back to the road' : 'Try again'}</button>${!o.won && !road.save.gentle ? '<button class="big" data-a="easier">Try again on Beginner</button>' : ''}${o.won && road.canBuy() ? '<button class="big" data-a="shop">Buy a building</button>' : o.won ? '' : '<button class="big" data-a="campaign">The Grave Road</button>'}` : solo ? '<button class="big go" data-a="solo">Play again</button>' : ''}<button class="big" data-a="home">Main menu</button>`, true);
 }
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled || dragged) return; wake(); play('tap'); if (closet.act[b.dataset.a]) { closet.act[b.dataset.a](b.dataset); return wardrobe(); }
   ({ home, free, campaign, shop, boons, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
-    march: () => { const m = road.mission(road.picked()); begin(new LocalGame('normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }, hostLevel: () => { level = b.dataset.v; store.set('level', level); for (const x of menu.querySelectorAll('.seg button')) x.classList.toggle('on', x === b); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); },
+    march: () => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }, gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, hostLevel: () => { level = b.dataset.v; store.set('level', level); for (const x of menu.querySelectorAll('.seg button')) x.classList.toggle('on', x === b); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); },
     level: () => { level = b.dataset.v; store.set('level', level); free(); }, sounds, unpause: () => (game ? paused() : home()),
     host: () => connect({ j: 'create' }), join: () => { const c = $('cd').value.trim().toUpperCase(); c.length === 4 ? connect({ j: 'join', code: c }) : $('cd').focus(); }, begin: () => game.send({ j: 'start' }) })[b.dataset.a]();
 });
@@ -230,8 +230,8 @@ function onSnap(s) {
   strides(now);
   for (const v of s.ev) {
     if (v[0] === 'msg') { if (v[1] === world.my) { say(v[2], !/ready$/.test(v[2])); play(/ready$/.test(v[2]) ? 'built' : 'no'); } }
-    else if (v[0] === 'night') { say(!s.of && v[1] % NIGHTS === 0 ? `Night ${v[1]}. The Lich King rides.` : v[1] === s.of ? `The last night. ${{ lich: 'The Lich King rides.', behemoth: game.mission?.guard ? 'Three giant behemoths are coming.' : 'A giant behemoth is coming.' }[boss()] || 'Hold until dawn.'}` : `Night ${v[1]} falls`, true); play('night'); }
-    else if (v[0] === 'dawn') { if (game.endless) { const [n, record] = road.dawn(game.level, v[1]); game.won = (game.won || 0) + n; game.record ||= record && v[1] > 1; say(`Night ${v[1]} survived: +${n} silver`); } else say(`Dawn. ${s.of - v[1]} night${s.of - v[1] > 1 ? 's' : ''} to go.`); play('dawn'); }
+    else if (v[0] === 'night') { if (v[2]) say(OMENS[OMEN_KEYS[v[2] - 1]], true); else say(!s.of && v[1] % NIGHTS === 0 ? `Night ${v[1]}. The Lich King rides.` : v[1] === s.of ? `The last night. ${{ lich: 'The Lich King rides.', behemoth: game.mission?.guard ? 'Three giant behemoths are coming.' : 'A giant behemoth is coming.' }[boss()] || 'Hold until dawn.'}` : `Night ${v[1]} falls`, true); play('night'); }
+    else if (v[0] === 'dawn') { if (game.endless) { const [n, record] = road.dawn(game.level, v[1]); game.won = (game.won || 0) + n; game.record ||= record && v[1] > 1; say(`Night ${v[1]} survived: +${n} silver`); } else { say(`Dawn. ${s.of - v[1]} night${s.of - v[1] > 1 ? 's' : ''} to go.`); if (game.mission?.omen?.night === v[1] + 1) say('The air feels strange. Tonight pays 1.5 times.'); } play('dawn'); }
     else if (v[0] === 'alert') { world.pings.push({ x: v[1], y: v[2], t0: now }); const [x, y] = world.toScreen(v[1], v[2]); if (x < 0 || y < 0 || x > W || y > H) say('We are under attack', true); play('alert'); }
     else if (v[0] === 'ready') { if (v[3] === world.my) { const [sx, sy] = world.toScreen(v[1], v[2]), near = sx > 0 && sy > 0 && sx < W && sy < H; play('march', near ? 1 : 0.55, near ? (sx / W - 0.5) * 1.3 : 0); } }
     else if (v[0] === 'door') { const b = world.ents.get(v[1]); if (b && v[2] === world.my) { const [sx, sy] = world.toScreen(b.x + b.s / 2, b.y + b.s), near = sx > 0 && sy > 0 && sx < W && sy < H; play('door', near ? 1 : 0.55, near ? (sx / W - 0.5) * 1.3 : 0); } }
@@ -243,6 +243,7 @@ function onSnap(s) {
     else if (v[0] === 'land') { if (LANDS[v[3]]) heard(LANDS[v[3]], v[1], v[2]); }
     else if (v[0] === 'cast') play(CASTS[v[3]]);
   }
+  if (s.ow && !s.over && !tut) { if (!game.giftAt) game.giftAt = now + 1500; else if (now > game.giftAt && menu.hidden) { game.giftAt = 0; game.paused = true; road.newCards(game.sim.gifts); show(road.gifts(game.sim.gifts), true); const l = [...menu.querySelectorAll('button')]; for (const x of l) x.style.pointerEvents = 'none'; setTimeout(() => { for (const x of l) x.style.pointerEvents = ''; }, 500); play('dawn'); } } // the short wait keeps a tap meant for the battlefield off the cards
   if (s.over) { if (game.mission) game.won = road.pay(s.over, game.mission); play(s.over.won ? 'dawn' : 'boss'); const gm = game; setTimeout(() => { if (game === gm) { hud.hidden = true; results(s.over); } }, 1400); }
 }
 
@@ -307,7 +308,7 @@ function markBox(x0, y0, x1, y1) { // dragging marks trees, rocks and ore, and n
 function razeSum() {
   for (const i of razing.tiles) if (!breakable(world.t[i])) razing.tiles.delete(i); for (const id of razing.b) if (!world.ents.has(id)) razing.b.delete(id);
   const got = [0, 0, 0], add = v => v.forEach((n, i) => got[i] += n);
-  for (const i of razing.tiles) add(scrap(world.t[i])); for (const id of razing.b) { const e = world.ents.get(id); add(salvage(e.k, e.prog === 100, e.hp, e.max)); }
+  for (const i of razing.tiles) add(scrap(world.t[i])); for (const id of razing.b) { const e = world.ents.get(id); add(salvage(e.k, e.prog === 100, e.hp, e.max, world.s.half)); }
   return { n: razing.tiles.size + razing.b.size, got };
 }
 const costs = (v, sign = '') => `<div class="cost">${['gold', 'wood', 'elixir'].map((m, i) => v[i] ? `<span><em class="${m}"></em>${sign}${v[i]} ${m}</span>` : '').join('')}</div>`;
@@ -334,7 +335,7 @@ function confirmPlace() {
   // The nearest free hands go: idle collectors first, and never the whole crew.
   const [x, y] = good[0], far = e => Math.hypot(e.x - x, e.y - y) - (e.idle ? 8 : 0), all = mineSel().filter(e => e.k === 'worker'), pool = (all.length ? all : mine(e => e.k === 'worker')).sort((a, b) => far(a) - far(b));
   game.cmd({ t: 'build', ids: ids(pool.slice(0, good.length > 5 ? 3 : 2)), k: placing.k, at: good }); play('order');
-  const d = BUILDINGS[placing.k], p = pl(); if (d.def && p[0] >= d.cost[0] * 2 && p[1] >= d.cost[1] * 2) { placing = { k: placing.k, at: [good[good.length - 1]] }; } else placing = null;
+  const d = named(placing.k, 0, 0), p = pl(); if (d.def && p[0] >= d.cost[0] * 2 && p[1] >= d.cost[1] * 2) { placing = { k: placing.k, at: [good[good.length - 1]] }; } else placing = null;
 }
 function throwSpell(x, y) {
   const d = SPELLS[casting]; says = says.filter(m => !m.text.endsWith('drop it')); game.cmd({ t: 'cast', k: casting, x, y }); tut?.did.add('cast'); world.mark(x, y, d.side === 'ally' ? '#a8f0a0' : '#ff8a6a'); casting = null; world.aim = null;
@@ -380,7 +381,7 @@ const act = {
   },
   build: k => startPlacing(k), yes: confirmPlace, no() { after = ''; says = says.filter(m => !m.text.endsWith('place it')); placing = null; rallying = false; casting = null; world.aim = null; },
   train: k => game.cmd({ t: 'train', id: [...world.sel][0], k }), research(k) { if (!TECH[k]) return; techTip = k; game.cmd({ t: 'research', id: [...world.sel][0], k }); }, cancel: () => game.cmd({ t: 'cancel', id: [...world.sel][0] }),
-  rally() { after = ''; pickRally(); }, demolish() { const e = selected()[0]; if (e.sure > performance.now()) { game.cmd({ t: 'demolish', id: e.id }); choose([]); } else { e.sure = performance.now() + 2500; say(`Tap again to tear it down. You get back ${salvage(e.k, e.prog === 100, e.hp, e.max).map((v, i) => v ? v + ' ' + ['gold', 'wood', 'elixir'][i] : '').filter(Boolean).join(', ')}`, true); } },
+  rally() { after = ''; pickRally(); }, demolish() { const e = selected()[0]; if (e.sure > performance.now()) { game.cmd({ t: 'demolish', id: e.id }); choose([]); } else { e.sure = performance.now() + 2500; say(`Tap again to tear it down. You get back ${salvage(e.k, e.prog === 100, e.hp, e.max, world.s.half).map((v, i) => v ? v + ' ' + ['gold', 'wood', 'elixir'][i] : '').filter(Boolean).join(', ')}`, true); } },
   back() { const us = mineSel(), [x, y] = keeps()[0] || [N / 2, N / 2]; game.cmd({ t: 'move', ids: ids(us), x, y: y + 3.4 }); play('order'); }, stop() { game.cmd({ t: 'stop', ids: ids(mineSel()) }); },
 };
 function group(l) { if (!l.length) return; const same = l.length === world.sel.size && l.every(e => world.sel.has(e.id)); choose(l); if (same) look(l); else answer(l); }
@@ -410,7 +411,7 @@ $('pause').addEventListener('click', () => { wake(); paused(); });
 const btn = (a, k, d, poor) => `<button data-a="${a}" data-k="${k}" class="${poor ? 'poor' : ''}" aria-label="${d.name}" title="${d.name}${d.info ? '. ' + d.info : ''}" style="background-image:url(${icon(k)})"><span>${d.short || d.name}<br>${d.cost[0] ? `<i>${d.cost[0]}</i>` : ''}${d.cost[1] ? `<i style="color:#d0a478">${d.cost[1]}</i>` : ''}${d.cost[2] ? `<i style="color:#f59be8">${d.cost[2]}</i>` : ''}</span>${a === 'train' || a === 'research' ? `<u data-p="${k}"></u>` : ''}</button>`;
 const txt = (a, t, c = '') => `<button data-a="${a}" class="txt ${c}"><span>${t}</span></button>`;
 // An auto collector goes by what it stands on.
-const named = (k, x, y) => BUILDINGS[k].auto ? { ...BUILDINGS[k], ...RIG[world.t[y * N + x]] } : BUILDINGS[k];
+const named = (k, x, y) => BUILDINGS[k].auto ? { ...BUILDINGS[k], ...RIG[world.t[y * N + x]] } : { ...BUILDINGS[k], cost: priceOf(k, world.s?.half) };
 // Name, full cost and a short bio for a building.
 function about(d, count = 1, note = '') {
   const cost = ['gold', 'wood', 'elixir'].map((m, i) => d.cost[i] ? `<span><em class="${m}"></em>${d.cost[i] * count} ${m}</span>` : '').join('');
@@ -427,7 +428,7 @@ function tip(one) {
 }
 function buildCard(poor) {
   const have = new Set([...world.ents.values()].filter(e => e.prog === 100).map(e => e.k));
-  return Object.entries(BUILDINGS).filter(([k, d]) => k !== 'keep' && !shut(k) && !!(d.def || d.tab) === (tab === 'def')).map(([k, d]) => btn('build', k, d, poor(d) || (d.needs && !have.has(d.needs)))).join('')
+  return Object.entries(BUILDINGS).filter(([k, d]) => k !== 'keep' && !shut(k) && !!(d.def || d.tab) === (tab === 'def')).map(([k]) => [k, named(k, 0, 0)]).map(([k, d]) => btn('build', k, d, poor(d) || (d.needs && !have.has(d.needs)))).join('')
     + (([k, t]) => `<button data-a="tab" data-k="${k}" class="txt tab"><span>${t}</span></button>`)(tab === 'def' ? ['base', 'Back to base'] : ['def', 'Walls, towers']);
 }
 function bar() { // your whole force along the bottom, one button per kind
@@ -475,7 +476,7 @@ function card() {
     if (one.k === 'keep') { const g = GUARDS[(one.guard || 0) + 1];
       if (ask === 'guard' && g && !one.fit) { who = about(g); h = txt('unask', 'Not now') + (poor(g) ? '' : txt('fitGuard', 'Upgrade', 'yes')); if (poor(g)) who = about(g, 1, '<i class="warn">Not enough yet</i>'); }
       else if (g && !one.fit) h += btn('guard', one.guard ? 'fire' : 'ballista', g, poor(g)); }
-    if (one.k === 'wall' && one.o === world.my) h = btn('gate', 'gate', { ...BUILDINGS.gate, short: 'Add gate' }, poor(BUILDINGS.gate)) + h;
+    if (one.k === 'wall' && one.o === world.my) h = btn('gate', 'gate', { ...named('gate', 0, 0), short: 'Add gate' }, poor(named('gate', 0, 0))) + h;
     if (one.o === world.my) h += txt('demolish', 'Tear down'); n = d.research ? 4 : Math.max(1, h.split('<button').length - 1);
   } else if (one) who = `<b>${(UNITS[one.k] || BUILDINGS[one.k]).name}</b> ${one.o === -1 ? 'Enemy' : esc(game.names[one.o] || '')}`;
   const key = who + h; if (key !== cardKey) { cardKey = key; $('who').innerHTML = who; $('card').innerHTML = h; $('card').style.setProperty('--n', Math.min(5, n)); }
@@ -492,7 +493,7 @@ function hudTick(now, dt) {
   coach(dt);
   const s = world.s, p = pl(), night = s.ph === 'night'; hud.classList.toggle('night', night);
   { const can = !night && !!game.solo && !s.over; $('dusk').hidden = !can; $('clock').classList.toggle('can', can); $('dusk').classList.toggle('sure', sure()); set('duskT', sure() ? 'Sure?' : 'Skip'); }
-  set('phase', night ? s.of ? `Night ${s.n} of ${s.of}` : `Night ${s.n}` : s.n ? `Day ${s.n + 1}` : 'Day 1'); $('sun').style.width = Math.min(100, s.left / (night ? NIGHT : DAY) * 100) + '%';
+  set('phase', night ? s.of ? `Night ${s.n} of ${s.of}` : `Night ${s.n}` : s.n ? `Day ${s.n + 1}` : 'Day 1'); $('sun').style.width = Math.min(100, s.left / (night ? NIGHT : s.day || DAY) * 100) + '%';
   set('threat', offline ? 'Reconnecting' : night ? (s.left ? `Dawn in ${s.left}s` : `Slay the ${boss() === 'lich' ? game.mission?.guard ? 'Lich King and his giants' : 'Lich King' : game.mission?.guard ? 'behemoths' : 'behemoth'}`) : `Nightfall in ${s.left}s, from ${fronts(s)}`);
   set('gold', String(p[0])); set('wood', String(p[1])); set('elixir', String(p[10])); set('men', `${p[2]}/${p[3]}`);
   says = says.filter(x => x.until > now); const h = says.length ? '' : hint(), html = says.map(x => `<p class="${x.bad ? 'bad' : ''}">${esc(x.text)}</p>`).join('') + (h ? `<p class="hint">${h}</p>` : ''); if ($('says').innerHTML !== html) $('says').innerHTML = html;

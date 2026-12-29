@@ -1,7 +1,7 @@
-import { nightly } from '../www/js/missions.js';
+import { nightly, omenFor, worth, MISSIONS } from '../www/js/missions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GUARDS, FIT, Sim, SQUAD, alive, chiefCost, N, UNITS, TECH, BUILDINGS, techStat, BOONS } from '../www/js/sim.js';
+import { GUARDS, FIT, Sim, SQUAD, alive, chiefCost, N, UNITS, TECH, BUILDINGS, techStat, BOONS, priceOf, salvage, OMENS } from '../www/js/sim.js';
 import { play } from './bot.js';
 
 test('doing nothing loses the keep', () => { const s = play(1, 1, false); assert.equal(s.over?.won, false); });
@@ -361,4 +361,13 @@ test('skipping the day starts the night at once, but only when playing alone', (
   const s = new Sim(5, 1, 'easy'); s.step(); s.cmd(0, { t: 'dusk' }); s.step(); assert.equal(s.phase, 'night'); assert.equal(s.night, 1);
   const l = s.left; s.cmd(0, { t: 'dusk' }); s.step(); assert.ok(s.phase === 'night' && s.left > l - 1, 'does nothing at night');
   const two = new Sim(5, 2, 'easy'); two.step(); two.cmd(0, { t: 'dusk' }); two.step(); assert.equal(two.phase, 'day');
+});
+
+test('beginner is gentler, bonuses come every third night of free play, and surprise nights are odd', () => {
+  const a = new Sim(5, 1, 'normal'), b = new Sim(5, 1, 'beginner'); assert.ok(b.left > a.left && b.hard < a.hard && b.players[0].gold > a.players[0].gold); a.startNight(); b.startNight(); assert.ok(b.queue.length < a.queue.length);
+  const s = new Sim(5, 1, 'normal', null, true), P = s.players[0], g = P.gold; s.cmd(0, { t: 'gift', k: 'wagon' }); assert.equal(P.gold, g, 'nothing to pick yet');
+  s.night = 2; s.startNight(); s.queue = []; s.left = 0; s.step(); assert.equal(s.owed, 1); assert.equal(s.snapshot().ow, 1); s.cmd(0, { t: 'gift', k: 'nope' }); assert.equal(s.owed, 1); s.cmd(0, { t: 'gift', k: 'mason' }); assert.equal(s.owed, 0);
+  s.owed = 1; s.cmd(0, { t: 'gift', k: 'mason' }); assert.equal(s.owed, 1, 'only once'); assert.deepEqual(priceOf('wall', 1), BUILDINGS.wall.cost.map(v => Math.ceil(v / 2))); assert.deepEqual(priceOf('barracks', 1), BUILDINGS.barracks.cost); assert.deepEqual(salvage('wall', true, 1, 1, 1), priceOf('wall', 1).concat(priceOf('wall', 1).length < 3 ? [0] : []), 'no profit from tearing down');
+  assert.equal(omenFor(0), null); for (let i = 1; i < MISSIONS.length; i++) for (const r of [0, 0.5, 0.99]) { const o = omenFor(i, () => r), m = MISSIONS[i]; assert.ok(o.night >= m.nights - 1 && o.night <= m.nights && !(m.boss && o.night === m.nights) && OMENS[o.kind]); assert.ok(worth(i) > m.silver); }
+  const h = new Sim(5, 1, 'normal', { ...MISSIONS[1], omen: { night: 1, kind: 'hound' } }); h.startNight(); assert.ok(h.queue.every(q => q.k === 'hound')); assert.equal(h.snapshot().om, 3);
 });

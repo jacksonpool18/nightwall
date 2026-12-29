@@ -89,3 +89,27 @@ export function skull(g, c, x, y, s, eye, turn = 0.35, plain = 0) {
   if (!plain) { g.strokeStyle = 'rgba(40,26,18,.75)'; g.lineWidth = 0.06; g.beginPath(); g.moveTo(-0.36 + t * 1.6, 0.76); g.quadraticCurveTo(0.08 + t * 1.6, 0.88, 0.5 + t * 1.2, 0.74); g.stroke(); g.lineWidth = 0.045; g.beginPath(); for (let i = 0; i < 5; i++) { const X = -0.22 + i * 0.15 + t * 1.5; g.moveTo(X, 0.68); g.lineTo(X, 0.98); } g.stroke(); g.lineWidth = 0.035; g.strokeStyle = 'rgba(60,44,30,.5)'; g.beginPath(); g.moveTo(-0.5, -0.85); g.lineTo(-0.38, -0.6); g.lineTo(-0.48, -0.45); g.stroke(); }
   g.restore();
 }
+
+// Some parts of a building are single objects: a window, a door, a gem, a skull. Wrapped in `whole`, they draw as usual,
+// but while a building's parts are being told apart (`parts`) each one is noted down, or left out.
+let split = null, deep = 0;
+export const whole = fn => (g, ...a) => {
+  if (!split || deep) return fn(g, ...a); if (split.skip) return;
+  split.note(0); deep++; try { fn(g, ...a); } finally { deep--; } split.note(++split.n);
+};
+export const bare = f => { split = { skip: true }; try { f(); } finally { split = null; } }; // draw without any of them
+// Which pixels of a picture belong to which object. `loose` is drawn last: ornaments that are not wrapped, split up by where they touch.
+export function parts(w, h, ax, ay, draw, loose) {
+  const Q = 40, W = Math.ceil(w * Q), H = Math.ceil(h * Q), c = make(W, H), g = c.getContext('2d', { willReadFrequently: true }), own = new Int16Array(W * H); let old = new Uint8ClampedArray(W * H * 4), free = 0;
+  g.scale(Q, Q); g.translate(ax, ay); g.lineJoin = g.lineCap = 'round';
+  split = { n: 0, note(id) { const d = g.getImageData(0, 0, W, H).data; for (let i = 0, j = 0; i < own.length; i++, j += 4) if (Math.abs(d[j] - old[j]) + Math.abs(d[j + 1] - old[j + 1]) + Math.abs(d[j + 2] - old[j + 2]) + Math.abs(d[j + 3] - old[j + 3]) > 60) own[i] = id || free; old = d; } };
+  try { draw(g); split.note(0); free = -1; loose?.(g); split.note(0); } finally { var n = split.n; split = null; }
+  for (let i = 0; i < own.length; i++) if (own[i] === -1) { const q = [i]; own[i] = ++n; while (q.length) { const p = q.pop(), x = p % W, y = (p / W) | 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const X = x + a, Y = y + b, k = Y * W + X; if (X >= 0 && Y >= 0 && X < W && Y < H && own[k] === -1) { own[k] = n; q.push(k); } } } }
+  const box = Array.from({ length: n + 1 }, () => [W, H, -1, -1, 0]); for (let i = 0; i < own.length; i++) if (own[i] > 0) { const b = box[own[i]], x = i % W, y = (i / W) | 0; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); b[4]++; }
+  c.width = c.height = 1; const out = [];
+  for (let id = 1; id <= n; id++) { const [x0, y0, x1, y1, size] = box[id]; if (size < 5) continue; // a small stencil, one pixel wider all round to take in the ink edge
+    const mw = x1 - x0 + 3, mh = y1 - y0 + 3, m = make(mw, mh), t = m.getContext('2d'), im = t.createImageData(mw, mh);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (own[y * W + x] === id) for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) im.data[((y - y0 + b) * mw + x - x0 + a) * 4 + 3] = 255;
+    t.putImageData(im, 0, 0); out.push({ mask: m, x: (x0 - 1) / Q - ax, y: (y0 - 1) / Q - ay, w: mw / Q, h: mh / Q }); }
+  return out;
+}

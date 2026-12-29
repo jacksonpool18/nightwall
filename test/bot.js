@@ -1,4 +1,4 @@
-import { Sim, BUILDINGS, N, canPlace, sideAngle } from '../www/js/sim.js';
+import { GIFTS, Sim, BUILDINGS, N, canPlace, sideAngle } from '../www/js/sim.js';
 
 // A plain, unhurried player: one decision a second, no micro.
 function bot(sim, p) {
@@ -28,6 +28,7 @@ function bot(sim, p) {
     else if (globalThis.process?.env.HUT && sim.night > 1 && !has('hut') && ok('hut')) place('hut', c + 2, c + 3);
     else if (has('tower') < sim.night * 2 + (sim.plan?.posts ? 2 : 0) && ok('tower')) { const s = sim.sides[has('tower') % sim.sides.length]; const a = sideAngle(s); place('tower', c - 0.5 + Math.cos(a) * 5.5, c - 0.5 + Math.sin(a) * 5.5); }
   }
+  if (sim.owed) { const l = Object.keys(GIFTS).filter(k => sim.gifts[k] < GIFTS[k].max); sim.cmd(p, { t: 'gift', k: l[Math.floor(sim.rand() * l.length)] }); }
   sim.cmd(p, { t: 'chief', ids: my.filter(e => e.cap).map(e => e.id) }); // replace fallen commanders
   if (ws.length + sim.keep.q.length < 14) { if (sim.keep.q.length < 2) sim.cmd(p, { t: 'train', id: sim.keep.id, k: 'worker' }); }
   for (const b of my) {
