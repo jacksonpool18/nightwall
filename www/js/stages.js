@@ -2,7 +2,7 @@
 // `base` is walls and roofs, `more` is what people have added since. Doors, posts and the building's own tiles never move.
 import { whole, poly, box, dot, line, rod } from './brush.js';
 import { rng } from './sim.js';
-import { stone, teeth, roof, planks, door, lit, flag, torch, barrel, crate, sack, crossed, band, spikes, plate } from './art.js';
+import { side, deep, stone, teeth, roof, planks, door, lit, flag, torch, barrel, crate, sack, crossed, band, spikes, plate } from './art.js';
 import { lantern, ivy, washing, flowers, bucket, logs, axe, bench, shield, hay, broom, sign, hen, cat, crow, moss, patch, ladder, steps, dummy, barrow, garden } from './homely.js';
 
 // How much taller each level stands, in tiles.
@@ -20,8 +20,9 @@ const gild = (g, x, y, w) => { box(g, '#24222a', x, y - 0.02, w, 0.1); box(g, GO
 const ridge = (g, x, y, w, h) => { const m = x + w / 2; line(g, '#5a4218', 0.075, x - 0.14, y, m, y - h, x + w + 0.14, y); line(g, GOLD, 0.045, x - 0.14, y, m, y - h, x + w + 0.14, y); dot(g, '#5a4218', m, y - h - 0.04, 0.075); dot(g, GOLD, m, y - h - 0.04, 0.055); };
 // An upper floor: pale plaster between dark beams.
 function framed(g, x, y, w, h, n = 3) {
-  const r = rng(Math.round(x * 91 + y * 57 + w * 13) + 9); box(g, '#cdbd9b', x, y, w, h); for (let i = 0; i < w * h * 22; i++) dot(g, r() < 0.5 ? 'rgba(255,250,232,.22)' : 'rgba(110,84,60,.16)', x + r() * w, y + r() * h, 0.03 + r() * 0.06, 0.02 + r() * 0.03);
-  box(g, 'rgba(16,8,28,.2)', x + w * 0.74, y, w * 0.26, h); const beam = (...p) => { line(g, '#2a1a14', 0.095, ...p); line(g, '#6b4a32', 0.065, ...p); };
+  const r = rng(Math.round(x * 91 + y * 57 + w * 13) + 9); side(g, x + w, y, h, deep(w), (d, H) => { g.fillStyle = '#cdbd9b'; g.fillRect(0, 0, d, H); for (const p of [[0.03, 0, 0.03, H], [d - 0.03, 0, d - 0.03, H], [0, 0.03, d, 0.03], [0, H - 0.03, d, H - 0.03], [0.04, H - 0.05, d - 0.04, 0.06]]) { line(g, '#2a1a14', 0.085, ...p); line(g, '#6b4a32', 0.058, ...p); } });
+  box(g, '#cdbd9b', x, y, w, h); for (let i = 0; i < w * h * 22; i++) dot(g, r() < 0.5 ? 'rgba(255,250,232,.22)' : 'rgba(110,84,60,.16)', x + r() * w, y + r() * h, 0.03 + r() * 0.06, 0.02 + r() * 0.03);
+  box(g, 'rgba(16,8,28,.2)', x + w * 0.74, y, w * 0.26, h); const beam = (...p) => { line(g, '#2a1a14', 0.095, ...p); line(g, '#6b4a32', 0.065, ...p); g.save(); g.translate(-0.014, -0.012); line(g, 'rgba(255,232,196,.3)', 0.014, ...p); g.restore(); };
   for (let i = 0; i <= n; i++) beam(x + 0.03 + i * (w - 0.06) / n, y, x + 0.03 + i * (w - 0.06) / n, y + h); beam(x, y + 0.03, x + w, y + 0.03); beam(x, y + h - 0.02, x + w, y + h - 0.02); beam(x + 0.05, y + h - 0.04, x + w / n - 0.02, y + 0.06); beam(x + w - 0.05, y + h - 0.04, x + w - w / n + 0.02, y + 0.06);
 }
 const chimney = (g, x, y, h, w = 0.22) => { stone(g, x, y, w, h, 0.04, 1); box(g, '#1d1819', x + 0.04, y - 0.05, w - 0.08, 0.04); };
@@ -60,7 +61,7 @@ export const STAGES = {
   spire: {
     base(g, c, lv) {
       const l = LIFT.spire[lv]; stone(g, 0.2, -0.3 - l, 0.6, 1.25 + l, 0.1, 1); if (lv) stone(g, 0.12, 0.74, 0.76, 0.21, 0.06); if (lv > 2) stone(g, 0.06, 0.85, 0.88, 0.12, 0.05, 1); stone(g, 0.06, -0.62 - l, 0.88, 0.36, 0.22, 1);
-      g.save(); g.translate(0, -l); for (const x of [0.1, 0.9]) rod(g, lv > 1 ? '#8b9cc0' : '#5b6a86', 0.07, x, -0.7, x, -1.4); const h = -1.76 - lv * 0.05; poly(g, lv ? '#33507a' : '#4a4f5c', -0.04, -1.36, 0.5, h, 0.5, -1.36); poly(g, lv ? '#23385a' : '#363a46', 0.5, h, 1.04, -1.36, 0.5, -1.36); line(g, lv > 2 ? GOLD : '#8fa3c8', 0.035, -0.02, -1.36, 1.02, -1.36); if (lv > 2) line(g, GOLD, 0.03, -0.02, -1.36, 0.5, h, 1.02, -1.36); whole(g => { dot(g, '#8fe0ff', 0.5, h - 0.02, 0.07 + lv * 0.014); })(g); g.restore();
+      g.save(); g.translate(0, -l); for (const x of [0.1, 0.9]) rod(g, lv > 1 ? '#8b9cc0' : '#5b6a86', 0.07, x, -0.7, x, -1.4); const h = -1.76 - lv * 0.05; poly(g, lv ? '#33507a' : '#4a4f5c', -0.04, -1.36, 0.5, h, 0.5, -1.36); poly(g, lv ? '#2b4468' : '#40444f', 0.5, h, 1.04, -1.36, 0.5, -1.36); poly(g, lv ? '#172540' : '#24272f', 0.5, h, 1.04, -1.36, 1.22, -1.46); line(g, lv > 2 ? GOLD : '#8fa3c8', 0.035, -0.02, -1.36, 1.02, -1.36); if (lv > 2) line(g, GOLD, 0.03, -0.02, -1.36, 0.5, h, 1.02, -1.36); whole(g => { dot(g, '#8fe0ff', 0.5, h - 0.02, 0.07 + lv * 0.014); })(g); g.restore();
       whole(g => { dot(g, '#1a2233', 0.5, 0.1 - l, 0.17); dot(g, '#8fe0ff', 0.5, 0.1 - l, 0.13); dot(g, '#fff', 0.5, 0.1 - l, 0.05); })(g); box(g, c, 0.2, 0.45, 0.6, 0.1);
     },
     more(g, c, lv) {
@@ -71,7 +72,7 @@ export const STAGES = {
   hovel: { // one room under thatch, then stone, then a second floor, then a fine town house
     base(g, c, lv) {
       if (!lv) { planks(g, '#7c6248', 0.42, 1.32, 1.16, 0.53); roof(g, 0.4, 1.36, 1.2, 0.62, ...THATCH); door(g, 0.85, 1.42, 0.3, 0.43, '#54402f'); lit(g, 0.55, 1.5, 0.14, 0.14); return; }
-      if (lv === 1) { chimney(g, 1.35, 0.32, 0.5); stone(g, 0.25, 1.05, 1.5, 0.8, 0.1, 1); roof(g, 0.25, 1.1, 1.5, 0.95); door(g, 0.85, 1.38, 0.32, 0.47); for (const x of [0.42, 1.38]) lit(g, x, 1.35, 0.2, 0.2); box(g, c, 0.8, 1.2, 0.42, 0.1); return; }
+      if (lv === 1) { chimney(g, 1.35, 0.32, 0.5); stone(g, 0.25, 1.05, 1.5, 0.8, 0, 1); roof(g, 0.25, 1.1, 1.5, 0.95); door(g, 0.85, 1.38, 0.32, 0.47); for (const x of [0.42, 1.38]) lit(g, x, 1.35, 0.2, 0.2); box(g, c, 0.8, 1.2, 0.42, 0.1); return; }
       const top = lv > 2 ? 0.42 : 0.55, h = lv > 2 ? 1.02 : 0.85; chimney(g, 1.42, top - 0.72, 0.6); if (lv > 2) chimney(g, 0.3, top - 0.62, 0.5, 0.2);
       stone(g, 0.18, 1.2, 1.64, 0.65, 0.05, lv > 2 ? 0 : 1); framed(g, 0.1, top, 1.8, 1.2 - top, 4); roof(g, 0.12, top + 0.05, 1.76, h, ...(lv > 2 ? SLATE : [])); door(g, 0.84, 1.36, 0.32, 0.49, lv > 2 ? '#7a3a34' : '#5e432e');
       for (const x of [0.36, 1.42]) lit(g, x, 1.42, 0.2, 0.2); for (const x of [0.24, 0.69, 1.14, 1.59]) lit(g, x, (top + 1.2) / 2 - 0.1, 0.15, 0.22);
@@ -90,10 +91,10 @@ export const STAGES = {
   barracks: { // a plank hall, then stone with a watchtower, then a second floor, then two towers under slate
     base(g, c, lv) {
       if (!lv) { planks(g, '#745a42', 0.4, 1.8, 2.25, 1); roof(g, 0.4, 1.84, 2.25, 0.85, '#6b5745', '#4f4038'); door(g, 1.25, 2.08, 0.55, 0.72); lit(g, 2.1, 2.1, 0.18, 0.2); crossed(g, 1.525, 1.5, c); return; }
-      if (lv === 1) { stone(g, 0.2, 1.5, 2.6, 1.3, 0.2, 1); roof(g, 0.2, 1.5, 2.6, 1.1); stone(g, 0.05, 1.05, 0.7, 1.8, 0.25); teeth(g, 0.05, 0.82, 0.7, 3); door(g, 1.25, 2.08, 0.55, 0.72); lit(g, 2.1, 1.95, 0.2, 0.26); lit(g, 0.33, 1.5, 0.14, 0.3); flag(g, 0.4, 0.65, c); crossed(g, 1.52, 1.12, c); return; }
+      if (lv === 1) { stone(g, 0.2, 1.5, 2.6, 1.3, 0, 1); roof(g, 0.2, 1.5, 2.6, 1.1); stone(g, 0.05, 1.05, 0.7, 1.8, 0.25); teeth(g, 0.05, 0.82, 0.7, 3); door(g, 1.25, 2.08, 0.55, 0.72); lit(g, 2.1, 1.95, 0.2, 0.26); lit(g, 0.33, 1.5, 0.14, 0.3); flag(g, 0.4, 0.65, c); crossed(g, 1.52, 1.12, c); return; }
       const top = lv > 2 ? 1.0 : 1.1, h = lv > 2 ? 1.3 : 1.12; stone(g, 0.12, 1.8, 2.76, 1, 0.05, lv > 2 ? 0 : 1); framed(g, 0.12, top, 2.76, 1.8 - top, 6); roof(g, 0.14, top + 0.04, 2.72, h, ...(lv > 2 ? SLATE : [])); if (lv > 2) ridge(g, 0.14, top + 0.04, 2.72, h);
       for (const x of [0.96, 1.42, 1.88]) lit(g, x, top + 0.24, 0.2, 0.3); door(g, 1.25, 2.08, 0.55, 0.72, lv > 2 ? '#6e2f2b' : '#5e432e'); lit(g, 0.94, 2.1, 0.16, 0.28); lit(g, 1.98, 2.1, 0.16, 0.28); crossed(g, 1.5, top - 0.36, c);
-      const t = lv > 2 ? 0.28 : 0.6; for (const x of lv > 2 ? [0, 2.25] : [0]) { stone(g, x, t, 0.75, 2.55 - t + 0.27, 0.2); teeth(g, x, t - 0.18, 0.75, 3); lit(g, x + 0.3, t + 0.3, 0.15, 0.32); lit(g, x + 0.3, t + 1.15, 0.15, 0.32); if (lv > 2) { stone(g, x + 0.1, t - 0.42, 0.55, 0.32, 0.03, 1); roof(g, x + 0.12, t - 0.4, 0.51, 0.72, ...SLATE); ridge(g, x + 0.12, t - 0.4, 0.51, 0.72); } else flag(g, x + 0.36, t - 0.34, c); }
+      const t = lv > 2 ? 0.28 : 0.6; for (const x of lv > 2 ? [0, 2.25] : [0]) { stone(g, x, t, 0.75, 2.55 - t + 0.27, 0.2); teeth(g, x, t - 0.18, 0.75, 3); lit(g, x + 0.3, t + 0.3, 0.15, 0.32); lit(g, x + 0.3, t + 1.15, 0.15, 0.32); if (lv > 2) { stone(g, x + 0.1, t - 0.42, 0.55, 0.32, 0, 1); roof(g, x + 0.12, t - 0.4, 0.51, 0.72, ...SLATE); ridge(g, x + 0.12, t - 0.4, 0.51, 0.72); } else flag(g, x + 0.36, t - 0.34, c); }
     },
     more(g, c, lv) {
       if (!lv) return; rack(g); steps(g, 1.525, 2.82, 0.6); ivy(g, 0.08, 1.9, 0.3, 0.95, 8 + lv * 8); if (lv === 1) { moss(g, 1, 1.36); patch(g, 2.24, 1.3, 0.5); crack(g, 0.86, 1.8); target(g, 0.42, 3.08); return; }
@@ -117,8 +118,8 @@ export const STAGES = {
   },
   keep: { // the gate, the roof and the guards' posts stay put; what rises behind and hangs in front does not
     base(g, c, lv) {
-      if (lv > 1) { const y = lv > 2 ? -0.98 : -0.82; stone(g, 1.32, y, 1.36, 1.1, 0.26); teeth(g, 1.32, y - 0.2, 1.36, 4); lit(g, 1.92, y + 0.12, 0.16, 0.24); if (lv > 2) { stone(g, 1.52, y - 0.5, 0.96, 0.42, 0.04, 1); lit(g, 1.93, y - 0.42, 0.14, 0.2); roof(g, 1.5, y - 0.46, 1, 0.85, ...SLATE); ridge(g, 1.5, y - 0.46, 1, 0.85); } }
-      if (lv > 2) for (const x of [-0.02, 3.56]) { stone(g, x, 0.12, 0.46, 0.9, 0.04, 1); lit(g, x + 0.17, 0.26, 0.12, 0.2); roof(g, x + 0.05, 0.16, 0.36, 0.72, ...SLATE); ridge(g, x + 0.05, 0.16, 0.36, 0.72); }
+      if (lv > 1) { const y = lv > 2 ? -0.98 : -0.82; stone(g, 1.32, y, 1.36, 1.1, 0.26); teeth(g, 1.32, y - 0.2, 1.36, 4); lit(g, 1.92, y + 0.12, 0.16, 0.24); if (lv > 2) { stone(g, 1.52, y - 0.5, 0.96, 0.42, 0, 1); lit(g, 1.93, y - 0.42, 0.14, 0.2); roof(g, 1.5, y - 0.46, 1, 0.85, ...SLATE); ridge(g, 1.5, y - 0.46, 1, 0.85); } }
+      if (lv > 2) for (const x of [-0.02, 3.56]) { stone(g, x, 0.12, 0.46, 0.9, 0, 1); lit(g, x + 0.17, 0.26, 0.12, 0.2); roof(g, x + 0.05, 0.16, 0.36, 0.72, ...SLATE); ridge(g, x + 0.05, 0.16, 0.36, 0.72); }
       stone(g, 0.3, 1.5, 3.4, 2.2, 0.9); teeth(g, 0.3, 0.62, 3.4, 8); stone(g, 1.05, 0.1, 1.9, 1.9, 0.4); teeth(g, 1.05, -0.28, 1.9, 5);
       for (const x of [0, 3.1]) { stone(g, x, 1, 0.9, 2.8, 0.35); teeth(g, x, 0.67, 0.9, 3); lit(g, x + 0.38, 1.7); if (lv > 1) lit(g, x + 0.38, 2.5); } if (lv > 1) for (const x of [0.94, 2.86]) { poly(g, '#24222a', x - 0.02, 3.74, x + 0.02, 2.3, x + 0.18, 2.3, x + 0.24, 3.74); stone(g, x, 2.6, 0.2, 1.1, 0.12, 1); } // buttresses
       poly(g, '#17100f', 1.55, 3.7, 1.55, 2.8, 2, 2.4, 2.45, 2.8, 2.45, 3.7); g.globalAlpha = 0.7; for (let i = 0; i < 4; i++) line(g, lv > 1 ? '#8d8f99' : '#6e5a48', 0.05, 1.66 + i * 0.23, 2.75, 1.66 + i * 0.23, 3.7); g.globalAlpha = 1; if (lv > 2) line(g, GOLD, 0.055, 1.52, 3.7, 1.52, 2.78, 2, 2.36, 2.48, 2.78, 2.48, 3.7);
