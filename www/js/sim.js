@@ -273,10 +273,11 @@ export class Sim {
         if (spot >= 0) u.ord = { t: 'gather', i: spot, k: this.t[spot] };
       }
     });
-    for (let i = 0; i < boon.troops; i++) { this.addUnit('footman', 0, this.keep.x + 1 + i, this.keep.y - 1.2); this.addUnit('archer', 0, this.keep.x + 1 + i, this.keep.y - 2.4); }
+    for (let i = 0; i < boon.troops; i++) { const k = this.keeps[i % this.keeps.length]; this.addUnit('footman', 0, k.x + 1 + i, k.y - 1.2); this.addUnit('archer', 0, k.x + 1 + i, k.y - 2.4); }
     // Buildings that already stand when the mission starts, then the stores it gives you.
+    const own = { ...this.players[0] };
     for (const [k, x, y, hp = 1] of mission?.posts || []) { const b = this.addBuilding(k, 0, x, y, true); b.hp = Math.round(b.max * hp); }
-    if (mission) Object.assign(this.players[0], { gold: 220, wood: 180, elixir: 0 }, mission.start);
+    if (mission) for (const [k, n] of [['gold', 220], ['wood', 180], ['elixir', 0]]) this.players[0][k] = own[k] + (mission.start?.[k] ?? n) - n;
     this.tileChanges = []; this.pickSides(); this.countSupply();
   }
 
@@ -817,7 +818,7 @@ export class Sim {
     }
     this.fronts = this.sides.map(d => this.frontTiles(d));
     this.queue = list.map((k, i) => ({ k, at: i / list.length * NIGHT * 0.6, side: this.sides[this.plan?.turn ? Math.floor(i / list.length * this.sides.length) : i % this.sides.length] }));
-    if (this.bossNight()) this.queue.push({ k: this.boss, chief: true, at: 8, side: this.sides[0] });
+    if (this.bossNight()) { this.queue.push({ k: this.boss, chief: true, at: 8, side: this.sides[0] }); (this.plan?.guard || []).forEach((k, i) => this.queue.push({ k, chief: true, at: 11 + i * 3, side: this.sides[(i + 1) % this.sides.length] })); }
   }
   spawnDue() {
     const el = NIGHT - this.left;

@@ -158,3 +158,4 @@ label{font-size:16px;color:var(--dim)}.pair{display:flex;gap:8px}.pair>*{flex:1;
 .full header small{font:400 16px/1 inherit;font-family:inherit;color:#dcd1ba;margin-left:8px}#stage.narrow .full header small{display:none}
 .full footer{flex:none;display:flex;gap:10px;padding:7px calc(14px + var(--r)) 8px calc(14px + var(--l));border-top:1px solid var(--edge)}.full footer .big{margin:0;flex:1;min-height:42px;padding:4px}.full footer .big:not(.go){flex:0 0 110px}
 #powers span.gift{color:#9fe08a}
+.count .wide{width:auto;min-width:78px;padding:0 10px;font-size:17px}.count .wide .silver{justify-content:center}.count .full-up{font-style:normal;color:#ecb84a;font-weight:600;line-height:40px;padding-right:12px}

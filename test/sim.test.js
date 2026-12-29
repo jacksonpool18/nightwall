@@ -349,3 +349,10 @@ test('upgrades bought for one run change that run and nothing else', () => {
   const P = b.players[0]; P.medCd = 0; for (let i = 0; i < 6; i++) b.cast(0, 'fire', 20, 20); assert.equal(b.zones.length, 6); b.cast(0, 'fire', 20, 20); assert.equal(b.zones.length, 6, 'then it needs an altar'); const g = P.gold; b.cast(0, 'medipack', 20, 20); assert.equal(P.gold, g); assert.equal(P.stock.medipack, 5);
   a.cast(0, 'fire', 20, 20); assert.equal(a.zones.length, 0); for (let i = 0; i < 100; i++) b.step(); b.snapshot();
 });
+
+test('campaign: later missions bring their giants, and lasting upgrades add to what a mission gives', async () => {
+  const { MISSIONS, LASTING } = await import('../www/js/missions.js'); assert.deepEqual(Object.keys(LASTING).sort(), Object.keys(BOONS).sort()); for (const k in LASTING) assert.ok(LASTING[k] > BOONS[k].cost);
+  const last = MISSIONS.length - 1, s = new Sim(4000 + last * 97, 1, 'normal', MISSIONS[last]); s.night = MISSIONS[last].nights - 1; s.phase = 'day'; s.left = 0.01; s.step(); assert.deepEqual(s.queue.filter(q => q.chief).map(q => q.k).sort(), ['behemoth', 'behemoth', 'lich']);
+  const i = MISSIONS.findIndex(m => m.keeps?.length === 3), t = new Sim(4000 + i * 97, 1, 'normal', MISSIONS[i], false, { stores: 1, troops: 3, keep: 1 }); assert.equal(t.players[0].gold, MISSIONS[i].start.gold + 80); assert.ok(t.keeps.length === 3 && t.keeps.every(k => k.max > 1000));
+  for (const k of t.keeps) assert.ok([...t.ents.values()].some(e => e.k === 'footman' && Math.hypot(e.x - k.x - 2, e.y - k.y - 2) < 5), 'a squad at each keep');
+});

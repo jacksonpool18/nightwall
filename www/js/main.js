@@ -64,6 +64,7 @@ function campaign() {
   full(road.road(H - 150)); road.paintRoad(menu.querySelector('canvas'), H - 150, Math.min(dpr, 2)); $('road').scrollLeft = 190 + road.picked() * 190 - W / 2; dragScroll($('road'), true);
 }
 function prepare() { const y = $('kit')?.scrollTop || 0; if (game) { game.leave(); game = null; } hud.hidden = true; me.team = 0; full(road.prepare()); $('kit').scrollTop = y; dragScroll($('kit')); }
+function boons() { const y = $('kit')?.scrollTop || 0; full(road.boons()); $('kit').scrollTop = y; dragScroll($('kit')); }
 function shop() { full(road.shop()); dragScroll($('shop')); }
 function wardrobe() {
   const y = [$('who2')?.scrollTop || 0, $('fit')?.scrollTop || 0]; me.team = 0; full(closet.open()); $('who2').scrollTop = y[0]; $('fit').scrollTop = y[1]; dragScroll($('who2')); dragScroll($('fit')); closet.thumbs(); closet.animate($('model'));
@@ -157,13 +158,13 @@ function sounds() {
 }
 function results(o) {
   const solo = game.solo, m = game.mission, last = m && m.i === road.MISSIONS.length - 1;
-  show(`<h1>${o.won ? 'Dawn breaks' : 'The keep has fallen'}</h1><p>${o.won ? m && !last ? `${m.name} is won. The road goes on.` : 'The Lich King is dust. Nightwall stands.' : o.nights ? `You held for ${o.nights} night${o.nights > 1 ? 's' : ''}.${game.record ? ' That is your longest stand yet.' : ''}` : 'The first night took you.'}</p>
+  show(`<h1>${o.won ? 'Dawn breaks' : 'The keep has fallen'}</h1><p>${o.won ? m && (m.won || !last) ? m.won || `${m.name} is won. The road goes on.` : 'The Lich King is dust. Nightwall stands.' : o.nights ? `You held for ${o.nights} night${o.nights > 1 ? 's' : ''}.${game.record ? ' That is your longest stand yet.' : ''}` : 'The first night took you.'}</p>
     <div class="stats"><span><b>${o.nights}</b>nights held</span><span><b>${o.kills}</b>monsters slain</span><span><b>${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')}</b>time</span>${solo ? `<span><b class="silver"><em></em>${game.won || 0}</b>silver won</span>` : ''}</div>${m ? `<button class="big go" data-a="${o.won ? 'campaign' : 'march'}">${o.won ? 'Back to the road' : 'Try again'}</button>${o.won && road.canBuy() ? '<button class="big" data-a="shop">Buy a building</button>' : o.won ? '' : '<button class="big" data-a="campaign">The Grave Road</button>'}` : solo ? '<button class="big go" data-a="solo">Play again</button>' : ''}<button class="big" data-a="home">Main menu</button>`, true);
 }
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled || dragged) return; wake(); play('tap'); if (closet.act[b.dataset.a]) { closet.act[b.dataset.a](b.dataset); return wardrobe(); }
-  ({ home, free, campaign, shop, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
-    march: () => { const m = road.mission(road.picked()); begin(new LocalGame('normal', 4000 + m.i * 97, m), 0); }, hostLevel: () => { level = b.dataset.v; store.set('level', level); for (const x of menu.querySelectorAll('.seg button')) x.classList.toggle('on', x === b); }, how, back: paused, tutorial: startTutorial, flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); },
+  ({ home, free, campaign, shop, boons, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
+    march: () => { const m = road.mission(road.picked()); begin(new LocalGame('normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }, hostLevel: () => { level = b.dataset.v; store.set('level', level); for (const x of menu.querySelectorAll('.seg button')) x.classList.toggle('on', x === b); }, how, back: paused, tutorial: startTutorial, flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); },
     level: () => { level = b.dataset.v; store.set('level', level); free(); }, sounds, unpause: () => (game ? paused() : home()),
     host: () => connect({ j: 'create' }), join: () => { const c = $('cd').value.trim().toUpperCase(); c.length === 4 ? connect({ j: 'join', code: c }) : $('cd').focus(); }, begin: () => game.send({ j: 'start' }) })[b.dataset.a]();
 });
@@ -219,7 +220,7 @@ function onSnap(s) {
   strides(now);
   for (const v of s.ev) {
     if (v[0] === 'msg') { if (v[1] === world.my) { say(v[2], !/ready$/.test(v[2])); play(/ready$/.test(v[2]) ? 'built' : 'no'); } }
-    else if (v[0] === 'night') { say(!s.of && v[1] % NIGHTS === 0 ? `Night ${v[1]}. The Lich King rides.` : v[1] === s.of ? `The last night. ${{ lich: 'The Lich King rides.', behemoth: 'A giant behemoth is coming.' }[boss()] || 'Hold until dawn.'}` : `Night ${v[1]} falls`, true); play('night'); }
+    else if (v[0] === 'night') { say(!s.of && v[1] % NIGHTS === 0 ? `Night ${v[1]}. The Lich King rides.` : v[1] === s.of ? `The last night. ${{ lich: 'The Lich King rides.', behemoth: game.mission?.guard ? 'Three giant behemoths are coming.' : 'A giant behemoth is coming.' }[boss()] || 'Hold until dawn.'}` : `Night ${v[1]} falls`, true); play('night'); }
     else if (v[0] === 'dawn') { if (game.endless) { const [n, record] = road.dawn(game.level, v[1]); game.won = (game.won || 0) + n; game.record ||= record && v[1] > 1; say(`Night ${v[1]} survived: +${n} silver`); } else say(`Dawn. ${s.of - v[1]} night${s.of - v[1] > 1 ? 's' : ''} to go.`); play('dawn'); }
     else if (v[0] === 'alert') { world.pings.push({ x: v[1], y: v[2], t0: now }); const [x, y] = world.toScreen(v[1], v[2]); if (x < 0 || y < 0 || x > W || y > H) say('We are under attack', true); play('alert'); }
     else if (v[0] === 'ready') { if (v[3] === world.my) { const [sx, sy] = world.toScreen(v[1], v[2]), near = sx > 0 && sy > 0 && sx < W && sy < H; play('march', near ? 1 : 0.55, near ? (sx / W - 0.5) * 1.3 : 0); } }
@@ -481,7 +482,7 @@ function hudTick(now, dt) {
   coach(dt);
   const s = world.s, p = pl(), night = s.ph === 'night'; hud.classList.toggle('night', night);
   set('phase', night ? s.of ? `Night ${s.n} of ${s.of}` : `Night ${s.n}` : s.n ? `Day ${s.n + 1}` : 'Day 1'); $('sun').style.width = Math.min(100, s.left / (night ? NIGHT : DAY) * 100) + '%';
-  set('threat', offline ? 'Reconnecting' : night ? (s.left ? `Dawn in ${s.left}s` : `Slay the ${boss() === 'lich' ? 'Lich King' : 'behemoth'}`) : `Nightfall in ${s.left}s, from ${fronts(s)}`);
+  set('threat', offline ? 'Reconnecting' : night ? (s.left ? `Dawn in ${s.left}s` : `Slay the ${boss() === 'lich' ? game.mission?.guard ? 'Lich King and his giants' : 'Lich King' : game.mission?.guard ? 'behemoths' : 'behemoth'}`) : `Nightfall in ${s.left}s, from ${fronts(s)}`);
   set('gold', String(p[0])); set('wood', String(p[1])); set('elixir', String(p[10])); set('men', `${p[2]}/${p[3]}`);
   says = says.filter(x => x.until > now); const h = says.length ? '' : hint(), html = says.map(x => `<p class="${x.bad ? 'bad' : ''}">${esc(x.text)}</p>`).join('') + (h ? `<p class="hint">${h}</p>` : ''); if ($('says').innerHTML !== html) $('says').innerHTML = html;
   mini.clearRect(0, 0, 280, 280); world.mini(mini, 280, now); card(); bar(); powers();

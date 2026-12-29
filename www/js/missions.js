@@ -4,6 +4,8 @@ export const PRIZE = { easy: { first: 15, more: 5 }, normal: { first: 25, more: 
 export const nightly = (level, n) => PRIZE[level].first + PRIZE[level].more * (n - 1);
 // Silver prices. The first two missions pay enough for either of the cheapest.
 export const SHOP = { tent: 200, academy: 200, workshop: 260, sanctum: 320, altar: 320 };
+// Lasting upgrades for the campaign: the same ones as in free play, for a third more silver, since they are never used up.
+export const LASTING = { guards: 40, walls: 35, keep: 35, workers: 40, troops: 50, stores: 35, potions: 25, bombs: 40 };
 export const REPLAY = 0.3; // a mission already won pays this share
 // Sides count clockwise: 0 north, 2 east, 4 south, 6 west, odd numbers between. `sides` lists them night by night
 // (the last entry repeats). `turn`: they come one side after another, not together. `pool`: [monster, share, first night].
@@ -31,5 +33,15 @@ export const MISSIONS = [
   { name: 'Bonefields', nights: 6, from: 1, hard: 1.1, boss: 'behemoth', silver: 300, foe: 'behemoth', map: 'bare', shift: [-11, 11], keeps: [[17, 39]], start: { gold: 300, wood: 400 }, sides: [[0], [2], [0, 2], [1], [0, 1, 2]], pool: [['ghoul', 4], ['bones', 2], ['hound', 2], ['brute', 1, 3], ['behemoth', 1, 4]],
     text: 'Your keep is in a corner of bare land with little wood. Herds of beasts roam here.' },
   { name: 'The Lich King', nights: 7, from: 0, hard: 1.15, boss: 'lich', silver: 500, foe: 'lich', map: 'open', sides: [[0], [2], [4], [6], [1, 5], [3, 7], ALL],
-    text: 'The attack circles your keep, night by night. On the last, they come from everywhere.' },
+    text: 'The attack circles your keep, night by night. On the last, they come from everywhere.', won: 'The Lich King is dust, but his army is not. The road goes on.' },
+  { name: 'The wild hunt', nights: 5, from: 2, hard: 0.7, silver: 420, foe: 'rider', map: 'orchard', turn: true, sides: [[1, 5], [3, 7], [5, 1, 3], [7, 3, 5], [1, 3, 5, 7]], pool: [['rider', 3], ['hound', 3], ['ghoul', 1]],
+    text: 'Riders and hounds race out of the woods, one corner after another.' },
+  { name: 'Rain of arrows', nights: 5, from: 2, hard: 0.85, silver: 460, foe: 'bones', map: 'valley', passes: [0, 4], sides: [[0], [4], [0, 4]], pool: [['bones', 4], ['acolyte', 1], ['brute', 1, 3]],
+    text: 'Skeleton archers fill two mountain passes. Get in close, or bring more shields.' },
+  { name: 'Three keeps', nights: 5, from: 2, hard: 0.5, silver: 500, foe: 'ghoul', map: 'open', keeps: [[28, 14], [14, 39], [42, 39]], start: { gold: 600, wood: 500, elixir: 60 }, sides: [[0], [6], [2], [0, 4], [0, 2, 6]],
+    text: 'Three small keeps to hold at once. Lose any of them and you lose.' },
+  { name: 'Stampede', nights: 6, from: 0, hard: 1, start: { gold: 400, wood: 380 }, boss: 'behemoth', guard: ['behemoth', 'behemoth'], silver: 560, foe: 'behemoth', map: 'valley', passes: [3, 7], sides: [[3], [7], [3, 7]], pool: [['ghoul', 3], ['hound', 3], ['brute', 1, 3], ['behemoth', 2, 4]],
+    text: 'Herds of beasts squeeze through two passes. Three giants come last, so bring ballistas.' },
+  { name: 'The hollow crown', nights: 7, from: 1, hard: 1.1, boss: 'lich', guard: ['behemoth', 'behemoth'], silver: 800, foe: 'lich', map: 'bare', start: { gold: 350, wood: 450 }, sides: [[0, 4], [2, 6], [1, 5], [3, 7], [0, 2, 4], [2, 4, 6], ALL],
+    text: 'The Lich King rises again on bare land, with two giants at his side. End it here.', won: 'The crown is broken for good. Nightwall stands.' },
 ];
