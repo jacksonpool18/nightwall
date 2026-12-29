@@ -19,10 +19,10 @@ export function slump(g, s, o) {
   const paint = () => { for (const [X, Y, A, up] of F) { const b = up + h * 1.55, y0 = Math.max(0, s.ay - b), y1 = Math.min(s.h, s.ay - up + 0.004); if (y1 <= y0) continue; g.save(); g.translate(X - mx, Y - my); g.rotate(A); g.drawImage(s.c, sx, y0 * P, sw, (y1 - y0) * P, l, y0 - s.ay + up, r - l, y1 - y0); g.restore(); } };
   return { at, paint };
 }
-// One person. s: the pictures of the body, arm and shield. d: { leg, skin, robe, bare, wide, dry, bony }. A: where the arm turns.
+// One person. s: the pictures of the body, arm and shield. d: { leg, skin, robe, bare, wide, dry }. A: where the arm turns.
 export function person(g, r, s, d, A) {
-  const R = (a, b) => a + r() * (b - a), w = d.wide || 1, H = s.body.ay, side = r() < 0.5 ? -1 : 1, doll = slump(g, s.body, { top: H, bend: side * R(0.3, 0.62), twist: R(-0.6, 0.6), neckAt: d.neckAt || 0.66, neck: side * R(-0.5, 0.35), part: d.bony ? [0.3, 0.62] : null, clip: s.clip });
-  if (d.leg) doll.at(d.hip || 0.16, () => { for (const q of [-1, 1]) { const x = q * (d.robe ? 0.06 : 0.085) * w, k = q * R(0.02, 0.17) * w, L = d.robe ? 0.7 : 1; limb(g, d.leg, d.bony ? 0.045 : 0.09 * w, [x, -0.06], [x + k, 0.13 * L * w], [x + k * R(-0.2, 1.1), 0.29 * L * w]); ball(g, d.bony || d.bare ? d.leg : '#2c211c', x + k * 0.6, 0.3 * L * w, 0.06 * w, 0.045 * w); } });
+  const R = (a, b) => a + r() * (b - a), w = d.wide || 1, H = s.body.ay, side = r() < 0.5 ? -1 : 1, doll = slump(g, s.body, { top: H, bend: side * R(0.3, 0.62), twist: R(-0.6, 0.6), neckAt: d.neckAt || 0.66, neck: side * R(-0.5, 0.35), clip: s.clip });
+  if (d.leg) doll.at(d.hip || 0.16, () => { for (const q of [-1, 1]) { const x = q * (d.robe ? 0.06 : 0.085) * w, k = q * R(0.02, 0.17) * w, L = d.robe ? 0.7 : 1; limb(g, d.leg, 0.09 * w, [x, -0.06], [x + k, 0.13 * L * w], [x + k * R(-0.2, 1.1), 0.29 * L * w]); ball(g, d.bare ? d.leg : '#2c211c', x + k * 0.6, 0.3 * L * w, 0.06 * w, 0.045 * w); } });
   const under = r() < 0.4, arm = () => s.arm && doll.at(-A[1], () => { g.translate(A[0], 0); g.rotate(R(0.35, 1.75) * (r() < 0.5 ? 1 : -0.7)); g.translate(-A[0], -A[1]); put(g, s.arm); });
   if (under) arm(); if (d.sleeve) doll.at(-A[1], () => { const q = R(0.1, 0.24); limb(g, d.sleeve, 0.078 * w, [-0.1 * w, 0], [(-0.16 - q) * w, 0.06], [(-0.17 - q * 1.2) * w, R(0.1, 0.26)]); ball(g, d.skin, (-0.17 - q * 1.2) * w, 0.2, 0.036 * w); });
   doll.paint(); if (!under) arm();
