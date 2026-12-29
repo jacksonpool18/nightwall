@@ -1,13 +1,32 @@
-// What marks a commander out from the rest of the squad: an officer's crest or a high collar in the colour of the banner, and a gold star.
-import { sprite, poly, box, dot, line, shade } from './brush.js';
-const GOLD = '#e9bd4a', TOP = { recruit: [0, -0.8], footman: [0, -0.86], archer: [0, -0.84], knight: [0, -1.26] }, STAR = { recruit: [-0.2, -0.36], footman: [-0.2, -0.37], knight: [-0.2, -0.8], archer: [0.02, -0.5], mage: [0.02, -0.6], warlock: [0.02, -0.6], nurse: [0.02, -0.5] };
+// What marks a commander out from the rest of the squad: a helmet of their own, and a gold star.
+// The helmet is one of the squad's kinds made grander: a gold brow band with a stone, and a crest, plume, spikes or wings fixed to it.
+import { sprite, poly, dot, line, shade } from './brush.js';
+import { wings } from './gear.js';
+const GOLD = '#e9bd4a', DARK = '#4a3010', STAR = { recruit: [-0.2, -0.36], footman: [-0.2, -0.37], knight: [-0.2, -0.8], archer: [0.02, -0.5], mage: [0.02, -0.6], warlock: [0.02, -0.6], nurse: [0.02, -0.5] };
 const star = (g, x, y, r) => { const at = k => Array.from({ length: 10 }, (_, i) => { const a = i * 0.6283 - 1.5708, q = (i % 2 ? 0.45 : 1) * r * k; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }).flat(); poly(g, '#3a2408', ...at(1.45)); poly(g, GOLD, ...at(1)); dot(g, '#fff3c4', x - r * 0.15, y - r * 0.2, r * 0.2); };
-// Behind the head: a fan of bristles from ear to ear for fighters, a stiff pointed collar for those in robes.
-export const crest = (k, c) => sprite('crest' + k + c, 1.2, 1.2, 0.6, 0.8, g => {
-  if (!TOP[k]) { for (const s of [-1, 1]) { poly(g, GOLD, s * 0.05, 0.12, s * 0.16, 0.14, s * 0.36, -0.2, s * 0.2, -0.13); poly(g, c, s * 0.06, 0.1, s * 0.15, 0.12, s * 0.31, -0.14, s * 0.19, -0.08); } return; }
-  const n = 13, R = 0.31; for (let i = 0; i < n; i++) { const a = Math.PI * (1.06 + 0.88 * i / (n - 1)), b = a + 0.12, r = R - (i % 2) * 0.012; poly(g, i % 2 ? c : shade(c, 0.78), Math.cos(a - 0.12) * 0.13, Math.sin(a - 0.12) * 0.13, Math.cos(a - 0.12) * r, Math.sin(a - 0.12) * r, Math.cos(b) * r, Math.sin(b) * r, Math.cos(b) * 0.13, Math.sin(b) * 0.13); }
-  g.strokeStyle = GOLD; g.lineWidth = 0.045; g.beginPath(); g.arc(0, 0, 0.165, Math.PI, 0); g.stroke();
-});
-export const crestAt = k => TOP[k] || [0.01, k === 'nurse' ? -0.6 : -0.7];
 export const badge = k => sprite('badge' + k, 0.5, 0.5, 0.25, 0.25, g => star(g, 0, 0, k === 'knight' || k === 'footman' ? 0.088 : 0.07));
 export const badgeAt = k => STAR[k];
+// Which piece of the outfit is the helmet, and the kind a commander wears if nothing is chosen.
+export const HEADGEAR = { recruit: ['hat', 'pot'], footman: ['helm', 'nasal'], archer: ['top', 'cap'], knight: ['helm', 'plain'], mage: ['top', 'hat'], warlock: ['top', 'hood'], nurse: ['top', 'cap'] };
+// The crown of each kind: how high its top is. Heads are all about 0.34 across.
+const TOP = { recruit: { pot: -0.88, cap: -0.88, straw: -0.9, bucket: -0.95, band: -0.86, horns: -0.94 }, footman: { great: -0.92, kettle: -0.96 }, archer: { band: -0.86 }, mage: { crown: -0.88, stag: -0.88 }, nurse: { flower: -0.88, scarf: -0.89 } };
+const ELSE = { recruit: -0.88, footman: -0.95, archer: -0.93, knight: -1.32, mage: -0.97, warlock: -1.02, nurse: -0.93 };
+const band = (g, y, stone) => { line(g, DARK, 0.066, -0.17, y - 0.01, 0, y + 0.012, 0.17, y - 0.005); line(g, GOLD, 0.042, -0.165, y - 0.01, 0, y + 0.012, 0.165, y - 0.005); line(g, 'rgba(255,248,214,.75)', 0.011, -0.15, y - 0.02, 0, y, 0.15, y - 0.017); dot(g, DARK, 0.09, y, 0.046); dot(g, stone, 0.09, y, 0.032); dot(g, '#fff', 0.08, y - 0.01, 0.009); };
+// A brush of horsehair from the brow over to the neck, set in a gold comb that follows the helmet.
+const brush = (g, top, c) => {
+  const X = -0.005, Y = top + 0.175, r = 0.17, n = 15, a0 = -0.85, a1 = -3.45, P = (a, d) => [X + Math.cos(a) * d, Y + Math.sin(a) * d], long = q => 0.09 + Math.sin(Math.min(1, q * 1.15) * 2.75) * 0.085;
+  const edge = k => { const p = []; for (let i = 0; i <= n; i++) p.push(...P(a0 + (a1 - a0) * i / n, r + long(i / n) + k)); for (let i = n; i >= 0; i--) p.push(...P(a0 + (a1 - a0) * i / n, r - 0.03)); return p; };
+  poly(g, shade(c, 0.4), ...edge(0.018)); for (let i = 0; i < n; i++) { const u = a0 + (a1 - a0) * i / n, v = a0 + (a1 - a0) * (i + 1) / n; g.fillStyle = shade(c, i % 2 ? 1 : 0.78); g.beginPath(); g.moveTo(...P(u, r - 0.02)); g.lineTo(...P(u, r + long(i / n))); g.lineTo(...P(v, r + long((i + 1) / n))); g.lineTo(...P(v, r - 0.02)); g.fill(); }
+  for (const [q, w] of [[DARK, 0.062], [GOLD, 0.038]]) { g.strokeStyle = q; g.lineWidth = w; g.beginPath(); g.arc(X, Y, r, a0, a1, true); g.stroke(); }
+};
+const plume = (g, x, y, c) => { for (const [k, q, l] of [[0.55, 0, 0.82], [1, 0.05, 1]]) { const f = z => { g.beginPath(); g.moveTo(x - z, y + z); g.bezierCurveTo(x - 0.02 - z, y - 0.3 * l - z, x - 0.24 * l, y - 0.4 * l - z, x - 0.4 * l - z, y - 0.2 * l + q); g.bezierCurveTo(x - 0.27 * l, y - 0.2 * l + z, x - 0.17 * l, y - 0.1 * l + z, x + 0.03 + z, y + z); g.closePath(); }; f(0.018); g.fillStyle = shade(c, 0.35); g.fill(); f(0); g.fillStyle = shade(c, k === 1 ? 1.1 : 0.7); g.fill(); } line(g, 'rgba(255,250,232,.6)', 0.012, x, y - 0.03, x - 0.07, y - 0.21, x - 0.2, y - 0.26, x - 0.32, y - 0.21); dot(g, DARK, x, y, 0.05); dot(g, GOLD, x, y, 0.036); };
+// Drawn straight onto the figure, over its helmet. c: the banner colour.
+export function regalia(g, k, kind, c, orb) {
+  const y = TOP[k]?.[kind] ?? ELSE[k];
+  if (k === 'recruit' && (kind === 'straw' || kind === 'band')) { band(g, y + 0.13, c); plume(g, -0.1, y + 0.11, c); }
+  else if (k === 'recruit' || k === 'footman' || k === 'knight') { brush(g, y, c); if (kind !== 'drake' && kind !== 'bone' && kind !== 'great' && kind !== 'viking') band(g, y + (k === 'knight' ? 0.09 : 0.165), c); }
+  else if (k === 'archer') { band(g, y + 0.125, c); plume(g, -0.1, y + 0.1, c); }
+  else if (k === 'mage') { if (kind === 'hat' || kind === 'stars') { band(g, -0.855, orb); star(g, -0.255, -1.33, 0.075); plume(g, -0.13, -0.87, c); } else { band(g, y + 0.13, orb); plume(g, -0.1, y + 0.11, c); } }
+  else if (k === 'warlock') { const Y = y + 0.13; for (const [x, h] of [[-0.14, 0.13], [-0.05, 0.2], [0.06, 0.26], [0.15, 0.15]]) { poly(g, DARK, x - 0.05, Y, x + 0.01, Y - h - 0.035, x + 0.055, Y); poly(g, GOLD, x - 0.032, Y, x + 0.01, Y - h, x + 0.036, Y); } band(g, Y, orb); }
+  else { g.save(); g.translate(0, y + 0.16); g.scale(0.92, 0.5); wings(g, 0.06, '#fff4d2'); g.restore(); band(g, y + (kind === 'cap' || kind === 'halo' ? 0.175 : 0.12), c); }
+}

@@ -3,6 +3,7 @@
 import { batter } from './wounds.js';
 import { rng, UNITS, SQUAD } from './sim.js';
 import { sprite, cache, poly as edge, worn as poly, pill as box, orbit as dot, line, bough as rod, arc, shade, flow, swell, skull } from './brush.js';
+import { regalia, HEADGEAR } from './rank.js';
 import { arsenal, lances, helms, horns, wings, sign as emblem, fancyShield, fancyBow, BOWS, fancyStaff, GEMS, flagOn } from './gear.js';
 
 export const TEAM = ['#5f97e0', '#e0a63c', '#b277dc', '#45bda3'];
@@ -67,7 +68,8 @@ export const WARDROBE = {
 // Every squad has a commander, and every commander a banner.
 const FLAGS = { square: 'Square|2', tail: 'Swallowtail|3', point: 'Pointed|3', long: 'Long|3', torn: 'Battle-torn|6', fringe: 'Fringed|8', royal: 'Royal|12', drake: 'Dragon tail|13' }, SIGNS = { none: 'Plain', cross: 'Cross|2', sword: 'Sword|2', moon: 'Moon|2', crown: 'Crown|3', sun: 'Sun|3', star: 'Star|3', skull: 'Skull|4', tree: 'Tree|5', flame: 'Flame|5', axes: 'Crossed axes|6', raven: 'Raven|8', wolf: 'Wolf|9', dragon: 'Dragon|12' };
 const PATS = { none: 'None', half: 'Half and half|2', stripe: 'Stripes|3', slash: 'Slash|3', edge: 'Border|4', check: 'Checkered|6', gems: 'Diamonds|8' }, POLES = { ball: 'Gold ball|1', spear: 'Spear tip|3', moon: 'Crescent|5', skull: 'Skull|8', eagle: 'Golden eagle|12' }, OLD = ['square', 'tail', 'point', 'long'], OLDS = ['cross', 'skull', 'crown', 'sword', 'sun', 'moon'];
-for (const k in WARDROBE) if (SQUAD[k]) { WARDROBE[k].parts.push(['flag', 'Shape', list(FLAGS)], ['sign', 'Sign', list(SIGNS)], ['pat', 'Pattern', list(PATS)], ['pole', 'Pole top', list(POLES)]); WARDROBE[k].colors.push(['flagC', 'Banner color'], ['signC', 'Sign color'], ['patC', 'Pattern color']); }
+const LEADS = k => WARDROBE[k].parts.find(([p]) => p === HEADGEAR[k][0])[2].filter(([v]) => v !== 'none' && v !== 'hair').map(([v, n, c]) => [v, n, c + 2]); // the squad's own helmets, made grander
+for (const k in WARDROBE) if (SQUAD[k]) { WARDROBE[k].parts.push(['lead', 'Helmet', LEADS(k)]); WARDROBE[k].parts.push(['flag', 'Shape', list(FLAGS)], ['sign', 'Sign', list(SIGNS)], ['pat', 'Pattern', list(PATS)], ['pole', 'Pole top', list(POLES)]); WARDROBE[k].colors.push(['flagC', 'Banner color'], ['signC', 'Sign color'], ['patC', 'Pattern color']); }
 export function banner(g, k, team, id, now) { // carried behind the shoulder, streaming back
   const f = fitOf(k, team, id), n = id % PLACE, c = f?.flagC || paint(k, team, f), hoof = FIG[k].hoof;
   flagOn(g, { shape: f?.flag || OLD[n * 5 % 4], sign: f?.sign || OLDS[n * 11 % 6], pole: f?.pole, pat: f?.pat, c, s: f?.signC || '#efe5cd', p: f?.patC || shade(c, 0.55) }, hoof ? -0.3 : -0.15, hoof ? -2.3 : -1.75, hoof ? -0.7 : 0, t => Math.sin(now / 230 + n - t * 4) * 0.045 * t);
@@ -247,16 +249,17 @@ export const FIG = {
 const colour = team => TEAM[team] || '#999999';
 const tier = (k, team) => k === 'worker' && team >= 0 && !mine.show && mine.picks ? '^' + mine.picks : ''; // collectors carry better tools as the picks upgrade goes up
 const HEAD = ['#8b8178', '#a9adb3', '#cfd8e6', '#e6eefc'];
-const layer = (part, k, team, id) => { const f = FIG[k]; if (!f[part]) return null; const v = lookOf(k, id), fit = fitOf(k, team, id); const foot = !f.big && !f.hoof && !f.wide; return sprite(part + k + team + tier(k, team) + (fit ? '~' + mine.rev + (mine.show ? 's' : '.' + wears(k, id)) : '') + '/' + v, foot ? 1.5 : 3.4, foot ? 1.6 : 3.2, foot ? 0.7 : 1.5, foot ? 1.5 : 2.5, g => f[part](g, paint(k, team, fit), look(k, v, fit)), f.big ? 0.5 : 0.3); };
+const officer = (o, k) => { const [slot, usual] = HEADGEAR[k]; return { ...o, [slot]: o.lead || usual }; }; // a commander keeps the look of the squad, but for the helmet
+const layer = (part, k, team, id, chief) => { const f = FIG[k]; if (!f[part]) return null; const v = lookOf(k, id), fit = fitOf(k, team, id); const foot = !f.big && !f.hoof && !f.wide; return sprite(part + (chief ? '!' : '') + k + team + tier(k, team) + (fit ? '~' + mine.rev + (mine.show ? 's' : '.' + wears(k, id)) : '') + '/' + v, foot ? 1.5 : 3.4, foot ? 1.6 : 3.2, foot ? 0.7 : 1.5, foot ? 1.5 : 2.5, g => { const c = paint(k, team, fit); let o = look(k, v, fit); if (chief) o = officer(o, k); f[part](g, c, o); if (chief) regalia(g, k, o[HEADGEAR[k][0]], fit?.flagC || c, o.orb); }, f.big ? 0.5 : 0.3); };
 // Battle damage, the only sign of how a figure is doing: 0 is fresh, 1 is cut and dirty, 2 is badly hurt, with torn edges and an arrow still in, 3 is barely standing.
 export const harm = e => { const f = e.hp / e.max; return f < 0.3 ? 3 : f < 0.6 ? 2 : f < 0.88 ? 1 : 0; };
-function scar(part, k, team, id, hurt) {
-  const s = layer(part, k, team, id); if (!s || !hurt) return s; const key = `sc${hurt}${part}${dress(k, team, id)}${tier(k, team)}`, have = cache.get(key); if (have) return have;
+function scar(part, k, team, id, hurt, chief) {
+  const s = layer(part, k, team, id, chief); if (!s || !hurt) return s; const key = `sc${hurt}${part}${chief ? '!' : ''}${dress(k, team, id)}${tier(k, team)}`, have = cache.get(key); if (have) return have;
   const m = 0.14, P = s.c.width / s.w, c = document.createElement('canvas'); c.width = Math.ceil((s.w + m * 2) * P); c.height = Math.ceil((s.h + m * 2) * P); const g = c.getContext('2d'); g.drawImage(s.c, m * P, m * P); // room for a shaft to stick out
   g.scale(P, P); g.translate(s.ax + m, s.ay + m); batter(g, k, part, team >= 0, hurt, lookOf(k, id) + 1, [-s.ax, -s.ay, s.w - s.ax, s.h - s.ay]);
   const out = { ...s, c, w: c.width / P, h: c.height / P, ax: s.ax + m, ay: s.ay + m }; cache.set(key, out); return out;
 }
-export const bodySprite = (k, team, id = 0, hurt = 0) => scar('body', k, team, id, hurt), armSprite = (k, team, id = 0) => layer('arm', k, team, id), shieldSprite = (k, team, id = 0, hurt = 0) => scar('shield', k, team, id, hurt), ammoSprite = (k, team, id = 0) => layer('ammo', k, team, id);
+export const bodySprite = (k, team, id = 0, hurt = 0, chief = false) => scar('body', k, team, id, hurt, chief), armSprite = (k, team, id = 0) => layer('arm', k, team, id), shieldSprite = (k, team, id = 0, hurt = 0) => scar('shield', k, team, id, hurt), ammoSprite = (k, team, id = 0) => layer('ammo', k, team, id);
 // Pictures are made a few at a time ahead of need, so a new face on the field never causes a stutter.
 export function warm(team, extra) {
   const todo = [...extra]; for (const k in FIG) for (let i = 0; i < (DRESSED.has(k) ? LOOKS : 1); i++) todo.push(() => { if ((mine.live[k]?.length || 0) < 2) for (const f of [bodySprite, armSprite, shieldSprite, ammoSprite]) f(k, UNITS[k].foe ? -1 : team, i); });
