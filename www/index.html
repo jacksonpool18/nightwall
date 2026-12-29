@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nightwall</title>
+<meta name="claude:search" content="Nightwall, a dark fantasy real-time strategy (RTS) game for phones. Gather gold, wood and elixir, build a base, train an army and hold the keep through night after night of undead attacks. Moonlit graveyards, torchlight, a left-thumb joystick and right-thumb command buttons. Solo or online co-op; similar to classic base-building RTS and survival defense games.">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0c12">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="probe"></div>
+<div id="stage">
+  <canvas id="world"></canvas>
+  <div id="hud" hidden>
+    <canvas id="mini" width="280" height="280" aria-label="Map"></canvas>
+    <div id="clock"><b id="phase"></b><i><span id="sun"></span></i><small id="threat"></small></div>
+    <div id="purse"><span title="Gold"><em class="gold"></em><b id="gold"></b></span><span title="Wood"><em class="wood"></em><b id="wood"></b></span><span title="Elixir"><em class="elixir"></em><b id="elixir"></b></span><span title="Units"><em class="men"></em><b id="men"></b></span><span id="manaBox" title="Mana" hidden><em class="mana"></em><b id="mana"></b></span><button id="pause" aria-label="Menu"><s></s><s></s><s></s></button></div>
+    <div id="says" role="status"></div>
+    <div id="stick"><div id="knob"></div></div>
+    <div id="powers"></div>
+    <div id="bar" role="toolbar" aria-label="Your units"></div>
+    <div id="coach" role="status" hidden><div><span id="coachN"></span><button id="skip">Skip step</button></div><p id="coachT"></p></div>
+    <div id="ring" hidden></div>
+    <div id="tip"></div>
+    <div id="cmd"><div id="who"></div><div id="card"></div></div>
+  </div>
+  <div id="menu" class="sheet"></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+// Drawing tools shared by all the art. Shapes get soft shading and a fine ink edge as they are drawn,
+// and finished sprites get an outline, a lit edge and a little surface grain. Everything is cached.
+import { rng } from './sim.js';
+export const S = 128, RES = S; // sprite pixels per tile
+export const cache = new Map();
+
+const make = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
+let grainTile = null;
+function grain() {
+  if (grainTile) return grainTile; const c = grainTile = make(128, 128), g = c.getContext('2d'), im = g.createImageData(128, 128), r = rng(77);
+  for (let i = 0; i < im.data.length; i += 4) { const v = r() < 0.5 ? 0 : 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = r() * 38; } g.putImageData(im, 0, 0); return c;
+}
+const tinted = (src, color, erase = 0) => { // the sprite's shape in one colour; with `erase`, only its upper left edge
+  const c = make(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  if (erase) { g.globalCompositeOperation = 'destination-out'; g.drawImage(src, erase, erase); }
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); return c;
+};
+function finish(src, tex) {
+  const g = src.getContext('2d'), w = src.width, h = src.height, rim = tinted(src, 'rgba(255,240,205,.5)', 2.5), low = tinted(src, 'rgba(14,8,26,.5)', -4);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop'; g.drawImage(low, 0, 0); g.drawImage(rim, 0, 0);
+  if (tex) { g.globalAlpha = tex; g.fillStyle = g.createPattern(grain(), 'repeat'); g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
+  const out = make(w, h), o = out.getContext('2d'), ink = tinted(src, '#120c10'), r = S * 0.02;
+  for (let i = 0; i < 8; i++) o.drawImage(ink, Math.cos(i * 0.785) * r, Math.sin(i * 0.785) * r); o.drawImage(src, 0, 0); return out;
+}
+// Draws once, finishes it, trims the empty margins, and remembers it.
+export function sprite(key, w, h, ax, ay, draw, tex = 0, plain = false, S = RES) {
+  let s = cache.get(key); if (s) return s;
+  let c = make(Math.ceil(w * S), Math.ceil(h * S)); const g = c.getContext('2d', { willReadFrequently: true }); g.scale(S, S); g.translate(ax, ay); g.lineJoin = g.lineCap = 'round'; draw(g); if (!plain) c = finish(c, tex);
+  const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 3) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < x0) { x0 = y0 = 0; x1 = y1 = 1; }
+  const t = make(x1 - x0 + 1, y1 - y0 + 1); t.getContext('2d').drawImage(c, -x0, -y0); c.width = c.height = 1; // phones are short of canvas memory
+  s = { c: t, w: t.width / S, h: t.height / S, ax: ax - x0 / S, ay: ay - y0 / S }; cache.set(key, s); return s;
+}
+
+const flat = f => f[0] === 'r' && f[3] === 'a'; // rgba(...) is used for shadows and washes: left alone
+function body(g, f, x0, y0, x1, y1) { // fill the current path, then light it from the upper left
+  g.fillStyle = f; g.fill(); if (flat(f) || Math.max(x1 - x0, y1 - y0) < 0.07) return;
+  const v = g.createLinearGradient(x0, y0, x0 + (x1 - x0) * 0.6, y1); v.addColorStop(0, 'rgba(255,244,220,.24)'); v.addColorStop(0.45, 'rgba(255,244,220,0)'); v.addColorStop(1, 'rgba(14,6,26,.3)'); g.fillStyle = v; g.fill();
+  g.strokeStyle = 'rgba(18,10,16,.5)'; g.lineWidth = 0.013; g.stroke();
+}
+export const poly = (g, f, ...p) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; g.beginPath(); for (let i = 0; i < p.length; i += 2) { g.lineTo(p[i], p[i + 1]); a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } g.closePath(); body(g, f, a, b, c, d); };
+export const box = (g, f, x, y, w, h) => { g.beginPath(); g.rect(x, y, w, h); body(g, f, x, y, x + w, y + h); };
+export const dot = (g, f, x, y, r, ry = r) => {
+  g.beginPath(); g.ellipse(x, y, r, ry, 0, 0, 7); g.fillStyle = f; g.fill(); if (flat(f) || r < 0.05) return;
+  const v = g.createRadialGradient(x - r * 0.4, y - ry * 0.45, 0, x, y, Math.max(r, ry) * 1.05); v.addColorStop(0, 'rgba(255,246,226,.38)'); v.addColorStop(0.5, 'rgba(255,246,226,0)'); v.addColorStop(1, 'rgba(14,6,26,.38)'); g.fillStyle = v; g.fill();
+  g.strokeStyle = 'rgba(18,10,16,.5)'; g.lineWidth = 0.013; g.stroke();
+};
+export const line = (g, c, w, ...p) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+// A line with an ink edge and a highlight along it: shafts, limbs, blades.
+export const rod = (g, c, w, ...p) => { line(g, 'rgba(18,10,16,.75)', w + 0.028, ...p); line(g, c, w, ...p); if (w > 0.035) { g.save(); g.translate(-w * 0.2, -w * 0.12); line(g, 'rgba(255,246,226,.28)', w * 0.3, ...p); g.restore(); } };
+export const arc = (g, c, w, x, y, r, a, b) => { for (const [k, l] of [['rgba(18,10,16,.75)', w + 0.028], [c, w]]) { g.strokeStyle = k; g.lineWidth = l; g.beginPath(); g.arc(x, y, r, a, b); g.stroke(); } };
+export function shade(hex, k) { const n = parseInt(hex.slice(1), 16); return '#' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.min(255, Math.round(v * k)).toString(16).padStart(2, '0')).join(''); }
+
+// --- softer tools for living things ------------------------------------------------
+// A closed curve that passes through every point given.
+export function flowPath(g, p) {
+  const n = p.length / 2, X = i => p[((i + n) % n) * 2], Y = i => p[((i + n) % n) * 2 + 1]; g.beginPath(); g.moveTo(X(0), Y(0));
+  for (let i = 0; i < n; i++) g.bezierCurveTo(X(i) + (X(i + 1) - X(i - 1)) / 6, Y(i) + (Y(i + 1) - Y(i - 1)) / 6, X(i + 1) - (X(i + 2) - X(i)) / 6, Y(i + 1) - (Y(i + 2) - Y(i)) / 6, X(i + 1), Y(i + 1)); g.closePath();
+}
+function model(g, f, x0, y0, x1, y1) { // fill the path and round it off: light from the upper left, shade gathering low on the right
+  g.fillStyle = f; g.fill(); const w = x1 - x0, h = y1 - y0, m = Math.max(w, h); if (flat(f) || f.length > 7 || m < 0.05) return;
+  const a = g.createRadialGradient(x0 + w * 0.32, y0 + h * 0.24, 0, x0 + w * 0.32, y0 + h * 0.24, m * 0.62); a.addColorStop(0, 'rgba(255,244,220,.3)'); a.addColorStop(1, 'rgba(255,244,220,0)'); g.fillStyle = a; g.fill();
+  const b = g.createRadialGradient(x0 + w * 0.36, y0 + h * 0.3, m * 0.3, x0 + w * 0.36, y0 + h * 0.3, m * 0.92); b.addColorStop(0, 'rgba(18,8,28,0)'); b.addColorStop(1, 'rgba(18,8,28,.46)'); g.fillStyle = b; g.fill();
+  g.strokeStyle = 'rgba(18,10,16,.26)'; g.lineWidth = 0.012; g.stroke();
+}
+const span = p => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } return [a, b, c, d]; };
+export const flow = (g, f, ...p) => { flowPath(g, p); model(g, f, ...span(p)); };
+// A many-sided shape with its corners worn round. Triangles stay sharp: they are teeth and claws.
+export const worn = (g, f, ...p) => {
+  const n = p.length / 2; if (n < 4) { g.beginPath(); for (let i = 0; i < n; i++) g.lineTo(p[i * 2], p[i * 2 + 1]); g.closePath(); return model(g, f, ...span(p)); }
+  g.beginPath(); for (let i = 0; i < n; i++) { const [x, y, a, b, c, d] = [p[i * 2], p[i * 2 + 1], p[(i + n - 1) % n * 2], p[(i + n - 1) % n * 2 + 1], p[(i + 1) % n * 2], p[(i + 1) % n * 2 + 1]], A = Math.min(0.42, 0.13 / (Math.hypot(a - x, b - y) || 1)), C = Math.min(0.42, 0.13 / (Math.hypot(c - x, d - y) || 1)); g.lineTo(x + (a - x) * A, y + (b - y) * A); g.quadraticCurveTo(x, y, x + (c - x) * C, y + (d - y) * C); }
+  g.closePath(); model(g, f, ...span(p));
+};
+export const orbit = (g, f, x, y, r, ry = r) => { g.beginPath(); g.ellipse(x, y, r, ry, 0, 0, 7); model(g, f, x - r, y - ry, x + r, y + ry); };
+export const pill = (g, f, x, y, w, h) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, Math.min(w, h) * 0.3) : g.rect(x, y, w, h); model(g, f, x, y, x + w, y + h); };
+export const bough = (g, c, w, ...p) => { // a rounded rod: soft edge, light along the top, shade beneath
+  g.save(); g.lineJoin = g.lineCap = 'round'; line(g, 'rgba(18,10,16,.5)', w + 0.018, ...p); line(g, c, w, ...p); if (w > 0.03) { g.translate(w * 0.16, w * 0.14); line(g, 'rgba(18,8,28,.24)', w * 0.5, ...p); g.translate(-w * 0.36, -w * 0.3); line(g, 'rgba(255,244,220,.3)', w * 0.28, ...p); } g.restore();
+};
+// Light or shade with no edge at all, for muscle and hollows.
+export const swell = (g, x, y, rx, ry, a) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); const c = a > 0 ? '255,244,224' : '16,8,24', v = g.createRadialGradient(0, 0, 0, 0, 0, rx); v.addColorStop(0, `rgba(${c},${Math.abs(a)})`); v.addColorStop(1, `rgba(${c},0)`); g.fillStyle = v; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore(); };
+// A skull in one piece: brow, cheekbones and jaw run into each other. `turn` looks aside, from 0 to 1; `s` is half its width.
+export function skull(g, c, x, y, s, eye, turn = 0.35, plain = 0) {
+  g.save(); g.translate(x, y); g.scale(s, s); const t = turn * 0.22;
+  flowPath(g, [-0.52 + t, 0.98, -0.6 + t, 0.62, -0.84, 0.36, -1.0, -0.12, -0.84, -0.66, -0.36, -0.98, 0.22, -0.99, 0.74, -0.72, 0.97, -0.2, 0.9, 0.24, 0.76 + t * 0.5, 0.52, 0.6 + t, 0.74, 0.54 + t, 1.04, 0.02 + t, 1.2]);
+  if (plain) { g.fillStyle = c; g.fill(); } else { g.save(); model(g, c, -1, -1, 1, 1.2); g.clip(); swell(g, -0.1 + t, 0.62, 0.62, 0.2, -0.3); swell(g, -0.2, -0.55, 0.5, 0.34, 0.35); swell(g, -0.78, 0.2, 0.3, 0.4, -0.3); g.restore(); }
+  const E = 0.36 + turn * 0.02, hole = plain || '#170d0c'; for (const q of [-1, 1]) { const ex = turn + q * E * (q > 0 ? 0.92 : 1), w = q > 0 ? 0.25 - turn * 0.05 : 0.28; g.fillStyle = hole; flowPath(g, [ex - w, -0.02, ex - w * 0.5, -0.27, ex + w * 0.55, -0.25, ex + w, 0.02, ex + w * 0.5, 0.27, ex - w * 0.6, 0.25]); g.fill(); if (eye) { const v = g.createRadialGradient(ex, 0, 0, ex, 0, 0.26); v.addColorStop(0, '#fff2dc'); v.addColorStop(0.3, eye); v.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = v; g.beginPath(); g.arc(ex, 0, 0.24, 0, 7); g.fill(); } }
+  g.fillStyle = hole; g.beginPath(); g.moveTo(turn - 0.01, 0.28); g.quadraticCurveTo(turn + 0.17, 0.5, turn + 0.03, 0.5); g.quadraticCurveTo(turn - 0.18, 0.52, turn - 0.01, 0.28); g.fill();
+  if (!plain) { g.strokeStyle = 'rgba(40,26,18,.75)'; g.lineWidth = 0.06; g.beginPath(); g.moveTo(-0.36 + t * 1.6, 0.76); g.quadraticCurveTo(0.08 + t * 1.6, 0.88, 0.5 + t * 1.2, 0.74); g.stroke(); g.lineWidth = 0.045; g.beginPath(); for (let i = 0; i < 5; i++) { const X = -0.22 + i * 0.15 + t * 1.5; g.moveTo(X, 0.68); g.lineTo(X, 0.98); } g.stroke(); g.lineWidth = 0.035; g.strokeStyle = 'rgba(60,44,30,.5)'; g.beginPath(); g.moveTo(-0.5, -0.85); g.lineTo(-0.38, -0.6); g.lineTo(-0.48, -0.45); g.stroke(); }
+  g.restore();
+}

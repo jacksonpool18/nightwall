@@ -1,0 +1,105 @@
+// The wardrobe: change how each kind of unit looks, part by part and colour by colour.
+import { UNITS } from './sim.js';
+import { World } from './render.js';
+import { save, spend, purse } from './campaign.js';
+import { mine, refit, portrait, WARDROBE, slotColor, FIG } from './figures.js';
+
+export const MOST = 6; // looks saved per unit
+// Every shape and colour is unlocked once, for good. A colour or banner then works for every unit, on any part.
+// Skin colours, and leaving something off, are always free.
+// Every colour costs the same; the more detailed a shape is, the more it costs (the prices are in figures.js).
+const COLOR = 10, shapes = {}; for (const k in WARDROBE) for (const [p, , c] of WARDROBE[k].parts) for (const [v, , n] of c) shapes[`${k}:${p}:${v}`] = n;
+const cost = (k, p, v) => /^#/.test(v) ? COLOR : shapes[`${k}:${p}:${v}`] || 0;
+let paid = new Set(), trial = {}; // trial: things being tried on together, not saved until they are paid for
+const name = (k, p, v) => /^#/.test(v) ? v : flagged(p) ? `${p}:${v}` : `${k}:${p}:${v}`;
+const owns = (k, p, v) => v == null || p === 'skin' || !cost(k, p, v) || paid.has(name(k, p, v));
+const worn = () => ({ ...now().fit, ...trial }), trying = () => Object.keys(trial).length > 0;
+const bill = f => { let n = 0; const seen = new Set(); for (const p in f) { const id = name(unit, p, f[p]); if (!owns(unit, p, f[p]) && !seen.has(id)) { seen.add(id); n += cost(unit, p, f[p]); } } return n; };
+let unit = 'recruit', slot = 'main', at = 0, before = null, keepIt = () => {};
+const COLORS = { skin: ['#f0c9a4', '#d9b08c', '#b98258', '#8a5a3a', '#5e3d2a', '#94a68b', '#8fa8c8'], '': ['#efe5cd', '#2b2830', '#a93434', '#d9762c', '#e0b43c', '#4f8a4a', '#2f9a92', '#4a78c8', '#7a4fb0', '#cf6aa8', '#8a5a34', '#8f959f'] };
+const swatches = () => COLORS[slot] || COLORS[''], hex = v => /^#[0-9a-f]{6}$/i.test(v);
+const blank = () => ({ on: true, fit: {} }), looks = (k = unit) => mine.sets[k] || [blank()], now = () => looks()[at] || looks()[0];
+// Only keep what the wardrobe itself could have made.
+function clean(k, s) { const f = {}; for (const [p, , c] of WARDROBE[k].parts) if (c.some(([v]) => v === s?.[p])) f[p] = s[p]; for (const [p] of WARDROBE[k].colors) if (hex(s?.[p])) f[p] = s[p]; return f; }
+export function load(store) {
+  keepIt = () => { store.set('outfits', JSON.stringify(mine.sets)); store.set('paints', JSON.stringify([...paid])); };
+  try {
+    const s = JSON.parse(store.get('outfits', 'null')), old = s ? {} : JSON.parse(store.get('looks', '{}')); // before looks could be saved, each unit had just one
+    for (const k in WARDROBE) { const l = s ? (Array.isArray(s[k]) ? s[k].slice(0, MOST).map(x => ({ on: !!x?.on, fit: clean(k, x?.fit) })) : []) : old[k] ? [{ on: true, fit: clean(k, old[k]) }] : []; if (l.length) mine.sets[k] = l; }
+  } catch { /* start afresh */ }
+  try {
+    const s = JSON.parse(store.get('paints', 'null')); if (Array.isArray(s)) paid = new Set(s.filter(x => typeof x === 'string' && x.length < 40));
+    else { for (const k in mine.sets) for (const x of mine.sets[k]) for (const p in x.fit) if (!owns(k, p, x.fit[p])) paid.add(name(k, p, x.fit[p])); keepIt(); } // what was already in use when prices came in stays unlocked
+  } catch { /* none unlocked */ }
+  refit();
+}
+const current = () => now(), own = (k = unit) => mine.sets[k] ||= [blank()], fit = () => own()[at].fit;
+function changed() { before = null; for (const k in mine.sets) { const l = mine.sets[k]; if (l.length === 1 && l[0].on && !Object.keys(l[0].fit).length) delete mine.sets[k]; } refit(); keepIt(); }
+const shown = p => (WARDROBE[unit].parts.find(x => x[0] === p)[2].find(([v]) => v === worn()[p]) || [, 'Mixed'])[1];
+const many = () => (UNITS[unit].many || UNITS[unit].name + 's').toLowerCase();
+
+const BANNER = new Set(['flag', 'sign', 'pat', 'pole', 'flagC', 'signC', 'patC']); function flagged(p) { return BANNER.has(p); }
+export function open() {
+  const w = WARDROBE[unit], l = looks(), f = worn(), on = l.filter(x => x.on).length; if (!w.colors.some(([k]) => k === slot)) slot = w.colors[0][0];
+  const rows = l => l.map(([p, name]) => `<div class="part"><span>${name}</span><button data-a="part" data-k="${p}" data-d="-1" aria-label="Previous ${name.toLowerCase()}">&#8249;</button><b class="${owns(unit, p, f[p]) ? '' : 'shut'}">${shown(p)}${owns(unit, p, f[p]) ? '' : `<span class="silver"><em></em>${cost(unit, p, f[p])}</span>`}</b><button data-a="part" data-k="${p}" data-d="1" aria-label="Next ${name.toLowerCase()}">&#8250;</button></div>`).join(''), slots = l => l.map(([k, name]) => `<button data-a="slot" data-k="${k}" class="${k === slot ? 'on' : ''}" aria-pressed="${k === slot}"><i style="background:${slotColor(unit, k, f)}"></i>${name}</button>`).join(''),
+    mixer = `<div class="swatches">${swatches().map(c => `<button data-a="tint" data-c="${c}" style="background:${c}" class="${f[slot] === c ? 'on' : ''} ${owns(unit, slot, c) ? '' : 'shut'}" aria-label="Color ${c}${owns(unit, slot, c) ? '' : ', locked'}"></button>`).join('')}<button data-a="tint" data-c="" class="plain ${f[slot] ? '' : 'on'}">Usual</button></div>
+    <p>Or slide your finger here to mix your own:</p><div id="pad" role="img" aria-label="Color mixer"><s hidden></s></div>`;
+  return `<header><button class="flat" data-a="home">Back</button><h2>Wardrobe</h2>${purse()}${l.length > 1 ? `<button class="flat" data-a="scrap">Delete look ${at + 1}</button>` : `<button class="flat" data-a="undress" ${Object.keys(now().fit).length ? '' : 'disabled'}>Reset look</button>`}</header>
+    <div class="closet"><div class="scroll" id="who2">${Object.keys(WARDROBE).map(k => `<button data-a="dress" data-k="${k}" class="${k === unit ? 'on' : ''}" aria-pressed="${k === unit}">${UNITS[k].name}</button>`).join('')}</div>
+    <div class="glass"><canvas id="model" width="440" height="520" aria-label="${UNITS[unit].name}"></canvas><div class="dice">${dice()}</div></div>
+    <div class="scroll" id="fit"><h3>Saved looks</h3><div class="looks">${l.map((x, i) => `<button data-a="wear" data-i="${i}" class="${i === at ? 'on' : ''} ${x.on ? 'live' : ''}" aria-pressed="${i === at}" aria-label="Look ${i + 1}, ${x.on ? 'active' : 'not active'}"><canvas width="104" height="112"></canvas><b>${i + 1}</b></button>`).join('')}${l.length < MOST ? '<button data-a="fresh" class="add" aria-label="Add a look">+<small>New look</small></button>' : ''}</div>
+    <button class="big ${now().on ? '' : 'go'}" data-a="live">${now().on ? `Look ${at + 1} is active. Tap to turn off` : `Activate look ${at + 1}`}</button><p>${on > 1 ? `New ${many()} wear one of your ${on} active looks at random.` : on ? `All your ${many()} wear the active look. Activate more to mix them.` : `No look is active, so ${many()} wear the usual mix.`}</p>
+    <h3>Change look ${at + 1}</h3><p>Try on anything for free. You buy each thing once: plain gear costs least, detailed gear a bit more, and every color is <span class="silver"><em></em>${COLOR}</span>.${w.parts.some(x => x[0] === 'gem') ? ' A magic stone changes how attacks look, not how strong they are.' : ''}</p>${rows(w.parts.filter(x => !flagged(x[0])))}${w.parts.some(x => flagged(x[0])) ? `<h3>Commander's banner</h3>${rows(w.parts.filter(x => flagged(x[0])))}<div class="slots">${slots(w.colors.filter(x => flagged(x[0])))}</div>${flagged(slot) ? mixer : ''}` : ''}
+    <h3>Your colors</h3><div class="slots">${slots(w.colors.filter(x => !flagged(x[0])))}</div>${flagged(slot) ? '' : mixer}
+    ${slot === 'main' && !trying() ? '<button class="big" data-a="same">Use this color for every unit</button>' : ''}</div></div>`;
+}
+// Under the model: the price of everything being tried on, or the dice.
+export function dice() {
+  if (!trying()) return `<button class="flat" data-a="chance">Randomize</button>${before ? '<button class="flat" data-a="undo">Undo</button>' : ''}`;
+  const n = bill(trial), short = save.silver < n;
+  return `<button class="flat hot wide" data-a="unlock" ${short ? 'disabled' : ''}>${short ? 'Not enough silver' : 'Unlock'} <span class="silver"><em></em>${n}</span></button><button class="flat" data-a="chance">Randomize</button><button class="flat" data-a="back">Put back</button>`;
+}
+// Chooses one thing: kept at once if it is unlocked, otherwise tried on.
+function put(p, v) { if (owns(unit, p, v)) { delete trial[p]; if (v === undefined) delete fit()[p]; else fit()[p] = v; changed(); } else { trial[p] = v; refit(); } }
+const any = l => l[Math.floor(Math.random() * l.length)];
+export const act = {
+  // A random outfit is only tried on if any of it is still locked.
+  chance: () => { const f = {}, w = WARDROBE[unit]; for (const [p, , c] of w.parts) f[p] = any(c)[0]; for (const [p] of w.colors) f[p] = any(COLORS[p] || COLORS['']); while (f.signC && f.signC === f.flagC) f.signC = any(COLORS['']); if (bill(f)) { trial = f; refit(); return; } const old = { ...fit() }; trial = {}; own()[at].fit = f; changed(); before = old; },
+  back: () => { trial = {}; refit(); },
+  unlock: () => { if (!trying() || !spend(bill(trial))) return; const old = { ...fit() }; for (const p in trial) if (!owns(unit, p, trial[p])) paid.add(name(unit, p, trial[p])); Object.assign(fit(), trial); trial = {}; changed(); before = old; },
+  undo: () => { own()[at].fit = before; before = null; changed(); },
+  dress: d => { unit = d.k; at = 0; before = null; },
+  wear: d => { at = +d.i; before = null; },
+  // A new look starts as a copy of the one on show, so it can be varied.
+  fresh: () => { const l = own(); if (l.length >= MOST) return; l.push({ on: true, fit: { ...l[at].fit } }); at = l.length - 1; changed(); },
+  live: () => { const x = own()[at]; x.on = !x.on; changed(); },
+  scrap: () => { const l = own(); if (l.length < 2) return; l.splice(at, 1); at = Math.max(0, at - 1); changed(); },
+  part: d => { const c = [undefined, ...WARDROBE[unit].parts.find(x => x[0] === d.k)[2].map(x => x[0])], v = c[(c.indexOf(worn()[d.k]) + +d.d + c.length) % c.length]; put(d.k, v); },
+  slot: d => { slot = d.k; },
+  tint: d => put(slot, d.c || undefined),
+  undress: () => { own()[at].fit = {}; changed(); },
+  same: () => { const c = now().fit.main; for (const k in WARDROBE) for (const x of own(k)) if (c) x.fit.main = c; else delete x.fit.main; changed(); },
+};
+for (const k of ['undo', 'dress', 'wear', 'fresh', 'live', 'scrap', 'undress']) { const f = act[k]; act[k] = d => { if (trying()) act.back(); f(d); }; } // these put back whatever was being tried on
+// The mixer: left to right is the hue (greys at the far left), top to bottom is light to dark.
+export function mix(x, y) {
+  x = Math.max(0, Math.min(1, x)); y = Math.max(0, Math.min(1, y)); const l = 0.92 - y * 0.82, s = x < 0.08 ? 0 : 0.68, h = (x - 0.08) / 0.92 * 12, a = s * Math.min(l, 1 - l);
+  const f = n => { const k = (n + h) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }, c = '#' + f(0) + f(8) + f(4);
+  put(slot, c); thumbs();
+  return c;
+}
+// Small pictures of the saved looks.
+export function thumbs() {
+  document.querySelectorAll('.looks canvas').forEach((cv, i) => { const x = looks()[i], g = cv.getContext('2d'), f = FIG[unit], z = f.big ? 46 : f.hoof || f.wide ? 47 : 82; if (!x) return; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 104, 112); g.translate(f.hoof ? 44 : 48, 104); g.scale(z, z); mine.show = x.fit; portrait(g, unit, mine.team); mine.show = null; });
+}
+export const showing = () => slot;
+// The figure turns, walks and strikes. Anything left on "Mixed" changes every few seconds.
+export function animate(cv) {
+  const g = cv.getContext('2d'), t0 = performance.now();
+  const frame = now => {
+    if (!cv.isConnected) return; const t = (now - t0) / 1000, round = Math.floor(t / 3.2), p = t % 3.2, f = FIG[unit], z = f.big ? 120 : f.hoof ? 135 : 195;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.translate(cv.width / 2 - (f.hoof ? 24 : f.big ? 0 : 20), 440); g.scale(z, z);
+    mine.show = worn(); World.prototype.unit.call(null, g, { id: round + 3, k: unit, o: mine.team, u: true, rx: 0, ry: 0, face: 1, ph: 0, hp: 1, max: 1, fl: 0, hurt: -999, moving: p < 1.1, swing: p > 1.5 ? now - (p - 1.5) * 1000 : 0 }, now); mine.show = null; requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}

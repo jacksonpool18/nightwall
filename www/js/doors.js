@@ -1,0 +1,27 @@
+// The doors troops come out of. They open a second early, light pours out, the troops walk through it, and they close again.
+const WARM = '255,196,96', VIOLET = '206,140,255';
+// x: middle, top, base, w: half width, all in tiles from the building's corner.
+const DOORS = {
+  keep: { x: 2, top: 2.42, base: 3.7, w: 0.45, how: 'bars', c: WARM }, barracks: { x: 1.525, top: 2.08, base: 2.8, w: 0.275, how: 'leaves', c: WARM, wood: '#6b4c33' },
+  workshop: { x: 1.08, top: 1.8, base: 2.8, w: 0.45, how: 'leaves', c: '255,150,60', wood: '#70543b' }, sanctum: { x: 1.5, top: 2.42, base: 2.82, w: 0.2, how: 'leaves', c: VIOLET, wood: '#3b2c50' }, tent: { x: 1, top: 0.95, base: 1.85, w: 0.28, how: 'flaps', c: '255,226,160' },
+};
+export const doorOf = k => DOORS[k];
+const OPENING = 280, CLOSING = 380, LIMIT = 2600; // if nobody comes after all, it shuts by itself
+export function openDoor(e, now) { const a = ajar(e, now); e.open = now - a * OPENING; e.shut = now + LIMIT; }
+export const shutDoor = (e, at) => { if (e.open) e.shut = at; };
+// How far open it is, 0 to 1.
+export function ajar(e, now) { if (!e.open) return 0; const a = Math.min(1, (now - e.open) / OPENING) * (1 - Math.max(0, Math.min(1, (now - e.shut) / CLOSING))); if (now > e.shut + CLOSING) e.open = 0; return Math.max(0, a * a * (3 - 2 * a)); }
+export const doorLight = (e, now) => { const d = DOORS[e.k], a = d ? ajar(e, now) : 0; return a > 0.02 ? [e.x + d.x, e.y + d.base + 0.35, (1.6 + d.w * 3.4) * (0.5 + a * 0.5), a, d.c, (d.how === 'flaps' ? 0.1 : 0.17) * a] : null; };
+export function drawDoor(g, e, now) {
+  const d = DOORS[e.k], a = d ? ajar(e, now) : 0; if (a <= 0.01) return; const H = d.base - d.top, W = d.w; g.save(); g.translate(e.x + d.x, e.y + d.base);
+  // light across the ground, widening away from the door
+  const L = 0.9 + W * 1.7, far = W + 0.3 + W * 0.7, f = g.createLinearGradient(0, -0.05, 0, L); f.addColorStop(0, `rgba(${d.c},${0.55 * a})`); f.addColorStop(0.45, `rgba(${d.c},${0.22 * a})`); f.addColorStop(1, `rgba(${d.c},0)`);
+  g.fillStyle = f; for (const k of [1, 0.72]) { g.beginPath(); g.moveTo(-W * a * k, -0.04); g.lineTo(W * a * k, -0.04); g.lineTo(far * k, L); g.lineTo(-far * k, L); g.fill(); }
+  const shape = () => { g.beginPath(); if (d.how === 'bars') { g.moveTo(-W, 0); g.lineTo(-W, -H + 0.4); g.lineTo(0, -H); g.lineTo(W, -H + 0.4); g.lineTo(W, 0); } else if (d.how === 'flaps') { const w = W * (0.9 + a * 0.4); g.moveTo(-w, 0); g.quadraticCurveTo(-w * 0.55, -H * 0.55, 0, -H); g.quadraticCurveTo(w * 0.55, -H * 0.55, w, 0); } else g.rect(-W, -H, W * 2, H); g.closePath(); };
+  g.save(); shape(); g.clip(); const b = g.createRadialGradient(0, -H * 0.35, 0.02, 0, -H * 0.35, H * 1.05), q = d.how === 'leaves' ? 1 : a; b.addColorStop(0, `rgba(255,250,228,${q})`); b.addColorStop(0.45, `rgba(${d.c},${q})`); b.addColorStop(1, `rgba(${d.c},${0.6 * q})`); g.fillStyle = b; g.fillRect(-W * 1.4, -H, W * 2.8, H);
+  if (d.how === 'bars') { const up = a * H * 0.86; g.strokeStyle = '#2a1d17'; g.lineWidth = 0.065; g.beginPath(); for (let i = 0; i < 4; i++) { const x = -W + 0.11 + i * (W * 2 - 0.22) / 3; g.moveTo(x, -H - 1); g.lineTo(x, -up); } g.moveTo(-W, -up - 0.24); g.lineTo(W, -up - 0.24); g.moveTo(-W, -up - 0.66); g.lineTo(W, -up - 0.66); g.stroke(); }
+  if (d.how === 'leaves') for (const s of [-1, 1]) { const w = W * (1 - a * 0.8); g.fillStyle = '#17100e'; g.fillRect(s < 0 ? -W : W - w - 0.02, -H, w + 0.02, H); g.fillStyle = d.wood; g.fillRect(s < 0 ? -W : W - w, -H, w, H); g.fillStyle = 'rgba(14,6,8,.4)'; for (let i = 1; i < 3; i++) g.fillRect(s < 0 ? -W + w * i / 3 : W - w * i / 3, -H, 0.02, H); g.fillStyle = '#3a383c'; for (const k of [0.2, 0.68]) g.fillRect(s < 0 ? -W : W - w, -H * (1 - k), w, 0.045); }
+  g.restore();
+  for (let i = 0; i < 6; i++) { const t = (now / 1700 + i * 0.37) % 1; g.fillStyle = `rgba(255,244,210,${0.75 * a * Math.sin(t * 3.14)})`; g.beginPath(); g.arc(Math.sin(i * 2.4 + now / 900) * (W + t * 0.25), -H * 0.55 + t * (H * 0.4 + 0.5), 0.017, 0, 7); g.fill(); } // dust in the light
+  g.restore();
+}

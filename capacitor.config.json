@@ -1,0 +1,1 @@
+{ "appId": "com.example.nightwall", "appName": "Nightwall", "webDir": "www", "backgroundColor": "#0d0c12", "ios": { "contentInset": "never", "scrollEnabled": false } }
