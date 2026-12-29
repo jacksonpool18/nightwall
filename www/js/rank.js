@@ -20,12 +20,18 @@ const brush = (g, top, c) => {
 };
 const plume = (g, x, y, c) => { for (const [k, q, l] of [[0.55, 0, 0.82], [1, 0.05, 1]]) { const f = z => { g.beginPath(); g.moveTo(x - z, y + z); g.bezierCurveTo(x - 0.02 - z, y - 0.3 * l - z, x - 0.24 * l, y - 0.4 * l - z, x - 0.4 * l - z, y - 0.2 * l + q); g.bezierCurveTo(x - 0.27 * l, y - 0.2 * l + z, x - 0.17 * l, y - 0.1 * l + z, x + 0.03 + z, y + z); g.closePath(); }; f(0.018); g.fillStyle = shade(c, 0.35); g.fill(); f(0); g.fillStyle = shade(c, k === 1 ? 1.1 : 0.7); g.fill(); } line(g, 'rgba(255,250,232,.6)', 0.012, x, y - 0.03, x - 0.07, y - 0.21, x - 0.2, y - 0.26, x - 0.32, y - 0.21); dot(g, DARK, x, y, 0.05); dot(g, GOLD, x, y, 0.036); };
 // Helmets with horns, wings or spikes: their crest is painted first, so that everything on the helmet stands in front of it.
-const BEHIND = ['horn', 'wing', 'bone', 'viking', 'drake'];
+const BEHIND = ['wing', 'drake'], FACING = ['bone', 'viking'];
 export const tuft = (g, k, kind, c) => (k === 'footman' || k === 'knight') && BEHIND.includes(kind) ? () => brush(g, TOP[k]?.[kind] ?? ELSE[k], c) : null;
+// Helmets seen from the front wear the crest down the middle, from the brow up over the crown.
+const mohawk = (g, x, y, c) => {
+  const n = 7, B = (i, k) => [x + (i / n - 0.5) * (0.1 + k * 0.1), y + 0.015 - k * (0.17 + Math.sin(i / n * 3.14) * 0.09)], strip = (w, y1) => poly(g, w, x - 0.045, y - 0.01, x + 0.045, y - 0.01, x + 0.03, y1, x - 0.018, y1);
+  const p = []; for (let i = 0; i <= n; i++) p.push(...B(i, 1.07)); p.push(x + 0.068, y + 0.03, x - 0.068, y + 0.03); poly(g, shade(c, 0.4), ...p); for (let i = 0; i < n; i++) { g.fillStyle = shade(c, i % 2 ? 1 : 0.78); g.beginPath(); g.moveTo(...B(i, 0)); g.lineTo(...B(i, 1)); g.lineTo(...B(i + 1, 1)); g.lineTo(...B(i + 1, 0)); g.fill(); }
+  strip(shade(c, 0.9), y + 0.13); for (let i = 0; i < 4; i++) line(g, shade(c, 0.6), 0.012, x - 0.035, y + 0.012 + i * 0.03, x, y + 0.028 + i * 0.03, x + 0.035, y + 0.012 + i * 0.03); dot(g, DARK, x + 0.006, y + 0.14, 0.036); dot(g, GOLD, x + 0.006, y + 0.14, 0.025);
+};
 // Drawn straight onto the figure, over its helmet. c: the banner colour.
 export function regalia(g, k, kind, c, orb) {
   const y = TOP[k]?.[kind] ?? ELSE[k];
-  if (k === 'footman' || k === 'knight') { if (!BEHIND.includes(kind)) brush(g, y, c); if (kind !== 'drake' && kind !== 'bone' && kind !== 'great' && kind !== 'viking') band(g, y + (k === 'knight' ? 0.09 : 0.165), c); }
+  if (k === 'footman' || k === 'knight') { if (FACING.includes(kind)) mohawk(g, kind === 'bone' ? 0.03 : 0.025, k === 'knight' ? -1.37 : -0.96, c); else if (!BEHIND.includes(kind)) brush(g, y, c); if (kind !== 'drake' && kind !== 'bone' && kind !== 'great' && kind !== 'viking') band(g, y + (k === 'knight' ? 0.09 : 0.165), c); }
   else if (k === 'archer') { band(g, y + 0.125, c); plume(g, -0.1, y + 0.1, c); }
   else if (k === 'mage') { if (kind === 'hat' || kind === 'stars') { band(g, -0.855, orb); star(g, -0.255, -1.33, 0.075); plume(g, -0.13, -0.87, c); } else { band(g, y + 0.13, orb); plume(g, -0.1, y + 0.11, c); } }
   else { const Y = y + 0.13; for (const [x, h] of [[-0.14, 0.13], [-0.05, 0.2], [0.06, 0.26], [0.15, 0.15]]) { poly(g, DARK, x - 0.05, Y, x + 0.01, Y - h - 0.035, x + 0.055, Y); poly(g, GOLD, x - 0.032, Y, x + 0.01, Y - h, x + 0.036, Y); } band(g, Y, orb); }

@@ -18,7 +18,7 @@ const bill = f => { let n = 0; const seen = new Set(); for (const p in f) { cons
 let unit = 'recruit', slot = 'main', at = 0, before = null, pop = false, keepIt = () => {};
 const COLORS = { skin: ['#f0c9a4', '#d9b08c', '#b98258', '#8a5a3a', '#5e3d2a', '#94a68b', '#8fa8c8'], '': ['#efe5cd', '#2b2830', '#a93434', '#d9762c', '#e0b43c', '#4f8a4a', '#2f9a92', '#4a78c8', '#7a4fb0', '#cf6aa8', '#8a5a34', '#8f959f'] };
 const swatches = () => COLORS[slot] || COLORS[''], hex = v => /^#[0-9a-f]{6}$/i.test(v);
-const GONE = Object.fromEntries([['recruit', { band: 3, cap: 3, straw: 4, pot: 5, bucket: 6, horns: 8 }], ['nurse', { cap: 3, scarf: 4, flower: 9, halo: 12 }]].flatMap(([k, l]) => Object.entries(l).map(([v, n]) => [`${k}:lead:${v}`, n]))); // leaders' helmets that were for sale once
+const GONE = Object.fromEntries([['recruit', { band: 3, cap: 3, straw: 4, pot: 5, bucket: 6, horns: 8 }], ['nurse', { cap: 3, scarf: 4, flower: 9, halo: 12 }]].flatMap(([k, l]) => Object.entries(l).map(([v, n]) => [`${k}:lead:${v}`, n])).concat([['knight:helm:horn', 8], ['knight:helm:wing', 11], ['knight:lead:horn', 10], ['knight:lead:wing', 13]])); // helmets that were for sale once
 const blank = () => ({ on: true, fit: {} }), looks = (k = unit) => mine.sets[k] || [blank()], now = () => looks()[at] || looks()[0];
 // Only keep what the wardrobe itself could have made.
 function clean(k, s) { const f = {}; for (const [p, , c] of WARDROBE[k].parts) if (c.some(([v]) => v === s?.[p])) f[p] = s[p]; for (const [p] of WARDROBE[k].colors) if (hex(s?.[p])) f[p] = s[p]; return f; }

@@ -25,7 +25,7 @@ export const UNITS = {
   nurse:    { name: 'Nurse', hp: 55, speed: 2.6, dmg: 0, range: 2.4, cd: 1, heal: 10, cost: [40, 10], supply: 1, time: 8, info: 'Heals hurt units on her own' },
   catapult: { name: 'Catapult', hp: 130, speed: 1.35, dmg: 42, range: 8.5, cd: 4, splash: 1.9, shot: 4, fly: 5.2, miss: [0.08, 0.4], cost: [80, 80], supply: 3, time: 15, info: 'Long range, wide blast' },
   ballista: { name: 'Ballista', hp: 110, speed: 1.6, dmg: 34, range: 8, cd: 2.4, giant: 2.2, shot: 5, fly: 24, miss: [0.12, 0.04], cost: [60, 60], supply: 2, time: 12, info: 'Deadly against the largest monsters' },
-  ghoul:    { name: 'Ghoul', hp: 38, speed: 2.1, dmg: 5, range: 0.9, cd: 0.9, foe: 1 },
+  ghoul:    { name: 'Ghoul', hp: 38, speed: 3.15, dmg: 5, range: 0.9, cd: 0.9, foe: 1 },
   bones:    { name: 'Bone archer', hp: 32, speed: 1.7, dmg: 6, range: 4.5, cd: 1.6, foe: 1 },
   rider:    { name: 'Grave rider', hp: 85, speed: 3.1, dmg: 10, range: 1, cd: 1, armor: 1, parry: 0.08, foe: 1 },
   acolyte:  { name: 'Acolyte', hp: 45, speed: 1.6, dmg: 11, range: 5, cd: 2.3, splash: 1.2, shot: 2, foe: 1 },
