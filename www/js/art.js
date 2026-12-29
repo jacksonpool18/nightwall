@@ -68,8 +68,8 @@ function shingles(g, x, y, w, h, r, c) {
   for (let n = Math.ceil(h / T); n >= 0; n--) for (let i = x - (n % 2) * W / 2, b = y - n * T; i < x + w; i += W) { const q = r(); g.beginPath(); g.moveTo(i, b - T * 1.25); g.lineTo(i, b - 0.045); g.quadraticCurveTo(i + W / 2, b + 0.05, i + W, b - 0.045); g.lineTo(i + W, b - T * 1.25); g.closePath(); const v = g.createLinearGradient(0, b - T, 0, b + 0.02), k = 0.86 + q * 0.3; v.addColorStop(0, shade(c, k * 0.55)); v.addColorStop(0.4, shade(c, k)); v.addColorStop(1, shade(c, k * 1.18)); g.fillStyle = v; g.fill(); g.strokeStyle = 'rgba(16,6,12,.62)'; g.lineWidth = 0.014; g.stroke(); line(g, 'rgba(255,236,208,.2)', 0.012, i + 0.03, b - 0.022, i + W - 0.03, b - 0.022); }
 }
 // A roof seen from the front corner: the wide near slope, the dark one running back, boards along the edges, and its shadow on the wall.
-export const roof = (g, x, y, w, h, a = '#7d463e', b = '#55303a') => {
-  const m = x + w / 2, r = seeded(x + w, y), D = deep(w), L = x - 0.14, R = x + w + 0.14, by = y - D * RISING; fade(g, x, y, w, 0.24, 0.72); if (D) { g.save(); g.transform(1, -RISING, 0, 1, x + w, y); fade(g, 0, 0, D, 0.26, 0.7); g.restore(); }
+export const roof = (g, x, y, w, h, a = '#7d463e', b = '#55303a', air = false) => { // air: nothing under the eaves to cast a shadow on
+  const m = x + w / 2, r = seeded(x + w, y), D = deep(w), L = x - 0.14, R = x + w + 0.14, by = y - D * RISING; if (!air) fade(g, x, y, w, 0.24, 0.72); if (D && !air) { g.save(); g.transform(1, -RISING, 0, 1, x + w, y); fade(g, 0, 0, D, 0.26, 0.7); g.restore(); }
   if (D) { const T = [R, y, m, y - h, R + D, by]; poly(g, b, ...T); g.save(); g.beginPath(); g.moveTo(R, y); g.lineTo(m, y - h); g.lineTo(R + D, by); g.clip(); g.transform(1, -RISING, 0, 1, R, y); shingles(g, -w, 0.02, w + D * 2, h * 2, r, shade(b, 0.92)); g.restore(); poly(g, 'rgba(14,5,24,.3)', ...T); }
   g.save(); g.beginPath(); g.moveTo(L, y); g.lineTo(m, y - h); g.lineTo(R, y); g.clip(); shingles(g, L - 0.05, y + 0.01, w + 0.4, h, r, a); const v = g.createLinearGradient(L, y - h, R, y); v.addColorStop(0, 'rgba(255,238,206,.26)'); v.addColorStop(0.5, 'rgba(255,238,206,0)'); v.addColorStop(1, 'rgba(14,5,24,.36)'); g.fillStyle = v; g.fillRect(L, y - h, R - L, h); for (let i = 0; i < w * 4; i++) dot(g, 'rgba(96,120,66,.4)', x + r() * w, y - r() * h * 0.5, 0.03 + r() * 0.04, 0.02); g.restore();
   if (D) { poly(g, shade('#8a6846', 0.55), R, y - 0.01, R + D, by - 0.01, R + D, by + 0.06, R, y + 0.06); rod(g, '#6f543a', 0.034, m, y - h, R + D, by); } box(g, '#8a6846', L, y - 0.012, R - L, 0.072); line(g, 'rgba(255,240,212,.45)', 0.014, L + 0.01, y + 0.004, R - 0.01, y + 0.004); rod(g, '#a5825a', 0.045, L, y, m, y - h, R, y);
@@ -81,6 +81,26 @@ export const crossed = whole((g, x, y, c) => {
   poly(g, c, x - 0.17, y - 0.17, x, y - 0.21, x + 0.17, y - 0.17, x + 0.14, y + 0.08, x, y + 0.23, x - 0.14, y + 0.08); line(g, '#efe5cd', 0.03, x, y - 0.17, x, y + 0.17); line(g, '#efe5cd', 0.03, x - 0.13, y - 0.04, x + 0.13, y - 0.04);
 });
 const wheel = whole((g, x, y, r) => { dot(g, '#2b1d16', x, y, r); dot(g, '#8a6846', x, y, r * 0.84); dot(g, '#2b1d16', x, y, r * 0.62); for (let a = 0; a < 3; a++) line(g, '#8a6846', r * 0.18, x + Math.cos(a * 1.05) * r * 0.7, y + Math.sin(a * 1.05) * r * 0.7, x - Math.cos(a * 1.05) * r * 0.7, y - Math.sin(a * 1.05) * r * 0.7); dot(g, '#c9a24a', x, y, r * 0.24); });
+const WARD = whole(g => { // the inside of the medical tent, always lamplit: a cot with a pillow, a shelf of bottles, a lamp on the ridge
+  g.save(); g.beginPath(); g.moveTo(0.7, 1.85); g.lineTo(1, 0.95); g.lineTo(1.3, 1.85); g.closePath(); g.clip(); const v = g.createRadialGradient(1, 1.3, 0.02, 1, 1.4, 0.62); v.addColorStop(0, '#fff3c4'); v.addColorStop(0.35, '#ffd489'); v.addColorStop(1, '#c98343'); g.fillStyle = v; g.fillRect(0.6, 0.9, 0.8, 1); poly(g, '#b98a56', 0.6, 1.72, 1.4, 1.72, 1.4, 1.9, 0.6, 1.9);
+  line(g, '#7a5234', 0.02, 1.02, 1.5, 1.3, 1.5); for (const [x, c] of [[1.06, '#d8574f'], [1.12, '#4f9a5c'], [1.18, '#4a8fb0']]) box(g, c, x, 1.43, 0.035, 0.065); for (const x of [0.8, 1.1]) line(g, '#5a3a24', 0.025, x, 1.7, x, 1.8); box(g, '#f4eedd', 0.77, 1.64, 0.36, 0.07); box(g, '#c23b36', 0.92, 1.64, 0.2, 0.07); dot(g, '#fffaf0', 0.82, 1.625, 0.05, 0.03);
+  line(g, '#5a3a24', 0.014, 1, 0.95, 1, 1.17); dot(g, 'rgba(255,250,214,.75)', 1, 1.23, 0.13); box(g, '#5a3a24', 0.97, 1.165, 0.06, 0.02); box(g, '#fffbe0', 0.973, 1.185, 0.054, 0.075); box(g, '#5a3a24', 0.965, 1.26, 0.07, 0.018); g.restore();
+});
+const OBSERVATORY = whole(g => {
+  const X = 1.08, Y = 0.36; stone(g, X - 0.36, Y + 0.06, 0.72, 0.3, 0.05, 1); box(g, '#a7a198', X - 0.4, Y + 0.33, 0.8, 0.06); for (const x of [X - 0.22, X + 0.22]) { box(g, '#17100e', x - 0.035, Y + 0.18, 0.07, 0.11); } // the drum it stands on
+  dot(g, '#2c2830', X, Y + 0.035, 0.6, 0.15); dot(g, '#8d6a48', X, Y - 0.01, 0.58, 0.14); for (let i = -4; i < 5; i++) { const h = 0.125 * Math.sqrt(1 - (i / 5) ** 2); line(g, 'rgba(40,22,14,.55)', 0.014, X + i * 0.115, Y - 0.01 - h, X + i * 0.115, Y - 0.01 + h); } // plank floor
+  // A whole dome turned to the right: its slit is seen from the side, and the front half of the telescope reaches out of it.
+  const dome = (rx, ry) => { g.beginPath(); g.moveTo(X - rx, Y); g.ellipse(X, Y, rx, ry, 0, Math.PI, 0); g.closePath(); };
+  dome(0.53, 0.68); g.fillStyle = '#17302f'; g.fill(); dome(0.505, 0.655); g.fillStyle = '#2f6b66'; g.fill(); g.save(); g.clip(); const v = g.createRadialGradient(X - 0.22, Y - 0.45, 0, X - 0.1, Y - 0.2, 0.75); v.addColorStop(0, 'rgba(214,255,242,.6)'); v.addColorStop(0.45, 'rgba(214,255,242,0)'); v.addColorStop(1, 'rgba(4,16,20,.7)'); g.fillStyle = v; g.fillRect(X - 0.6, Y - 0.8, 1.2, 0.9);
+  for (const k of [-0.36, -0.14, 0.08]) { g.strokeStyle = 'rgba(8,30,30,.6)'; g.lineWidth = 0.018; g.beginPath(); g.ellipse(X, Y, Math.abs(k), 0.655, 0, k < 0 ? Math.PI : -Math.PI / 2, k < 0 ? Math.PI * 1.5 : 0); g.stroke(); } line(g, '#1d4a47', 0.05, X - 0.55, Y - 0.03, X + 0.55, Y - 0.03); g.restore();
+  const slit = d => { g.beginPath(); g.moveTo(X + 0.2 - d, Y + 0.02); g.quadraticCurveTo(X + 0.2 - d, Y - 0.42, X + 0.07 - d, Y - 0.625 - d * 0.6); g.quadraticCurveTo(X + 0.4 + d, Y - 0.56 - d, X + 0.47 + d * 0.7, Y + 0.02); g.closePath(); };
+  slit(0.05); g.fillStyle = '#4a3512'; g.fill(); slit(0.03); g.fillStyle = '#e0ae46'; g.fill(); slit(0); g.fillStyle = '#1a1420'; g.fill(); g.save(); g.clip(); const u = g.createRadialGradient(X + 0.3, Y - 0.12, 0, X + 0.3, Y - 0.15, 0.42); u.addColorStop(0, 'rgba(255,196,110,.9)'); u.addColorStop(1, 'rgba(120,60,40,.1)'); g.fillStyle = u; g.fillRect(X, Y - 0.7, 0.6, 0.8); g.restore();
+  g.save(); g.beginPath(); g.moveTo(X + 0.2, Y + 0.1); g.quadraticCurveTo(X + 0.2, Y - 0.42, X + 0.07, Y - 0.625); g.lineTo(X + 0.07, Y - 1.4); g.lineTo(X + 1.3, Y - 1.4); g.lineTo(X + 1.3, Y + 0.1); g.closePath(); g.clip(); // whatever is left of the slit stays hidden inside
+  const tube = (w, c, a, b) => rod(g, c, w, X + 0.1 + a * 0.78, Y - 0.14 - a * 0.62, X + 0.1 + b * 0.78, Y - 0.14 - b * 0.62); rod(g, '#6b4a2e', 0.045, X + 0.32, Y - 0.3, X + 0.32, Y + 0.02); tube(0.12, '#c9973a', 0, 0.55); tube(0.13, '#5a4218', 0.3, 0.325); tube(0.155, '#e0ae46', 0.52, 0.8); tube(0.165, '#5a4218', 0.51, 0.535); tube(0.17, '#5a4218', 0.79, 0.815); g.save(); g.translate(X + 0.1 + 0.83 * 0.78, Y - 0.14 - 0.83 * 0.62); g.rotate(-0.67); dot(g, '#17302f', 0, 0, 0.045, 0.09); dot(g, '#bdeeff', 0.004, 0, 0.03, 0.07); g.restore(); g.restore();
+  dot(g, '#5a4218', X, Y - 0.7, 0.06); dot(g, '#e6c25a', X, Y - 0.7, 0.044);
+  // the railing round the front of the platform
+  for (let i = 0; i < 9; i++) { const a = Math.PI * i / 8, x = X + Math.cos(a) * 0.57, y = Y - 0.01 + Math.sin(a) * 0.135; line(g, '#231a18', 0.046, x, y, x, y - 0.17); line(g, '#b3aea4', 0.026, x, y, x, y - 0.17); } for (const [f, w] of [['#231a18', 0.055], ['#d8d2c4', 0.032]]) { g.strokeStyle = f; g.lineWidth = w; g.beginPath(); g.ellipse(X, Y - 0.18, 0.57, 0.135, 0, 0, Math.PI); g.stroke(); }
+});
 export const FORGE = g => { g.translate(2.52, 2.84); g.scale(0.58, 0.58); g.translate(-2.5, -2.84); }; // the forge is drawn large and set down at a little over half that
 const B = {
   store(g, c) {
@@ -94,10 +114,9 @@ const B = {
     whole(g => { dot(g, '#170f1d', 1.5, 1.9, 0.4); dot(g, '#b45cff', 1.5, 1.9, 0.32); dot(g, '#f0d6ff', 1.5, 1.9, 0.15); line(g, '#170f1d', 0.05, 1.5, 1.5, 1.5, 2.3); line(g, '#170f1d', 0.05, 1.1, 1.9, 1.9, 1.9); })(g);
     whole(g => { box(g, '#120c14', 1.3, 2.42, 0.4, 0.4); })(g); box(g, c, 0.95, 1.42, 1.1, 0.08);
   },
-  academy(g, c) {
-    stone(g, 0.2, 1.05, 1.6, 0.8, 0.07); for (const x of [0.28, 0.62, 1.22, 1.56]) whole(g => { box(g, '#a7a198', x, 0.98, 0.14, 0.87); box(g, '#6d6964', x + 0.09, 0.98, 0.05, 0.87); })(g);
-    poly(g, '#8a8781', 0.08, 0.98, 1, 0.42, 1, 0.98); poly(g, '#65625f', 1, 0.42, 1.92, 0.98, 1, 0.98); whole(g => { dot(g, '#2f6b66', 1, 0.42, 0.42, 0.36); box(g, '#8a8781', 0.55, 0.42, 0.9, 0.14); dot(g, '#e9b23f', 1, 0.03, 0.07); })(g);
-    door(g, 0.84, 1.28, 0.32, 0.57, '#4a3a2e'); lit(g, 0.92, 1.4, 0.16, 0.24); whole(g => { poly(g, '#efe5cd', 0.74, 0.7, 0.99, 0.76, 0.99, 0.94, 0.74, 0.88); poly(g, '#d3c7aa', 1.26, 0.7, 1.01, 0.76, 1.01, 0.94, 1.26, 0.88); })(g); box(g, c, 0.2, 1.02, 1.6, 0.07);
+  academy(g, c) { // a stone hall under a full slate roof, with an observatory on top: a railed platform and a dome, with a great telescope inside
+    stone(g, 0.2, 1.05, 1.6, 0.8, 0.07); roof(g, 0.2, 1.08, 1.6, 0.72, '#6f7f86', '#4c5960'); for (const x of [0.28, 0.62, 1.22, 1.56]) whole(g => { box(g, '#a7a198', x, 1.12, 0.14, 0.73); box(g, '#6d6964', x + 0.09, 1.12, 0.05, 0.73); })(g);
+    door(g, 0.84, 1.28, 0.32, 0.57, '#4a3a2e'); lit(g, 1.41, 1.36, 0.12, 0.22); box(g, c, 0.2, 1.1, 1.6, 0.07); OBSERVATORY(g);
   },
   workshop(g, c) { // a timber shed built onto a great stone forge. Its fire, smoke and sparks are drawn live.
     planks(g, '#70543b', 0.05, 1.35, 2.35, 1.45, 0.18); roof(g, 0.05, 1.4, 2.35, 1, '#6d6258', '#4b4342'); box(g, '#17100e', 0.63, 1.8, 0.9, 1); box(g, c, 0.61, 1.67, 0.94, 0.1); wheel(g, 0.24, 2.58, 0.25); flag(g, 1.22, 0.45, c); g.save(); FORGE(g);
@@ -119,9 +138,9 @@ const B = {
     poly(g, '#8d846f', 1, 0.2, 1 + D, 0.2 - u, 1.25 + D, 0.3 - u, 1.95 + D, 1.85 - u, 1.95, 1.85, 1.25, 0.3); for (let i = 1; i < 4; i++) { const q = i / 4; line(g, 'rgba(24,14,20,.38)', 0.03, 1 + D * q, 0.2 - u * q, 1.25 + D * q, 0.3 - u * q, 1.95 + D * q, 1.85 - u * q); line(g, 'rgba(255,248,230,.16)', 0.02, 1.03 + D * q, 0.22 - u * q, 1.28 + D * q, 0.32 - u * q, 1.98 + D * q, 1.85 - u * q); } poly(g, 'rgba(14,6,26,.26)', 1.6, 1.08, 1.6 + D, 1.08 - u, 1.95 + D, 1.85 - u, 1.95, 1.85);
     poly(g, '#e4dcc8', 0.05, 1.85, 0.75, 0.3, 1, 0.2, 1, 1.85); poly(g, '#c9bfa8', 1, 0.2, 1.25, 0.3, 1.95, 1.85, 1, 1.85);
     for (const [a, b] of [[0.86, 0.24], [0.92, 0.46], [1.1, 1.52], [1.17, 1.76]]) { line(g, 'rgba(40,24,30,.22)', 0.05, a, 0.42, b, 1.83); line(g, 'rgba(255,252,240,.4)', 0.022, a - 0.04, 0.42, b - 0.045, 1.83); } line(g, 'rgba(255,252,240,.6)', 0.025, 0.09, 1.81, 0.765, 0.33, 1, 0.23, 1.24, 0.325); line(g, '#a59a82', 0.035, 0.06, 1.835, 1.94, 1.835);
-    whole(g => { poly(g, '#2a1f1b', 0.72, 1.85, 1, 0.95, 1.28, 1.85); poly(g, '#7d745f', 1, 0.93, 1.05, 1.0, 1.34, 1.85, 1.24, 1.85); poly(g, '#f4eedd', 1, 0.93, 0.95, 1.0, 0.62, 1.85, 0.75, 1.85); })(g); // the flaps are folded back
+    WARD(g); whole(g => { poly(g, '#7d745f', 1, 0.93, 1.05, 1.0, 1.34, 1.85, 1.24, 1.85); poly(g, '#f4eedd', 1, 0.93, 0.95, 1.0, 0.62, 1.85, 0.75, 1.85); })(g); // the flaps are folded back
     for (const [a, b, x, y] of [[0.42, 1.04, -0.12, 1.92], [1.86, 0.98, 2.42, 1.72]]) { line(g, '#cbbf9f', 0.018, a, b, x, y); rod(g, '#6b4a2e', 0.035, x, y + 0.03, x + 0.02, y - 0.06); }
-    whole(g => { box(g, '#c23b36', 0.42, 1.22, 0.3, 0.1); box(g, '#c23b36', 0.52, 1.12, 0.1, 0.3); })(g); lit(g, 0.95, 1.5, 0.1, 0.18); flag(g, 1, 0.25, c); },
+    whole(g => { box(g, '#c23b36', 0.42, 1.22, 0.3, 0.1); box(g, '#c23b36', 0.52, 1.12, 0.1, 0.3); })(g); flag(g, 1, 0.25, c); },
   altar(g, c) { stone(g, 0.15, 1.3, 1.7, 0.55, 0.35, 1); stone(g, 0.5, 0.95, 1, 0.45, 0.25); for (const x of [0.12, 1.62]) { stone(g, x, 0.3, 0.28, 1.35, 0.1); whole(g => { dot(g, '#7fe6ff', x + 0.14, 0.08, 0.1, 0.14); })(g); } whole(g => { poly(g, '#3f9fd0', 0.78, 0.35, 1, -0.2, 1, 0.75); poly(g, '#7fe6ff', 1, -0.2, 1.22, 0.35, 1, 0.75); })(g); box(g, c, 0.5, 1.02, 1, 0.09); },
   auto(g, c) { // a wooden derrick with a turning wheel
     poly(g, '#6b4a2e', 0.02, 1, 0.14, 1, 0.52, -0.55, 0.44, -0.55); poly(g, '#8a6440', 0.86, 1, 0.98, 1, 0.56, -0.55, 0.48, -0.55); line(g, '#7a5636', 0.06, 0.16, 0.6, 0.84, 0.6); line(g, '#7a5636', 0.05, 0.27, 0.15, 0.73, 0.15); line(g, '#5a3f28', 0.04, 0.14, 0.95, 0.74, 0.18);
@@ -147,7 +166,7 @@ const B = {
 const PROPS = {
   store(g) { crate(g, 1.36, 1.95); crate(g, 1.42, 1.72, 0.17); sack(g, 0.6, 1.95); },
   sanctum(g) { for (const x of [0.9, 2.1]) { rod(g, '#4a4152', 0.05, x, 2.86, x, 2.5); dot(g, 'rgba(190,110,255,.3)', x, 2.42, 0.17); poly(g, '#d58bff', x - 0.06, 2.5, x, 2.28, x + 0.06, 2.5); } for (let i = 0; i < 4; i++) box(g, ['#7a3a4a', '#3a5a7a', '#6a6a3a', '#5a3a7a'][i], 0.62, 2.84 - i * 0.06, 0.24, 0.055); },
-  academy(g) { for (let i = 0; i < 3; i++) box(g, ['#8c2f33', '#2f6b66', '#b58a3c'][i], 1.36, 1.86 - i * 0.055, 0.24, 0.05); rod(g, '#c9b79a', 0.03, 0.32, 1.92, 0.62, 1.86); torch(g, 0.72, 1.86); },
+  academy(g) { for (let i = 0; i < 3; i++) box(g, ['#8c2f33', '#2f6b66', '#b58a3c'][i], 1.36, 1.86 - i * 0.055, 0.24, 0.05); rod(g, '#c9b79a', 0.03, 0.32, 1.92, 0.62, 1.86); torch(g, 1.78, 1.9); },
   tent(g) { crate(g, 0.02, 1.96, 0.2); for (let i = 0; i < 2; i++) { poly(g, '#8fe59a', 1.62 + i * 0.13, 1.92, 1.72 + i * 0.13, 1.92, 1.71 + i * 0.13, 1.8, 1.63 + i * 0.13, 1.8); box(g, '#c9a066', 1.645 + i * 0.13, 1.75, 0.045, 0.05); } for (const [a, b] of [[0.75, 0.05], [1.25, 1.95]]) line(g, 'rgba(60,44,36,.6)', 0.02, a, 0.32, b, 1.88); for (let i = 0; i < 5; i++) line(g, 'rgba(60,44,36,.3)', 0.018, 0.86 + i * 0.07, 0.4, 0.3 + i * 0.32, 1.82); },
   altar(g) { for (let i = 0; i < 5; i++) line(g, '#7fe6ff', 0.03, 0.56 + i * 0.2, 1.24, 0.64 + i * 0.2, 1.32, 0.58 + i * 0.2, 1.36); for (const x of [0.4, 1.6]) { box(g, '#e8e2cc', x - 0.03, 1.78, 0.06, 0.14); poly(g, '#ffd27a', x - 0.025, 1.78, x, 1.68, x + 0.025, 1.78); } },
 };

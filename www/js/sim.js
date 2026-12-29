@@ -114,7 +114,7 @@ export const WORKS = {
   keep:   { name: 'Stronger keep', short: 'Keep', icon: 'keep', costs: steps(50, 50), gain: 0.25, stat: 'keep health', info: 'Thicker stone for your keep.' },
   walls:  { name: 'Stronger walls', short: 'Walls', icon: 'wall', costs: steps(30, 50), gain: 0.35, stat: 'wall and gate health', info: 'Iron bands, then spikes, steel plates and gold trim, on every wall and gate.' },
   towers: { name: 'Stronger towers', short: 'Towers', icon: 'tower', costs: steps(50, 40), gain: 0.2, stat: 'tower damage and health', info: 'For every archer and mage tower.' },
-  picks:  { name: 'Sharper picks', short: 'Picks', icon: 'worker', costs: steps(35, 35), gain: 0.2, stat: 'gathering speed', info: 'Collectors and auto collectors work faster.' },
+  picks:  { name: 'Sharper picks', short: 'Picks', icon: 'worker', costs: steps(35, 35), gain: 0.2, stat: 'gathering speed', info: 'Collectors and auto collectors work faster.', last: 'Auto collectors never run out from now on, but work at half speed. Collectors:' },
   hut:    { name: 'Master builders', short: 'Builders', icon: 'hut', costs: steps(25, 40), gain: 0.5, stat: 'repair speed', info: 'Builder huts mend faster. Needs a builder hut.' },
   drill:  { name: 'Drill yard', short: 'Training', icon: 'barracks', costs: steps(40, 30), gain: 0.2, stat: 'training speed', info: 'Everyone trains faster.' },
   beds:   { name: 'Bunk beds', short: 'Beds', icon: 'hovel', costs: steps(25, 45), add: 2, stat: 'room in every hovel', info: 'More troops fit in each hovel.' },
@@ -277,7 +277,7 @@ export const RIG = {
   [TREE]: { name: 'Sawmill', info: 'Cuts 250 wood by itself, then wears out. Monsters leave it alone.' },
   [ELIXIR]: { name: 'Elixir pump', info: 'Pumps 250 elixir by itself, then wears out. Monsters leave it alone.' },
 };
-const REACH = 3, AUTO_LOAD = 2, AUTO_TIME = 2;
+const REACH = 3, AUTO_LOAD = 2, AUTO_TIME = 2, STEADY = 0.5; // STEADY: the pace of one that never runs out, against a plain one
 export const crowded = (k, x, y, tiles, ents) => { if (!BUILDINGS[k].auto) return false; for (const e of ents) if (e.k === 'auto' && Math.max(Math.abs(e.x - x), Math.abs(e.y - y)) <= REACH && tiles[e.y * N + e.x] === tiles[y * N + x]) return true; return false; };
 // What is left over when a tree, ore or spring is broken: [gold, wood, elixir] per tile, never more than it held.
 const SCRAP = { [TREE]: [0, 3, 0], [GOLD]: [20, 0, 0], [ELIXIR]: [0, 0, 8] };
@@ -341,8 +341,9 @@ export class Sim {
   }
   // How much an upgrade for the whole base gives by now: 1 is nothing.
   more(k) { return k ? 1 + (WORKS[k].gain || 0) * this.works[k] : 1; }
+  forever() { return this.works.picks >= WORK_MAX; } // auto collectors for good
   finishWork(k) {
-    const old = this.more(k); this.works[k]++; delete this.jobs[k]; const f = this.more(k) / old;
+    const old = this.more(k); this.works[k]++; delete this.jobs[k]; if (this.forever()) for (const b of this.ents.values()) if (b.k === 'auto' && b.done) b.hp = b.max; const f = this.more(k) / old;
     for (const b of this.ents.values()) if (!b.u && SOLID[b.k] === k) { b.max = Math.round(b.max * f); b.hp = Math.min(b.max, b.hp * f); }
     for (const p of this.players.keys()) this.say(p, `${WORKS[k].name} ready`);
   }
@@ -746,6 +747,7 @@ export class Sim {
       u.path = null; u.still = 0; u.ct += dt * (1 + 0.25 * this.gifts.picks) * this.more('picks'); u.act = 0.2;
       if (u.ct >= GATHER_TIME) {
         u.ct = 0; const got = Math.min(CARRY, this.amt[o.i]); u.load = got; u.loadK = o.k; this.amt[o.i] -= got;
+        if (!this.amt[o.i] && this.at[o.i] && this.forever()) this.amt[o.i] = 1; // a lasting auto collector keeps its spot
         if (!this.amt[o.i]) { this.t[o.i] = GROUND; this.tileChanges.push([o.i, GROUND]); this.dirty = true; }
       }
       return;
@@ -769,9 +771,11 @@ export class Sim {
       } else b.hp = Math.min(b.max, b.hp + 14 * dt);
     }
   }
-  // Takes from the tiles around it first and its own last. It wears out after its 250; if the material is gone sooner, it packs up and returns part of its cost.
+  // With every picks upgrade it never wears out and uses up nothing, but works at half the plain pace.
+  // Before that it takes from the tiles around it first and its own last. It wears out after its 250; if the material is gone sooner, it packs up and returns part of its cost.
   gatherAuto(b, dt) {
-    const own = b.y * N + b.x; b.res = b.res || this.t[own]; b.think += dt * (1 + 0.25 * this.gifts.picks) * this.more('picks'); if (b.think < AUTO_TIME) return; b.think = 0;
+    const own = b.y * N + b.x; b.res = b.res || this.t[own]; b.think += dt * (1 + 0.25 * this.gifts.picks) * (this.forever() ? STEADY : this.more('picks')); if (b.think < AUTO_TIME) return; b.think = 0;
+    if (this.forever()) { this.players[b.o][b.res === GOLD ? 'gold' : b.res === ELIXIR ? 'elixir' : 'wood'] += AUTO_LOAD; return; }
     let i = -1; for (let y = Math.max(0, b.y - REACH); y <= Math.min(N - 1, b.y + REACH); y++) for (let x = Math.max(0, b.x - REACH); x <= Math.min(N - 1, b.x + REACH); x++) { const j = y * N + x; if (j !== own && this.t[j] === b.res && this.amt[j] > 0) i = j; }
     if (i < 0 && this.t[own] === b.res && this.amt[own] > 0) i = own;
     const spent = () => { this.say(b.o, `${RIG[b.res]?.name || 'An auto collector'} ran out and packed up`); this.tearDown(b, b.o); };

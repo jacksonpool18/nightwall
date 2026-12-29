@@ -1,7 +1,7 @@
 // The wardrobe: change how each kind of unit looks, part by part and colour by colour.
 import { UNITS } from './sim.js';
 import { World } from './render.js';
-import { save, spend, purse } from './campaign.js';
+import { save, spend, purse, refund } from './campaign.js';
 import { mine, refit, portrait, WARDROBE, slotColor, FIG } from './figures.js';
 
 export const MOST = 6; // looks saved per unit
@@ -15,7 +15,7 @@ const name = (k, p, v) => /^#/.test(v) ? v : flagged(p) ? `${p}:${v}` : `${k}:${
 const owns = (k, p, v) => v == null || p === 'skin' || !cost(k, p, v) || paid.has(name(k, p, v));
 const worn = () => ({ ...now().fit, ...trial }), trying = () => Object.keys(trial).length > 0;
 const bill = f => { let n = 0; const seen = new Set(); for (const p in f) { const id = name(unit, p, f[p]); if (!owns(unit, p, f[p]) && !seen.has(id)) { seen.add(id); n += cost(unit, p, f[p]); } } return n; };
-let unit = 'recruit', slot = 'main', at = 0, before = null, keepIt = () => {};
+let unit = 'recruit', slot = 'main', at = 0, before = null, pop = false, keepIt = () => {};
 const COLORS = { skin: ['#f0c9a4', '#d9b08c', '#b98258', '#8a5a3a', '#5e3d2a', '#94a68b', '#8fa8c8'], '': ['#efe5cd', '#2b2830', '#a93434', '#d9762c', '#e0b43c', '#4f8a4a', '#2f9a92', '#4a78c8', '#7a4fb0', '#cf6aa8', '#8a5a34', '#8f959f'] };
 const swatches = () => COLORS[slot] || COLORS[''], hex = v => /^#[0-9a-f]{6}$/i.test(v);
 const blank = () => ({ on: true, fit: {} }), looks = (k = unit) => mine.sets[k] || [blank()], now = () => looks()[at] || looks()[0];
@@ -30,6 +30,7 @@ export function load(store) {
   try {
     const s = JSON.parse(store.get('paints', 'null')); if (Array.isArray(s)) paid = new Set(s.filter(x => typeof x === 'string' && x.length < 40));
     else { for (const k in mine.sets) for (const x of mine.sets[k]) for (const p in x.fit) if (!owns(k, p, x.fit[p])) paid.add(name(k, p, x.fit[p])); keepIt(); } // what was already in use when prices came in stays unlocked
+    if (paid.delete('knight:helm:crown')) { refund(9); keepIt(); } // the cavalry crown is gone: its price comes back
   } catch { /* none unlocked */ }
   refit();
 }
@@ -49,10 +50,13 @@ export function open() {
     <div class="glass"><canvas id="model" width="440" height="520" aria-label="${UNITS[unit].name}"></canvas><div class="dice">${dice()}</div></div>
     <div class="scroll" id="fit"><h3>Saved looks</h3><div class="looks">${l.map((x, i) => `<button data-a="wear" data-i="${i}" class="${i === at ? 'on' : ''} ${x.on ? 'live' : ''}" aria-pressed="${i === at}" aria-label="Look ${i + 1}, ${x.on ? 'active' : 'not active'}"><canvas width="104" height="112"></canvas><b>${i + 1}</b></button>`).join('')}${l.length < MOST ? '<button data-a="fresh" class="add" aria-label="Add a look">+<small>New look</small></button>' : ''}</div>
     <button class="big ${now().on ? '' : 'go'}" data-a="live">${now().on ? `Look ${at + 1} is active. Tap to turn off` : `Activate look ${at + 1}`}</button><p>${on > 1 ? `New ${many()} wear one of your ${on} active looks at random.` : on ? `All your ${many()} wear the active look. Activate more to mix them.` : `No look is active, so ${many()} wear the usual mix.`}</p>
-    <h3>Change look ${at + 1}</h3><p>Try on anything for free. You buy each thing once: plain gear costs least, detailed gear a bit more, and every color is <span class="silver"><em></em>${COLOR}</span>.${w.parts.some(x => x[0] === 'gem') ? ' A magic stone changes how attacks look, not how strong they are.' : ''}</p>${rows(w.parts.filter(x => !flagged(x[0])))}${w.parts.some(x => flagged(x[0])) ? `<h3>Commander's banner</h3>${rows(w.parts.filter(x => flagged(x[0])))}<div class="slots">${slots(w.colors.filter(x => flagged(x[0])))}</div>${flagged(slot) ? mixer : ''}` : ''}
+    <h3>Change look ${at + 1}</h3><p>Try on anything for free. You buy each thing once: plain gear costs least, detailed gear a bit more, and every color is <span class="silver"><em></em>${COLOR}</span>.${w.parts.some(x => x[0] === 'gem') ? ' A magic stone changes how attacks look, not how strong they are.' : ''}</p>${rows(w.parts.filter(x => !flagged(x[0]) && x[0] !== 'lead'))}${helmets(w, f)}${w.parts.some(x => flagged(x[0])) ? `<h3>Commander's banner</h3>${rows(w.parts.filter(x => flagged(x[0])))}<div class="slots">${slots(w.colors.filter(x => flagged(x[0])))}</div>${flagged(slot) ? mixer : ''}` : ''}
     <h3>Your colors</h3><div class="slots">${slots(w.colors.filter(x => !flagged(x[0])))}</div>${flagged(slot) ? '' : mixer}
     ${slot === 'main' && !trying() ? '<button class="big" data-a="same">Use this color for every unit</button>' : ''}</div></div>`;
 }
+// The commander's helmet folds out: every kind this unit has, made grander. While it is open the model is the commander.
+const helmets = (w, f) => { const l = w.parts.find(x => x[0] === 'lead')?.[2]; if (!l) return ''; const now = l.find(([v]) => v === f.lead)?.[1] || 'Standard';
+  return `<button class="fold ${pop ? 'on' : ''}" data-a="fold" aria-expanded="${pop}"><b>Commander's helmet</b><span>${now}</span><i>${pop ? '&#9652;' : '&#9662;'}</i></button>${pop ? `<div class="picks">${[[undefined, 'Standard'], ...l].map(([v, n]) => { const o = owns(unit, 'lead', v); return `<button data-a="crest" ${v ? `data-v="${v}"` : ''} class="${f.lead === v ? 'on' : ''} ${o ? '' : 'shut'}" aria-pressed="${f.lead === v}">${n}${o ? '' : `<span class="silver"><em></em>${cost(unit, 'lead', v)}</span>`}</button>`; }).join('')}</div>` : ''}`; };
 // Under the model: the price of everything being tried on, or the dice.
 export function dice() {
   if (!trying()) return `<button class="flat" data-a="chance">Randomize</button>${before ? '<button class="flat" data-a="undo">Undo</button>' : ''}`;
@@ -75,6 +79,8 @@ export const act = {
   live: () => { const x = own()[at]; x.on = !x.on; changed(); },
   scrap: () => { const l = own(); if (l.length < 2) return; l.splice(at, 1); at = Math.max(0, at - 1); changed(); },
   part: d => { const c = [undefined, ...WARDROBE[unit].parts.find(x => x[0] === d.k)[2].map(x => x[0])], v = c[(c.indexOf(worn()[d.k]) + +d.d + c.length) % c.length]; put(d.k, v); },
+  fold: () => { pop = !pop; },
+  crest: d => put('lead', d.v || undefined),
   slot: d => { slot = d.k; },
   tint: d => put(slot, d.c || undefined),
   undress: () => { own()[at].fit = {}; changed(); },
@@ -99,7 +105,7 @@ export function animate(cv) {
   const frame = now => {
     if (!cv.isConnected) return; const t = (now - t0) / 1000, round = Math.floor(t / 3.2), p = t % 3.2, f = FIG[unit], z = f.big ? 120 : f.hoof ? 135 : 195;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.translate(cv.width / 2 - (f.hoof ? 24 : f.big ? 0 : 20), 440); g.scale(z, z);
-    mine.show = worn(); World.prototype.unit.call(null, g, { id: round + 3, k: unit, o: mine.team, u: true, rx: 0, ry: 0, face: 1, ph: 0, hp: 1, max: 1, fl: 0, hurt: -999, moving: p < 1.1, swing: p > 1.5 ? now - (p - 1.5) * 1000 : 0 }, now); mine.show = null; requestAnimationFrame(frame);
+    mine.show = worn(); World.prototype.unit.call(null, g, { plain: !pop, id: round + 3, k: unit, o: mine.team, u: true, rx: 0, ry: 0, face: 1, ph: 0, hp: 1, max: 1, fl: 0, hurt: -999, moving: p < 1.1, swing: p > 1.5 ? now - (p - 1.5) * 1000 : 0 }, now); mine.show = null; requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }

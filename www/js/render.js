@@ -1,10 +1,11 @@
 // Draws the world from the latest server snapshot.
 import { rig, rigSprite, rigKit } from './rigs.js';
 import { person, hulk, lodged } from './fallen.js';
-import { sprite, cache, shade, skull, gilt } from './brush.js';
+import { sprite, cache, shade, skull } from './brush.js';
 import { burn, blaze, holder } from './fire.js';
 import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, CREWS, crewed, sideAngle, edgePoint, FRONT, LURE, crowded } from './sim.js';
 import { raising } from './raise.js';
+import { badge, badgeAt } from './rank.js';
 import { kitOf, buildingSprite, livePicture, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
 import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
@@ -16,7 +17,7 @@ import { taller } from './stages.js';
 import { rooftop, lookout, loose } from './rooftop.js';
 import { FORGE } from './art.js';
 import { spellShot, spellBurst } from './gear.js';
-import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, spineSprite, armSprite, shieldSprite, ammoSprite } from './figures.js';
+import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, spineSprite, sigil, frontSprite, wreckSprite, steedSprite, armSprite, shieldSprite, ammoSprite } from './figures.js';
 
 export class World {
   constructor(map, my) {
@@ -81,7 +82,7 @@ export class World {
     if (hp[0] < e.own) e.sting = now; e.own = hp[0];
     for (const m of e.men) { const h = hp[m.i], on = h > 0; if (m.on && !on) { this.drop(m, now, e); m.rx = null; } if (!m.on && on) m.since = now; if (on && h < m.hp) m.sting = now; m.hp = h; m.max = 1; m.on = on; e.up += on; }
   }
-  drop(m, now, of) { if (m.rx == null) return; this.falling.push({ k: m.k, o: m.o, id: m.id, ph: m.ph, rx: m.rx, ry: m.ry, vis: (of || m).vis, fell: now + (of ? m.i * 45 : 0), away: Math.sin(m.ph * 5) > 0 ? 1 : -1, sc: of ? MAN : size(m.k) }); }
+  drop(m, now, of) { if (m.rx == null) return; this.falling.push({ k: m.k, o: m.o, id: m.id, ph: m.ph, rx: m.rx, ry: m.ry, vis: (of || m).vis, fell: now + (of ? m.i * 45 : 0), away: Math.sin(m.ph * 5) > 0 ? 1 : -1, sc: of ? MAN : size(m.k), man: !!of }); }
   // The troops go ahead and the commander follows. The commander fights from just behind them, and steps up as the last one left.
   march(e, now, dt) {
     const hoof = FIG[e.k].hoof ? 1.45 : 1, push = e.swing && now - e.swing < 900 && UNITS[e.k].range < 2 ? 0.2 : 0;
@@ -126,15 +127,15 @@ export class World {
   topple(g, now) {
     this.falling = this.falling.filter(e => {
       const p = Math.max(0, (now - e.fell) / 340); if (p >= 1) { this.bury(e); return false; }
-      if ((e.vis ?? 1) < 0.15 || UNITS[e.k].cost?.[1] >= 60) return true; g.save(); g.globalAlpha = Math.min(1, e.vis ?? 1); g.translate(e.rx, e.ry); g.scale(e.away * e.sc, e.sc); g.rotate(-1.5 * p * p); for (const f of [bodySprite, shieldSprite, armSprite]) { const s = f(e.k, e.o, e.id); if (s) put(g, s, 0, 0); } g.restore(); return true;
+      if ((e.vis ?? 1) < 0.15) return true; if (FIG[e.k].wreck) { this.bury(e); return false; } // a machine breaks down where it stands g.save(); g.globalAlpha = Math.min(1, e.vis ?? 1); g.translate(e.rx, e.ry); g.scale(e.away * e.sc, e.sc); g.rotate(-1.5 * p * p); for (const f of [bodySprite, shieldSprite, armSprite]) { const s = f(e.k, e.o, e.id); if (s) put(g, s, 0, 0); } g.restore(); return true;
     });
   }
   bury(e) {
     const i = Math.floor(e.ry) * N + Math.floor(e.rx); if (!(i >= 0 && i < N * N) || (e.stuck ? this.at[i] : this.gore[i] > 5)) return; const full = (e.stuck ? 0 : ++this.gore[i]) > 4, reach = 1.7; // a heap of this many is plenty for one spot
-    // They are painted on sharp sheets of 8 by 8 tiles, made where the fighting is; past 20 sheets, straight onto the ground.
+    // They are painted on sharp sheets of 8 by 8 tiles, made where the fighting is; past 16 sheets, straight onto the ground.
     for (let b = Math.floor((e.ry - reach) / 8); b <= Math.floor((e.ry + reach) / 8); b++) for (let a = Math.floor((e.rx - reach) / 8); a <= Math.floor((e.rx + reach) / 8); a++) {
-      if (a < 0 || b < 0 || a > 6 || b > 6) continue; const key = b * 7 + a; let sheet = this.field.get(key); if (!sheet && this.field.size < 20) { sheet = document.createElement('canvas'); sheet.width = sheet.height = 640; this.field.set(key, sheet); }
-      if (sheet) this.lay(sheet.getContext('2d'), 80, a * 8, b * 8, e, full); else { const g = this.ground.getContext('2d'); g.save(); g.beginPath(); g.rect(a * 384, b * 384, 384, 384); g.clip(); this.lay(g, this.ground.width / N, 0, 0, e, full); g.restore(); }
+      if (a < 0 || b < 0 || a > 6 || b > 6) continue; const key = b * 7 + a; let sheet = this.field.get(key); if (!sheet && this.field.size < 16) { sheet = document.createElement('canvas'); sheet.width = sheet.height = 8 * SHARP; this.field.set(key, sheet); }
+      if (sheet) this.lay(sheet.getContext('2d'), SHARP, a * 8, b * 8, e, full); else { const g = this.ground.getContext('2d'); g.save(); g.beginPath(); g.rect(a * 384, b * 384, 384, 384); g.clip(); this.lay(g, this.ground.width / N, 0, 0, e, full); g.restore(); }
     }
   }
   lay(g, P, ox, oy, e, full) {
@@ -156,26 +157,26 @@ export class World {
       g.globalAlpha = 0.3; g.fillStyle = '#c23a34'; if (e.o >= 0) { g.beginPath(); g.ellipse(-0.06, -0.02, 0.12, 0.035, 0.3, 0, 7); g.fill(); }
     }
     g.globalAlpha = 1; if (full) { g.restore(); this.miniBase = null; return; }
-    const lay = (sprite, x, y, turn, sc = 1, flat = 0.82, dim = 0.36) => { // a piece of the figure, dulled, flat on the ground
-      if (!sprite) return; const cv = this.slab ||= document.createElement('canvas'); cv.width = sprite.c.width; cv.height = sprite.c.height; const h = cv.getContext('2d'); h.drawImage(sprite.c, 0, 0); h.globalCompositeOperation = 'source-atop'; h.fillStyle = `rgba(26,18,20,${dim})`; h.fillRect(0, 0, cv.width, cv.height);
-      g.save(); g.translate(x, y); g.scale(sc, sc * flat); g.rotate(turn); g.drawImage(cv, -sprite.ax, -sprite.ay, sprite.w, sprite.h); g.restore();
-    };
-    const w = e.away, body = bodySprite(e.k, e.o, e.id), arm = armSprite(e.k, e.o, e.id), sh = shieldSprite(e.k, e.o, e.id), way = r();
-    if (machine) { // a wreck: the frame on its side, planks and a loose wheel
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(0, 0, 0.75, 0.24, 0, 0, 7); g.fill(); lay(body, 0.1 * w, 0.05, 0.42 * w, 0.95, 0.75, 0.45); for (let j = 0; j < 6; j++) { const a = r() * 3, x = (r() - 0.5) * 1.5, y = (r() - 0.3) * 0.6; for (const [c, t] of [['#1c120e', 0.11], ['#6b4a30', 0.065]]) { g.strokeStyle = c; g.lineWidth = t; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 0.36, y + Math.sin(a) * 0.18); g.stroke(); } }
-    } else if (e.k === 'bones') { remains(g, r); lay(arm, w * 0.25, 0.3, -1.3 * w); }
-    else {
-      const { d, deadHorse } = remainsOf(e.k, e.o, e.id), way2 = r() * 6.283; // they lie whichever way they fell
+    // Everything about the dead is first painted on a sheet of its own, then set down once, a little dulled, with a soft shadow round it.
+    const w = e.away, size2 = Math.ceil(P * 5.2), cv = this.slab ||= document.createElement('canvas'); if (cv.width !== size2) cv.width = cv.height = size2; const home = g; g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size2, size2); g.setTransform(P * e.sc, 0, 0, P * e.sc, size2 / 2, size2 / 2); g.lineCap = g.lineJoin = 'round'; g.imageSmoothingQuality = 'high';
+    const settle = (dim, shadow = 0.6) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(30,20,22,${dim})`; g.fillRect(0, 0, size2, size2); g.globalCompositeOperation = 'source-over'; const t = home.getTransform(); home.save(); home.setTransform(1, 0, 0, 1, 0, 0); home.shadowColor = `rgba(8,4,6,${shadow})`; home.shadowBlur = P * 0.07; home.shadowOffsetX = P * 0.02; home.shadowOffsetY = P * 0.035; home.drawImage(cv, t.e - size2 / 2, t.f - size2 / 2); home.restore(); g = home; };
+    const lay = (sprite, x, y, turn, sc = 1, flat = 0.82) => { if (!sprite) return; g.save(); g.translate(x, y); g.scale(sc, sc * flat); g.rotate(turn); g.drawImage(sprite.c, -sprite.ax, -sprite.ay, sprite.w, sprite.h); g.restore(); };
+    const chief = e.o >= 0 && SQUAD[e.k] && !e.man, body = f.wreck ? null : bodySprite(e.k, e.o, e.id, 3, chief), arm = armSprite(e.k, e.o, e.id), sh = shieldSprite(e.k, e.o, e.id, 2), way = r();
+    if (machine) { // still standing where it broke down
+      g.scale(w, 1); lay(wreckSprite(e.k, e.o, e.id), 0, 0.1, 0, 1, 1); settle(0.1, 0.75);
+    } else {
+      const d = remainsOf(e.k, e.o, e.id).d || {}, way2 = r() * 6.283; // they lie whichever way they fell
       const at = (x, y, sc, draw, a = way2) => { g.save(); g.translate(x, y); g.scale(w * sc, sc * 0.88); g.rotate(a); draw(); g.restore(); };
-      const steed = legs => at(0, 0, 1, () => hulk(g, r, { legs, mid: [0, -0.55], body: () => deadHorse(g), eyes: [[0.6, -0.87, 0.034]], lid: '#8a8070', dry: e.k === 'rider' }));
-      const relic = e.o >= 0 && !f.big && !f.hoof && way > 0.78; // most leave a body; some only what they carried
+      const steed = legs => at(0, 0, 1, () => hulk(g, r, { legs, mid: [0, -0.55], body: () => put(g, steedSprite(e.k, e.o, e.id), 0, 0), eyes: [[0.6, -0.87, 0.034]], lid: '#8a8070', dry: 1 }));
+      const relic = e.o >= 0 && !f.big && !f.hoof && !chief && way > 0.82; // most leave a body; some only what they carried
+      const doll = { leg: f.leg || d.leg, skin: d.skin, sleeve: e.k === 'bones' || e.k === 'lich' ? 0 : d.bare ? d.skin : d.metal || shade(d.coat || '#777777', 0.75), robe: d.robe, bare: d.bare, wide: d.wide, bony: e.k === 'bones' }, free = ['ghoul', 'bones', 'lich', 'archer'].includes(e.k) || r() < 0.55; // whether the weapon is still in the hand
       if (!relic) {
         if (e.k === 'knight') steed([[-0.36, -0.22, 0.2, 0.34], -0.36, 0.085, '#3f322b', '#1a1412', 0.36]);
         else if (e.k === 'rider') steed([[-0.36, -0.22, 0.2, 0.34], -0.36, 0.06, '#a89f86', '#4a4438', 0.36]);
-        if (f.hoof === 1 || f.hoof === 2) at(-w * 0.12, 0.42, 0.92, () => person(g, r, d), r() * 6.283);
-        else if (e.k === 'hound') at(0, 0, 1, () => hulk(g, r, { legs: [[-0.46, -0.3, 0.2, 0.36], -0.34, 0.1, '#5a5060', '#e6dec6', 0.36], mid: [0, -0.55], body: () => put(g, bodySprite('hound', e.o, e.id, 1), 0, 0), head: () => put(g, armSprite('hound', e.o, e.id), 0, 0), neck: [0.36, -0.62], eyes: [[0.65, -0.74, 0.036]], lid: '#857a88', tongue: [0.76, -0.48] }));
-        else if (e.k === 'behemoth') at(0, 0, 1, () => hulk(g, r, { legs: [[-0.7, -0.46, 0.3, 0.54], -0.5, 0.22, '#5c5452', '#d9d0b8', 0.52], mid: [0, -0.8], body: () => put(g, bodySprite('behemoth', e.o, e.id, 1), 0, 0), head: () => put(g, armSprite('behemoth', e.o, e.id), 0, 0), neck: [0.46, -0.9], eyes: [[0.855, -0.93, 0.062]], lid: '#8a7a5c', tongue: [0.86, -0.52] }));
-        else at(0, 0, e.k === 'lich' ? 2.1 : f.wide ? 1.75 : 1.06, () => person(g, r, d));
+        if (f.hoof === 1 || f.hoof === 2) at(-w * 0.12, 0.44, 0.95, () => person(g, r, { body: top(body, 0.6), clip: [-0.34, 0.2] }, { ...doll, hip: 0.02, neckAt: 0.62 }, [0, -0.36]), r() * 6.283); // the rider, thrown clear
+        else if (e.k === 'hound') at(0, 0, 1, () => hulk(g, r, { legs: [[-0.46, -0.3, 0.2, 0.36], -0.34, 0.1, '#5a5060', '#e6dec6', 0.36], mid: [0, -0.55], body: () => put(g, body, 0, 0), head: () => put(g, arm, 0, 0), neck: [0.36, -0.62], eyes: [[0.65, -0.74, 0.036]], lid: '#857a88', tongue: [0.76, -0.48] }));
+        else if (e.k === 'behemoth') at(0, 0, 1, () => hulk(g, r, { legs: [[-0.7, -0.46, 0.3, 0.54], -0.5, 0.22, '#5c5452', '#d9d0b8', 0.52], mid: [0, -0.8], body: () => put(g, body, 0, 0), head: () => put(g, arm, 0, 0), neck: [0.46, -0.9], eyes: [[0.855, -0.93, 0.062]], lid: '#8a7a5c', tongue: [0.86, -0.52] }));
+        else at(0, 0, 1.04, () => person(g, r, { body, arm: free ? arm : null }, doll, f.at));
       }
       // what is still sticking out of them: often for monsters, seldom for your own
       const q = rng(e.id * 977 + 13), foe = e.o < 0, great = f.big || f.wide || e.k === 'lich' || e.k === 'behemoth';
@@ -185,8 +186,9 @@ export class World {
         for (const [x, y] of P) { const v = q(); lodged(g, q, !foe || v < 0.5 ? 'arrow' : v < 0.68 ? 'spear' : v < 0.8 ? 'javelin' : v < 0.9 ? 'axe' : great ? 'bolt' : 'fork', x, y, (q() - 0.5) * 1.5, d?.dry, !foe); }
       }
       // what they let go of
-      if (e.o >= 0 && (relic || (d.metal || e.k === 'mage' || e.k === 'recruit') && r() < 0.6)) helmet(g, relic ? -w * 0.1 : -w * Math.cos(way2) * 0.76, relic ? 0.05 : -Math.sin(way2) * 0.66, e.k, w); // by the head, where it rolled
-      if (sh) lay(sh, w * (0.35 + r() * 0.2), 0.3, (0.4 + r()) * w); if (arm && !['ghoul', 'hound', 'behemoth'].includes(e.k)) lay(arm, w * (0.15 + r() * 0.35), 0.38, (f.hoof ? 0.2 : 0.8 + r() * 0.9) * -w, 1, 0.82, 0.25);
+      if (relic) helmet(g, -w * 0.1, 0.05, e.k, w);
+      if (sh) lay(sh, w * (0.42 + r() * 0.2), 0.42, (0.4 + r()) * w); if (arm && (relic || !free || f.hoof) && !['ghoul', 'hound', 'behemoth'].includes(e.k)) lay(arm, w * (0.15 + r() * 0.35), 0.42, (f.hoof ? 0.2 : 0.8 + r() * 0.9) * -w);
+      settle(0.2, relic ? 0 : 0.6); // small things on the ground throw no shadow
     }
     g.restore();
   }
@@ -292,9 +294,9 @@ export class World {
     const chief = team >= 0 && SQUAD[e.k] && !e.man; if (chief) banner(g, e.k, team, e.id, now);
     legs(g, e.k, walk); g.translate(push, -breath - lift);
     const bad = e.man || e.lead ? e.bad || 0 : harm(e); if (bad > 1 && !f.big) g.rotate(0.07); // the badly hurt stoop
-    if ((e.lead || this && !e.man) && SPIKES[e.k]) spines(g, e.k); // the alpha of a pack. Drawn with the body, so the spines never part from it
-    const torso = bodySprite(e.k, team, e.id, bad); if (chief) put(g, gilt(torso), 0, 0); put(g, torso, 0, 0);
-    const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) { if (chief) put(g, gilt(sh), 0, 0); put(g, sh, 0, 0); }
+    if ((e.lead || this && !e.man) && SPIKES[e.k]) spines(g, e.k); const boss = team < 0 && (e.lead || this && !e.man) && sigil(e.k, 'behind'); if (boss) put(g, boss, 0, 0); // the alpha of a pack. Drawn with the body, so the spines never part from it
+    const torso = bodySprite(e.k, team, e.id, bad, chief && !e.plain); const pin = () => { if (chief && !e.plain) put(g, badge(e.k), ...badgeAt(e.k)); }; put(g, torso, 0, 0); if (boss) put(g, sigil(e.k, 'over'), 0, 0);
+    const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) put(g, sh, 0, 0); if (!up) pin();
     const [ax, ay] = f.at; g.save(); g.translate(ax, ay); g.rotate(turn + (e.moving ? walk * 0.05 : 0)); g.translate(-ax, -ay);
     if (how === 'thrust' || how === 'lance') g.translate(m[3] || 0, 0); else if (how === 'bolt') g.translate(m[3] || 0, 0);
     if (f.bow) { // the string, and the next arrow once it is drawn
@@ -305,10 +307,11 @@ export class World {
     if (e.k === 'mage' || e.k === 'warlock') { const [x, y] = f.tip, R = 0.27 + Math.sin(now / 300 + e.ph) * 0.025; g.globalAlpha = 0.5 * seen; g.drawImage(blob(glow(e.k, team, e.id)), x - R, y - R, R * 2, R * 2); g.globalAlpha = seen; } // the crystal always glows a little
     if (f.tip && a < 0.7) { const [x, y] = f.tip, q = Math.sin(a / 0.7 * 3.14); g.globalAlpha = q; const R = 0.24 + q * 0.3; g.drawImage(blob(glow(e.k, team, e.id)), x - R, y - R, R * 2, R * 2); g.globalAlpha = seen; }
     g.restore();
+    const near = f.front && frontSprite(e.k, team, e.id, bad); if (near) put(g, near, 0, 0);
     if (a < 0.5 && (how === 'swing' || how === 'claw' || how === 'bite')) { // the sweep of the blow
       const q = Math.max(0, (a - 0.2) / 0.3), r = how === 'swing' ? f.wide ? 1.05 : f.hoof ? 0.85 : 0.62 : 0.42; if (q > 0) { g.strokeStyle = `rgba(255,246,222,${0.7 * (1 - q)})`; g.lineWidth = r * 0.16; g.beginPath(); g.arc(ax, ay, r, -1.3, -1.3 + Math.min(1, q * 1.7) * 2); g.stroke(); }
     }
-    if (up) { g.save(); g.translate(up * 0.46, -up * 0.12); put(g, sh, 0, 0); g.restore(); }
+    if (up) { g.save(); g.translate(up * 0.46, -up * 0.12); put(g, sh, 0, 0); pin(); g.restore(); }
     if (e.load) { g.globalAlpha = 1; g.fillStyle = '#120c10'; g.beginPath(); g.arc(-0.2, -0.4, 0.135, 0, 7); g.fill(); g.fillStyle = e.load === GOLD ? '#f0bb45' : e.load === ELIXIR ? '#f08be0' : '#8a6743'; g.beginPath(); g.arc(-0.2, -0.4, 0.115, 0, 7); g.fill(); }
     if (e.torch > 0.45 && this?.dark > 0.45) { // the torch itself, held up in the free hand
       const x = f.hoof ? -0.34 : f.wide ? -0.42 : -0.24, y = f.hoof ? -1.02 : f.wide ? -0.5 : -0.52, n = now / 80 + e.ph, h = (0.17 + Math.sin(n) * 0.03) * e.torch; g.globalAlpha = seen * Math.min(1, (this.dark - 0.45) * 5) * Math.min(1, (e.torch - 0.45) * 4);
@@ -482,11 +485,8 @@ export class World {
 const put = (g, s, x, y, sc = 1) => g.drawImage(s.c, x - s.ax * sc, y - s.ay * sc, s.w * sc, s.h * sc);
 const GLOW = { 1: '180,90,255', 2: '80,240,200', 3: '130,215,255', 4: '190,160,120', 5: '255,130,50', 6: '120,230,130', 7: '200,215,235' };
 // A skull and a few scattered bones.
-function remains(g, r, sc = 1) {
-  const bone = (x, y, a, l) => { const dx = Math.cos(a) * l, dy = Math.sin(a) * l * 0.6; for (const [c, w, k] of [['#4a4133', 0.064, 0.041], ['#cfc6ac', 0.05, 0.034]]) { g.strokeStyle = g.fillStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy); g.stroke(); for (const s of [-1, 1]) { g.beginPath(); g.arc(x + s * dx, y + s * dy, k, 0, 7); g.fill(); } } };
-  for (let j = 0; j < 5; j++) bone((r() - 0.5) * 0.7 * sc, (r() - 0.4) * 0.42 * sc, r() * 3.14, (0.09 + r() * 0.06) * sc);
-  g.save(); g.translate((r() - 0.5) * 0.3, -0.06); g.rotate((r() - 0.5) * 1.6); skull(g, '#d5ccb2', 0, 0, 0.115, 0, r() * 0.3); g.restore();
-}
+// The part of a picture above a height: the rider without the horse.
+const top = (s, y) => ({ ...s, ay: s.ay - y, low: 0 });
 // What was on their head, lying where it rolled.
 const shadeOf = c => shade(c, 0.6);
 function helmet(g, x, y, k, w) {
@@ -500,12 +500,10 @@ const LAMP = { keep: '255,160,80', hovel: '255,170,90', store: '255,165,80', bar
 // The light a caster carries: blue for mages, purple for warlocks, or the magic colour picked in the wardrobe.
 const spellLight = e => e.k === 'mage' ? (glow('mage', e.o, e.id) === FIG.mage.glow ? '90,165,255' : glow('mage', e.o, e.id)) : e.k === 'warlock' ? glow('warlock', e.o, e.id) : '';
 // Everyone is a little smaller than drawn. A commander is as tall as the squad and stands out by the banner and a thin gold edge.
-const MAN = 0.68, alpha = k => !!(SQUAD[k] && UNITS[k].foe), size = k => SQUAD[k] ? UNITS[k].foe ? ALPHA[k] || 1 : MAN : 0.85;
+const SHARP = 104, MAN = 0.68, alpha = k => !!(SQUAD[k] && UNITS[k].foe), size = k => SQUAD[k] ? UNITS[k].foe ? ALPHA[k] || 1 : MAN : 0.85;
 const ALPHA = { rider: 0.92, hound: 0.98 }, SPIKES = { // where each spine grows from the back, top to bottom: x, y, angle. They get longer on the way down.
   ghoul: { from: 0.1, to: 0.34, at: [[-0.05, -0.62, -1.95], [-0.13, -0.59, -2.2], [-0.19, -0.52, -2.5], [-0.215, -0.44, -2.8], [-0.2, -0.35, -3.02], [-0.17, -0.26, -3.2]] },
   bones: { from: 0.09, to: 0.28, at: [[-0.05, -0.6, -2.1], [-0.08, -0.53, -2.35], [-0.09, -0.46, -2.6], [-0.09, -0.39, -2.85], [-0.07, -0.31, -3.05]] },
-  acolyte: { from: 0.1, to: 0.32, at: [[-0.1, -0.64, -2.1], [-0.16, -0.57, -2.35], [-0.18, -0.48, -2.6], [-0.17, -0.38, -2.85], [-0.18, -0.28, -3.05]] },
-  rider: { from: 0.1, to: 0.32, at: [[-0.13, -1.06, -2.1], [-0.17, -0.97, -2.35], [-0.19, -0.88, -2.6], [-0.22, -0.78, -2.8], [-0.25, -0.68, -3.0]] },
   hound: { from: 0.18, to: 0.36, at: [[0.16, -0.78, -1.75], [0.02, -0.71, -1.85], [-0.13, -0.68, -1.95], [-0.28, -0.67, -2.05], [-0.43, -0.64, -2.2]] },
 };
 const spines = (g, k) => put(g, spineSprite(k, SPIKES[k]), 0, 0);

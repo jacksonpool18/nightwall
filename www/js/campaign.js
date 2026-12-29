@@ -26,6 +26,7 @@ export function began(level) { save.tally[level][0]++; keepIt(); }
 // Free play pays at every dawn, so nothing is lost by leaving. Also remembers the longest stand.
 export function dawn(level, night) { const n = nightly(level, night); save.silver += n; if (night === NIGHTS) save.tally[level][1]++; const record = night > (save.best[level] || 0); if (record) save.best[level] = night; keepIt(); return [n, record]; }
 export function spend(n) { if (save.silver < n) return false; save.silver -= n; keepIt(); return true; }
+export function refund(n) { save.silver += n; keepIt(); }
 export function buy(k) { if (!(k in SHOP) || save.owned.includes(k) || save.silver < SHOP[k]) return false; save.silver -= SHOP[k]; save.owned.push(k); keepIt(); return true; }
 export function train(k) { const v = save.boons[k] || 0; if (!(k in LASTING) || v >= BOONS[k].max || !spend(LASTING[k])) return false; save.boons[k] = v + 1; keepIt(); return true; }
 export const canTrain = () => Object.keys(LASTING).some(k => (save.boons[k] || 0) < BOONS[k].max && save.silver >= LASTING[k]);
