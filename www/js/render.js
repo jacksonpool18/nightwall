@@ -1,7 +1,8 @@
 // Draws the world from the latest server snapshot.
 import { rig, rigSprite, rigKit } from './rigs.js';
 import { person, hulk, lodged } from './fallen.js';
-import { sprite, cache, shade, skull } from './brush.js';
+import { sprite, cache, shade, skull, gilt } from './brush.js';
+import { burn, blaze, holder } from './fire.js';
 import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, CREWS, crewed, sideAngle, edgePoint, FRONT, LURE, crowded } from './sim.js';
 import { raising } from './raise.js';
 import { kitOf, buildingSprite, livePicture, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
@@ -288,12 +289,12 @@ export class World {
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(e.rx, e.ry, UNITS[e.k].boss ? 0.65 : f.big ? 0.7 : f.hoof ? 0.55 : f.wide ? 0.45 : 0.27, f.big ? 0.2 : 0.13, 0, 0, 7); g.fill();
     if (e.fl) for (const [bit, c] of [[1, '#8fdcff'], [2, '#ff8a4a'], [4, '#c9d6e6']]) if (e.fl & bit) { g.strokeStyle = c; g.lineWidth = 0.06; g.beginPath(); g.ellipse(e.rx, e.ry, 0.3 + bit * 0.05, 0.14 + bit * 0.025, 0, 0, 7); g.stroke(); }
     g.save(); g.translate(e.rx, e.ry); g.scale(e.face, 1); g.rotate(tilt(e)); g.lineCap = g.lineJoin = 'round'; g.globalAlpha = now - e.hurt < 110 ? 0.55 * seen : seen;
-    if (team >= 0 && SQUAD[e.k] && !e.man) banner(g, e.k, team, e.id, now);
+    const chief = team >= 0 && SQUAD[e.k] && !e.man; if (chief) banner(g, e.k, team, e.id, now);
     legs(g, e.k, walk); g.translate(push, -breath - lift);
     const bad = e.man || e.lead ? e.bad || 0 : harm(e); if (bad > 1 && !f.big) g.rotate(0.07); // the badly hurt stoop
     if ((e.lead || this && !e.man) && SPIKES[e.k]) spines(g, SPIKES[e.k]); // the alpha of a pack. Drawn with the body, so the spines never part from it
-    put(g, bodySprite(e.k, team, e.id, bad), 0, 0);
-    const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) put(g, sh, 0, 0);
+    const torso = bodySprite(e.k, team, e.id, bad); if (chief) put(g, gilt(torso), 0, 0); put(g, torso, 0, 0);
+    const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) { if (chief) put(g, gilt(sh), 0, 0); put(g, sh, 0, 0); }
     const [ax, ay] = f.at; g.save(); g.translate(ax, ay); g.rotate(turn + (e.moving ? walk * 0.05 : 0)); g.translate(-ax, -ay);
     if (how === 'thrust' || how === 'lance') g.translate(m[3] || 0, 0); else if (how === 'bolt') g.translate(m[3] || 0, 0);
     if (f.bow) { // the string, and the next arrow once it is drawn
@@ -316,7 +317,7 @@ export class World {
         for (const [c, w] of [['#17111c', 0.13], [robe, 0.09]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(-0.1, -0.49); g.lineTo(-0.22, -0.4); g.lineTo(-0.34, -0.45); g.stroke(); }
         g.fillStyle = '#17111c'; g.beginPath(); g.ellipse(-0.39, -0.475, 0.07, 0.05, -0.2, 0, 7); g.fill(); g.fillStyle = e.k === 'mage' ? worn('mage', 'skin', team, e.id) : '#8d7a96'; g.beginPath(); g.ellipse(-0.39, -0.475, 0.05, 0.032, -0.2, 0, 7); g.fill();
         g.globalCompositeOperation = 'lighter'; g.drawImage(blob(orb), -0.4 - r * 4, oy - r * 4, r * 8, r * 8); g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgb(${orb})`; g.beginPath(); g.arc(-0.4, oy, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(-0.4 - r * 0.25, oy - r * 0.25, r * 0.45, 0, 7); g.fill();
-      } else { g.strokeStyle = '#4a3020'; g.lineWidth = 0.055; g.beginPath(); g.moveTo(x + 0.05, y + 0.26); g.lineTo(x, y); g.stroke(); g.fillStyle = '#ff8a2c'; g.beginPath(); g.moveTo(x - 0.065, y); g.quadraticCurveTo(x - 0.06, y - h * 0.6, x + Math.sin(n * 0.7) * 0.03, y - h * 1.3); g.quadraticCurveTo(x + 0.07, y - h * 0.5, x + 0.065, y); g.fill(); g.fillStyle = '#ffe27a'; g.beginPath(); g.ellipse(x, y - h * 0.3, 0.03, h * 0.38, 0, 0, 7); g.fill(); }
+      } else { for (const [c, w] of [['#17111c', 0.09], ['#6a452b', 0.05]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x + 0.05, y + 0.26); g.lineTo(x, y); g.stroke(); } g.strokeStyle = '#c7ab7c'; g.lineWidth = 0.075; g.beginPath(); g.moveTo(x + 0.012, y + 0.07); g.lineTo(x, y + 0.005); g.stroke(); blaze(g, x, y + 0.02, 0.62 * e.torch, now / 1000 + e.ph); }
     }
     g.restore(); g.globalAlpha = 1;
     if (e.fl & 8) { const t = (now / 800 + e.ph) % 1, y = e.ry - 1 - t * 0.4; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(e.rx - 0.11, y - 0.035, 0.22, 0.07); g.fillRect(e.rx - 0.035, y - 0.11, 0.07, 0.22); g.globalAlpha = 1; }
@@ -336,9 +337,9 @@ export class World {
       const kind = this.t[e.y * N + e.x]; g.save(); g.translate(e.x, e.y); rig(kind).live(g, performance.now() / 1000 + e.ph); g.restore(); const t = (performance.now() / 1300 + e.ph) % 1; g.globalAlpha = 1 - t; g.fillStyle = kind === GOLD ? '#ffc83c' : kind === ELIXIR ? '#ff7ae6' : '#d0a478'; g.beginPath(); g.arc(e.x + 0.5, e.y - 1.1 - t * 0.6, 0.12, 0, 7); g.fill(); g.globalAlpha = 1;
     }
     if (e.open) drawDoor(g, e, performance.now(), this.fort(e.k));
-    if (torch(e)) { const n = performance.now(), x = e.x + 0.3, y = e.y - 0.3 - taller('wall', this.fort('wall')), h = 0.3 + Math.sin(n / 90 + e.ph) * 0.05, w = Math.sin(n / 130 + e.ph * 3) * 0.04; g.fillStyle = '#17131a'; g.fillRect(x - 0.075, y - 0.03, 0.15, 0.08); g.fillRect(x - 0.045, y, 0.09, 0.24); g.fillStyle = '#5a3f2a'; g.fillRect(x - 0.025, y + 0.04, 0.05, 0.19); g.fillStyle = '#4a4a54'; g.fillRect(x - 0.06, y - 0.018, 0.12, 0.055); g.fillStyle = '#ff8a2c'; g.beginPath(); g.moveTo(x - 0.1, y); g.quadraticCurveTo(x - 0.09, y - h * 0.6, x + w, y - h); g.quadraticCurveTo(x + 0.1, y - h * 0.5, x + 0.1, y); g.fill(); g.fillStyle = '#ffe27a'; g.beginPath(); g.moveTo(x - 0.05, y); g.lineTo(x + w * 0.6, y - h * 0.55); g.lineTo(x + 0.05, y); g.fill(); }
+    if (torch(e)) { const x = e.x + 0.3, y = e.y - 0.38 - taller('wall', this.fort('wall')), p = holder(0.34); g.drawImage(p.c, x - p.ax, y + 0.08 - p.ay, p.w, p.h); burn(g, x, y, 1.05, performance.now() / 1000 + e.ph); }
     const [hx, hy] = HEARTH[e.k]?.[this.fort(e.k)] || []; if (hx) { const t = performance.now() / 1000 + e.ph; for (let i = 0; i < 3; i++) { const q = (t * 0.16 + i / 3) % 1; g.globalAlpha = Math.min(1, q * 5) * (1 - q) * 0.38; g.fillStyle = '#8b8582'; g.beginPath(); g.arc(e.x + hx + Math.sin(t * 0.7 + i * 2) * 0.05 + q * q * 0.35, e.y + hy - q * 0.95, 0.07 + q * 0.17, 0, 7); g.fill(); } g.globalAlpha = 1; } // supper on the fire
-    if (e.k === 'keep') rooftop(g, e, e.o < 0 ? this.my : e.o, (g, m, now) => this.unit(g, m, now), performance.now());
+    if (e.k === 'keep') rooftop(g, e, e.o < 0 ? this.my : e.o, (g, m, now) => this.unit(g, m, now), performance.now(), this.fort('keep') > 2);
     if (CREWS[e.k]) lookout(g, e, e.o, (g, m, now) => this.unit(g, m, now), performance.now(), taller(e.k, this.fort(e.k)), this.fort(e.k));
     if (e.k === 'workshop') { g.save(); g.translate(e.x, e.y); FORGE(g); forge(g, 0, 0, performance.now(), e.ph, e.q?.length > 0); g.restore(); }
     if (BUILDINGS[e.k].lure) spirit(g, e.x + 0.64, e.y - 0.44, performance.now(), e.ph);
@@ -498,8 +499,8 @@ function helmet(g, x, y, k, w) {
 const LAMP = { keep: '255,160,80', hovel: '255,170,90', store: '255,165,80', barracks: '255,120,60', workshop: '255,105,40', tent: '255,225,180', sanctum: '170,90,255', altar: '90,190,255', academy: '90,225,190', spire: '90,190,255', scarecrow: '190,210,255' };
 // The light a caster carries: blue for mages, purple for warlocks, or the magic colour picked in the wardrobe.
 const spellLight = e => e.k === 'mage' ? (glow('mage', e.o, e.id) === FIG.mage.glow ? '90,165,255' : glow('mage', e.o, e.id)) : e.k === 'warlock' ? glow('warlock', e.o, e.id) : '';
-// Everyone is a little smaller than drawn; the commander stands taller than the squad.
-const MAN = 0.68, alpha = k => !!(SQUAD[k] && UNITS[k].foe), size = k => SQUAD[k] ? UNITS[k].foe ? ALPHA[k] || 1 : 0.8 : 0.85;
+// Everyone is a little smaller than drawn. A commander is as tall as the squad and stands out by the banner and a thin gold edge.
+const MAN = 0.68, alpha = k => !!(SQUAD[k] && UNITS[k].foe), size = k => SQUAD[k] ? UNITS[k].foe ? ALPHA[k] || 1 : MAN : 0.85;
 const ALPHA = { rider: 0.92, hound: 0.98 }, SPIKES = { // where each spine grows from the back, top to bottom: x, y, angle. They get longer on the way down.
   ghoul: { from: 0.1, to: 0.34, at: [[-0.05, -0.62, -1.95], [-0.13, -0.59, -2.2], [-0.19, -0.52, -2.5], [-0.215, -0.44, -2.8], [-0.2, -0.35, -3.02], [-0.17, -0.26, -3.2]] },
   bones: { from: 0.09, to: 0.28, at: [[-0.05, -0.6, -2.1], [-0.08, -0.53, -2.35], [-0.09, -0.46, -2.6], [-0.09, -0.39, -2.85], [-0.07, -0.31, -3.05]] },

@@ -112,7 +112,7 @@ export const WORK_MAX = 3, WORK_TIME = 10;
 const steps = (g, w, e = 0) => [1, 1.5, 2].map(m => [g, w, e].map(v => Math.round(v * m / 5) * 5));
 export const WORKS = {
   keep:   { name: 'Stronger keep', short: 'Keep', icon: 'keep', costs: steps(50, 50), gain: 0.25, stat: 'keep health', info: 'Thicker stone for your keep.' },
-  walls:  { name: 'Stronger walls', short: 'Walls', icon: 'wall', costs: steps(30, 50), gain: 0.35, stat: 'wall and gate health', info: 'Iron bands, then steel plates and gold trim, on every wall and gate.' },
+  walls:  { name: 'Stronger walls', short: 'Walls', icon: 'wall', costs: steps(30, 50), gain: 0.35, stat: 'wall and gate health', info: 'Iron bands, then spikes, steel plates and gold trim, on every wall and gate.' },
   towers: { name: 'Stronger towers', short: 'Towers', icon: 'tower', costs: steps(50, 40), gain: 0.2, stat: 'tower damage and health', info: 'For every archer and mage tower.' },
   picks:  { name: 'Sharper picks', short: 'Picks', icon: 'worker', costs: steps(35, 35), gain: 0.2, stat: 'gathering speed', info: 'Collectors and auto collectors work faster.' },
   hut:    { name: 'Master builders', short: 'Builders', icon: 'hut', costs: steps(25, 40), gain: 0.5, stat: 'repair speed', info: 'Builder huts mend faster. Needs a builder hut.' },

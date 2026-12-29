@@ -2,7 +2,7 @@
 import { whole, poly, box, dot, line, rod } from './brush.js';
 import { rng } from './sim.js';
 import { living, lively, still } from './alive.js';
-export const lantern = lively('lantern', whole((g, x, y, c = '#ffb04a') => { line(g, '#2b2a31', 0.03, x - 0.1, y - 0.16, x, y - 0.18, x, y - 0.1); dot(g, 'rgba(255,170,80,.28)', x, y, 0.17); box(g, '#2b2a31', x - 0.055, y - 0.09, 0.11, 0.17); box(g, c, x - 0.032, y - 0.06, 0.064, 0.11); }));
+export const lantern = lively('lantern', whole((g, x, y, c = '#ffb04a') => { line(g, '#2b2a31', 0.03, x - 0.1, y - 0.16, x, y - 0.18, x, y - 0.1); box(g, '#2b2a31', x - 0.055, y - 0.09, 0.11, 0.17); box(g, c, x - 0.032, y - 0.06, 0.064, 0.11); }));
 export const ivy = whole((g, x, y, w, h, n) => { const r = rng(Math.round(x * 97 + y * 31) + 3); for (let i = 0; i < n; i++) { const q = r(), a = x + r() * w * (0.4 + q * 0.6), b = y + h * (1 - q * r()); line(g, 'rgba(52,70,40,.7)', 0.014, a, b, a + (r() - 0.5) * 0.08, b + 0.08); g.fillStyle = ['#4f6a3c', '#5f7d46', '#3f5733', '#76935a'][i % 4]; g.beginPath(); g.ellipse(a, b, 0.035 + r() * 0.02, 0.024 + r() * 0.014, r() * 3, 0, 7); g.fill(); } });
 export const washing = living('washing', still('washing'));
 export const flowers = whole((g, x, y, w) => { box(g, '#6b4a2e', x, y, w, 0.075); for (let i = 0; i < w / 0.045; i++) { const a = x + 0.03 + i * 0.045; line(g, '#5f7d46', 0.018, a, y, a + (i % 3 - 1) * 0.02, y - 0.06); dot(g, ['#d8574f', '#e8c25a', '#efe5cd', '#b77ad0'][i % 4], a + (i % 3 - 1) * 0.02, y - 0.075, 0.021); } });
