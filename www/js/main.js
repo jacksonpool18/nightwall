@@ -23,9 +23,7 @@ for (const k of Object.keys(sound)) { const v = parseFloat(store.get('vol-' + k,
 // measures a full-screen element, again and again, and lays itself out from that alone.
 let vw = 0, vh = 0, flip = false;
 function resize(force) {
-  // On the home screen, an iPhone can report a page shorter than the screen by the height of the status bar. 100vh is then the true height.
-  const b = $('probe').getBoundingClientRect(), tall = navigator.standalone && $('probeTall')?.offsetHeight || 0, w = Math.round(b.width), h = Math.round(tall > b.height && tall - b.height < 100 ? tall : b.height), d = Math.min(2, devicePixelRatio || 1);
-  document.documentElement.style.height = document.body.style.height = h > Math.round(b.height) ? h + 'px' : '';
+  const b = $('probe').getBoundingClientRect(), w = Math.round(b.width), h = Math.round(b.height), d = Math.min(2, devicePixelRatio || 1);
   if (!w || !h || (!force && w === vw && h === vh && d === dpr)) return;
   if ((w > h) !== (vw > vh)) flip = false; // the phone itself was turned
   vw = w; vh = h; dpr = d; turned = (touch && h > w) !== flip; W = turned ? h : w; H = turned ? w : h;
@@ -33,6 +31,7 @@ function resize(force) {
   for (const [c, on] of [['turned', turned], ['short', H <= 380], ['mid', W <= 700], ['narrow', W <= 560]]) stage.classList.toggle(c, on);
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); scrollTo(0, 0); if ($('road')) campaign();
 }
+addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
 const settle = () => { resize(); for (const t of [60, 200, 450, 900, 1600]) setTimeout(() => resize(), t); };
 for (const t of ['resize', 'orientationchange', 'pageshow', 'focus']) addEventListener(t, settle);
 window.visualViewport?.addEventListener('resize', settle); document.addEventListener('visibilitychange', settle);

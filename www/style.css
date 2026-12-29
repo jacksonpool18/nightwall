@@ -7,7 +7,10 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#0d0c12;color:var(--bone);font:500 16px/1.25 Grenze,Georgia,serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
 body{position:fixed;inset:0;width:100%}
-#probe{position:fixed;inset:0;visibility:hidden;pointer-events:none}#probeTall{position:fixed;left:0;top:0;width:1px;height:100vh;visibility:hidden;pointer-events:none}
+/* Opened upright from the home screen, an iPhone starts the page one status bar short and leaves a black strip. It only
+   gives the page the whole screen when the root is 100vh tall. #probe still measures what is really visible. */
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}body{position:static;inset:auto}}
+#probe{position:fixed;inset:0;visibility:hidden;pointer-events:none}
 /* main.js sets the exact size, so nothing depends on vh units, which phones report late when turned */
 #stage{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0}
 #stage.turned{--l:env(safe-area-inset-top,0px);--r:env(safe-area-inset-bottom,0px);--b:0px;--t:0px}
