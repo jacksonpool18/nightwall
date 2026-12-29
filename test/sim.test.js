@@ -356,3 +356,9 @@ test('campaign: later missions bring their giants, and lasting upgrades add to w
   const i = MISSIONS.findIndex(m => m.keeps?.length === 3), t = new Sim(4000 + i * 97, 1, 'normal', MISSIONS[i], false, { stores: 1, troops: 3, keep: 1 }); assert.equal(t.players[0].gold, MISSIONS[i].start.gold + 80); assert.ok(t.keeps.length === 3 && t.keeps.every(k => k.max > 1000));
   for (const k of t.keeps) assert.ok([...t.ents.values()].some(e => e.k === 'footman' && Math.hypot(e.x - k.x - 2, e.y - k.y - 2) < 5), 'a squad at each keep');
 });
+
+test('skipping the day starts the night at once, but only when playing alone', () => {
+  const s = new Sim(5, 1, 'easy'); s.step(); s.cmd(0, { t: 'dusk' }); s.step(); assert.equal(s.phase, 'night'); assert.equal(s.night, 1);
+  const l = s.left; s.cmd(0, { t: 'dusk' }); s.step(); assert.ok(s.phase === 'night' && s.left > l - 1, 'does nothing at night');
+  const two = new Sim(5, 2, 'easy'); two.step(); two.cmd(0, { t: 'dusk' }); two.step(); assert.equal(two.phase, 'day');
+});

@@ -1009,6 +1009,9 @@ export class Sim {
         }
         return;
       }
+      case 'dusk': // skip the rest of the day; only when nobody else is playing
+        if (this.phase === 'day' && this.players.length === 1) this.left = 0;
+        break;
       case 'guard': { // better guards for the keep's roof
         if (!usable || b.k !== 'keep' || b.fit > 0) return; const g = GUARDS[(b.guard || 0) + 1]; if (g && pay(g.cost)) { b.fit = FIT; this.say(p, `${g.name} on the way`); } return;
       }

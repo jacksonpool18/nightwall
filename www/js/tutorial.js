@@ -46,6 +46,7 @@ function script(ui, tut) {
     { text: () => own('barracks').length ? 'Your workers are building it. Soldiers will come from here.' : sayBuild('Next, a place to train soldiers.', 'barracks', 'base'), begin() { rich(); home(); }, at: () => own('barracks').length ? null : toBuild('barracks', 'base'), done: () => own('barracks').some(b => b.done) },
     { text: () => soldiers() >= 2 ? 'They are getting ready.' : ui.mode === 'train' ? `Now tap Knight${soldiers() ? ' once more' : ' twice'}.` : 'Time for soldiers. Tap the red Train button.', begin() { rich(); ui.stopAll(); }, at: () => soldiers() >= 2 ? null : toTrain('footman'), done: () => army() >= 2 },
     { text: () => `Monsters come at night. ${sayOrder('Defend', 'fort', 'Main fort')}`, begin() { ui.stopAll(); troops('footman', 'footman', 'archer', 'archer'); sim.sides = [0]; }, at: () => toOrder('defend', 'fort'), done: () => did('defend') },
+    { clock: true, hold: 0.3, text: () => ui.sure ? 'Tap it once more to be sure.' : 'The clock shows how long until night. You are ready, so skip the wait. Tap the moon button.', begin() { ui.stopAll(); sim.left = 60; }, at: () => { sim.left = Math.max(sim.left, 40); return '#dusk'; }, done: () => did('dusk') },
     { text: () => did('fight') ? 'Your army fights by itself. Just watch.' : `Here they come! ${sayOrder('Attack', 'near', 'Closest enemy')}`, begin() { ui.stopAll(); foes(5); }, at: () => { reserves(); return did('fight') ? null : toOrder('attack', 'near'); }, done: won },
   ];
   const more = [

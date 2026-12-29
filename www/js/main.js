@@ -82,7 +82,7 @@ function dragScroll(el, across) {
   if (across) el.addEventListener('wheel', e => { el.scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); }, { passive: false });
 }
 function how() {
-  show(`<h2>How to play</h2><p>Left thumb moves the view. The bar along the bottom picks your units, builds and trains, so you never have to hunt for anyone.</p><p>Tap Select all for your whole army. Attack goes for the closest enemy or your rally point. Defend guards the main fort or your rally point. Tap your keep to set that point. You can also tap any spot or enemy yourself.</p><p>Pick your collectors, use the two handles to split them between gold, wood and elixir, then tap Collect. Mages and warlocks are paid for with elixir, from the pink springs. Auto collectors gather by themselves: place one on gold for a drill, on trees for a sawmill, or on elixir for a pump. Each gathers 250, then wears out, and monsters leave it alone.</p><p>On the map, blue blips are you, green are friends, red are monsters. Everyone can walk through trees, and building on them clears them. Demolish removes trees, ore and your own buildings, and gives materials back. Red edges show where the next attack comes from. A lure lantern draws nearby monsters to it.</p><p>A medical tent gives you nurses and medipacks. A spell altar gives you five spells. Tap one to see what it does, then tap where to drop it, or tap the X under it to put it away.</p><button class="big" data-a="back">Back</button>`, true);
+  show(`<h2>How to play</h2><p>Left thumb moves the view. The bar along the bottom picks your units, builds and trains, so you never have to hunt for anyone.</p><p>Tap Select all for your whole army. Attack goes for the closest enemy or your rally point. Defend guards the main fort or your rally point. Tap your keep to set that point. You can also tap any spot or enemy yourself.</p><p>Pick your collectors, use the two handles to split them between gold, wood and elixir, then tap Collect. Mages and warlocks are paid for with elixir, from the pink springs. Auto collectors gather by themselves: place one on gold for a drill, on trees for a sawmill, or on elixir for a pump. Each gathers 250, then wears out, and monsters leave it alone.</p><p>Ready early? Tap the moon next to the clock twice to skip the rest of the day.</p><p>On the map, blue blips are you, green are friends, red are monsters. Everyone can walk through trees, and building on them clears them. Demolish removes trees, ore and your own buildings, and gives materials back. Red edges show where the next attack comes from. A lure lantern draws nearby monsters to it.</p><p>A medical tent gives you nurses and medipacks. A spell altar gives you five spells. Tap one to see what it does, then tap where to drop it, or tap the X under it to put it away.</p><button class="big" data-a="back">Back</button>`, true);
 }
 function online(err = '') {
   const srv = store.get('server', '') || defaultServer();
@@ -121,13 +121,20 @@ const guard = d => { const [ex, ey] = edgePoint(sideAngle(d), N / 2 - 1), [kx, k
 let tut = null;
 function startTutorial(part = 1) {
   begin(new LocalGame('easy', 7), 0);
-  tut = new Tutorial({ sim: game.sim, get world() { return world; }, get mode() { return mode; }, get tab() { return tab; }, get placing() { return placing; }, get casting() { return casting; },
+  tut = new Tutorial({ sim: game.sim, get world() { return world; }, get mode() { return mode; }, get tab() { return tab; }, get placing() { return placing; }, get casting() { return casting; }, get sure() { return sure(); },
     army: () => { const l = army(); return l.length && l.every(e => world.sel.has(e.id)); }, stopAll() { placing = null; casting = null; world.aim = null; choose([]); } }, part);
 }
 const toStage = r => turned ? [r.top, vw - r.right, r.height, r.width] : [r.left, r.top, r.width, r.height];
+// The moon next to the clock: ends the day early. It asks for a second tap, because there is no way back.
+let sureTill = 0;
+$('dusk').addEventListener('click', () => {
+  const now = performance.now(); if (now > sureTill) { sureTill = now + 3000; play('tap'); return; }
+  sureTill = 0; if (tut) tut.did.add('dusk'); else game?.cmd({ t: 'dusk' });
+});
+const sure = () => performance.now() < sureTill;
 function coach(dt) { // the instruction panel, and a ring around the thing to tap
   if (tut?.over) return finishTutorial(); // the last step was skipped
-  const on = !!tut && !tut.over; $('coach').hidden = !on; $('clock').hidden = on; if (!on) { $('ring').hidden = true; return; }
+  const on = !!tut && !tut.over; $('coach').hidden = !on; $('clock').hidden = on && !tut.step.clock; $('coach').classList.toggle('under', on && !!tut.step.clock); if (!on) { $('ring').hidden = true; return; }
   tut.tick(dt); if (tut.over) { finishTutorial(); return; }
   set('coachN', `Step ${tut.i + 1} of ${tut.steps.length}`); set('coachT', tut.step.done() && !tut.step.hold ? 'Well done!' : tut.step.text());
   const t = tut.step.done() ? null : tut.step.at(), ring = $('ring'); let b = null;
@@ -484,6 +491,7 @@ const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent
 function hudTick(now, dt) {
   coach(dt);
   const s = world.s, p = pl(), night = s.ph === 'night'; hud.classList.toggle('night', night);
+  { const can = !night && !!game.solo && !s.over; $('dusk').hidden = !can; $('clock').classList.toggle('can', can); $('dusk').classList.toggle('sure', sure()); set('duskT', sure() ? 'Sure?' : 'Skip'); }
   set('phase', night ? s.of ? `Night ${s.n} of ${s.of}` : `Night ${s.n}` : s.n ? `Day ${s.n + 1}` : 'Day 1'); $('sun').style.width = Math.min(100, s.left / (night ? NIGHT : DAY) * 100) + '%';
   set('threat', offline ? 'Reconnecting' : night ? (s.left ? `Dawn in ${s.left}s` : `Slay the ${boss() === 'lich' ? game.mission?.guard ? 'Lich King and his giants' : 'Lich King' : game.mission?.guard ? 'behemoths' : 'behemoth'}`) : `Nightfall in ${s.left}s, from ${fronts(s)}`);
   set('gold', String(p[0])); set('wood', String(p[1])); set('elixir', String(p[10])); set('men', `${p[2]}/${p[3]}`);

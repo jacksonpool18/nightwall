@@ -21,6 +21,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #mini{left:calc(10px + var(--l));top:calc(10px + var(--t));width:132px;height:132px;border:2px solid var(--edge);pointer-events:auto;touch-action:none}
 #clock{padding:3px 12px 4px;background:#17151ab8;left:calc(154px + var(--l));top:calc(10px + var(--t));width:206px;text-align:center;text-shadow:0 1px 3px #000}
+#clock.can{width:256px;padding-right:62px}#dusk{position:absolute;right:0;top:0;bottom:0;width:52px;display:grid;place-content:center;justify-items:center;gap:1px;padding:0;background:#3a3560;border-left:1px solid var(--edge);font-size:15px;font-weight:600;line-height:1;pointer-events:auto}#dusk.sure{background:var(--blood)}
 #phase{font:600 25px/1 "Grenze Gotisch",Georgia,serif;white-space:nowrap}
 #clock i{display:block;width:100%;height:6px;margin:4px auto 3px;background:#0009;border:1px solid var(--edge)}
 #sun{display:block;height:100%;background:var(--gold)}.night #sun{background:#d2463a}
@@ -104,10 +105,11 @@ label{font-size:16px;color:var(--dim)}.pair{display:flex;gap:8px}.pair>*{flex:1;
 #stage.short #powers button{height:46px}
 #stage.mid #split{width:180px}
 #stage.short #clock{left:calc(130px + var(--l))}
-#stage.mid #clock{width:180px}
+#stage.mid #clock{width:180px}#stage.mid #clock.can{width:214px;padding:3px 54px 4px 6px}#stage.mid #dusk{width:46px}
 #stage.mid #purse{gap:7px;font-size:16px;padding-left:8px}
 #stage.narrow #clock{left:calc(150px + var(--l));transform:none;top:62px;text-align:left}
-#stage.narrow #clock i{margin:4px 0;width:150px}
+#stage.narrow #clock i{margin:4px 0;width:150px}#stage.narrow #clock.can{width:226px;padding-left:12px}
+#coach.under{top:calc(90px + var(--t))}#stage.short #coach.under{top:calc(94px + var(--t))}#stage.narrow #coach.under{top:150px}
 #stage.narrow #powers{top:auto;bottom:240px;right:auto;left:14px;flex-wrap:wrap;width:110px}
 #stage.narrow #bar{left:8px;right:8px}
 #stage.narrow #stick{bottom:76px}
