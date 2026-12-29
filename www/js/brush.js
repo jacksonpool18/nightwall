@@ -34,6 +34,10 @@ export function sprite(key, w, h, ax, ay, draw, tex = 0, plain = false, S = RES)
   s = { c: t, w: t.width / S, h: t.height / S, ax: ax - x0 / S, ay: ay - y0 / S }; cache.set(key, s); return s;
 }
 
+// The same picture as a gold outline, to go behind it: a commander's trim.
+const gold = new WeakMap();
+export function gilt(s) { let o = gold.get(s); if (o) return o; const m = 6, c = make(s.c.width + m * 2, s.c.height + m * 2), g = c.getContext('2d'), a = tinted(s.c, '#e9bd4a'), r = RES * 0.03; for (let i = 0; i < 12; i++) g.drawImage(a, m + Math.cos(i * 0.5236) * r, m + Math.sin(i * 0.5236) * r); a.width = a.height = 1; o = { c, w: c.width / RES, h: c.height / RES, ax: s.ax + m / RES, ay: s.ay + m / RES }; gold.set(s, o); return o; }
+
 const flat = f => f[0] === 'r' && f[3] === 'a'; // rgba(...) is used for shadows and washes: left alone
 function body(g, f, x0, y0, x1, y1) { // fill the current path, then light it from the upper left
   g.fillStyle = f; g.fill(); if (flat(f) || Math.max(x1 - x0, y1 - y0) < 0.07) return;

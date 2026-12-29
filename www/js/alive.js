@@ -1,6 +1,7 @@
 // The parts of a building that move: animals, flags, washing, flames. They are left out of the building's still picture
 // and noted down instead, so the game can draw them on top, a small ready-made frame at a time.
 import { sprite, whole, poly, box, dot, line } from './brush.js';
+import { burn } from './fire.js';
 let log = null;
 const note = (g, kind, a) => { const m = g.getTransform(); log.push({ kind, a, dx: (m.e - log.m.e) / m.a, dy: (m.f - log.m.f) / m.d }); };
 export const living = (kind, draw) => (g, ...a) => log ? note(g, kind, a) : draw(g, ...a); // moves as a whole
@@ -24,7 +25,9 @@ const frame = (kind, f, ...a) => sprite('~' + kind + f + a.join(), 1.5, 1.5, 0.4
 export const still = (kind, f = 0) => whole((g, x, y, ...a) => { g.save(); g.translate(x, y); POSE[kind](g, f, ...a); g.restore(); });
 const put = (g, p, x, y, flip = 1) => { g.save(); g.translate(x, y); if (flip < 0) g.scale(-1, 1); g.drawImage(p.c, -p.ax, -p.ay, p.w, p.h); g.restore(); };
 const glow = (g, c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-export const flame = (g, x, y, s, t) => { for (const [c, w, h] of [['#e2461a', 1, 1], ['#ff9430', 0.7, 0.74], ['#ffe08a', 0.4, 0.45]]) { const H = 0.3 * s * h * (0.85 + 0.15 * Math.sin(t * 11)), W = 0.085 * s * w; g.fillStyle = c; g.beginPath(); g.moveTo(x - W, y); g.quadraticCurveTo(x - W, y - H * 0.6, x + Math.sin(t * 8) * 0.03 * s, y - H); g.quadraticCurveTo(x + W, y - H * 0.5, x + W, y); g.fill(); } };
+export const recording = () => !!log;
+const haze = {}; // a glow with no edge to it
+const hazy = (g, c, a, x, y, r) => { let h = haze[c]; if (!h) { h = haze[c] = document.createElement('canvas'); h.width = h.height = 64; const q = h.getContext('2d'), v = q.createRadialGradient(32, 32, 0, 32, 32, 32); v.addColorStop(0, `rgba(${c},1)`); v.addColorStop(0.4, `rgba(${c},.4)`); v.addColorStop(1, `rgba(${c},0)`); q.fillStyle = v; q.fillRect(0, 0, 64, 64); } g.globalAlpha = a; g.drawImage(h, x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
 const DO = {
   hen(g, t, x, y, s = 1, c = '#efe5cd') { const q = t % 9, out = q < 3 ? 0 : q < 4 ? q - 3 : q < 7.5 ? 1 : q < 8.5 ? 8.5 - q : 0, walk = q >= 3 && q < 4 || q >= 7.5 && q < 8.5, face = q >= 7.5 && q < 8.6 ? -s : s; put(g, frame('hen', walk ? 2 + Math.floor(t * 9) % 2 : Math.sin(t * 2.1) > 0 && t * 4 % 1 > 0.45 ? 1 : 0, c), x + out * 0.17 * s, y - (walk ? Math.abs(Math.sin(t * 14)) * 0.012 : 0), face); },
   cat(g, t, x, y, c = '#4b4148') { g.save(); g.translate(x, y); g.scale(1, 1 + Math.sin(t * 2) * 0.025); put(g, frame('cat', t % 4.3 < 0.18 || t % 13 > 10.5 ? 5 : Math.round(2 + Math.sin(t * 1.7) * 2 * Math.min(1, 0.5 + Math.sin(t * 0.4))), c), 0, 0); g.restore(); },
@@ -34,8 +37,8 @@ const DO = {
   washing(g, t, x, y, w, ...cs) { put(g, frame('washing', Math.floor(t * 5) % 8, w, ...cs), x, y); },
   banner(g, t, x, y, c, h = 0.55, w = 0.24) { put(g, frame('banner', Math.floor(t * 4.5) % 8, c, h, w), x, y); },
   load(g, t, x, y) { g.save(); g.translate(x, y); g.rotate(Math.sin(t * 1.3) * 0.09); put(g, frame('load', 0), 0, 0); g.restore(); },
-  torch(g, t, x, y) { glow(g, `rgba(255,150,60,${0.13 + Math.sin(t * 9) * 0.05})`, x, y - 0.32, 0.2 + Math.sin(t * 13) * 0.02); flame(g, x, y - 0.22, 0.8, t); },
-  lantern(g, t, x, y, c) { const a = Math.max(0, 0.13 + Math.sin(t * 7) * 0.05 + Math.sin(t * 17) * 0.04); glow(g, c ? `rgba(150,215,255,${a})` : `rgba(255,190,100,${a})`, x, y, 0.13); },
+  torch(g, t, x, y) { burn(g, x, y - 0.28, 0.85, t); },
+  lantern(g, t, x, y, c) { const a = Math.max(0, 0.13 + Math.sin(t * 7) * 0.05 + Math.sin(t * 17) * 0.04); hazy(g, c ? '150,215,255' : '255,180,90', 0.35 + a * 1.6, x, y, 0.27); },
   candles(g, t, x, y, f = '#ffd27a') { for (const [a, h] of [[0, 0.13], [0.06, 0.08], [-0.055, 0.06]]) { const w = Math.sin(t * 8 + a * 60) * 0.012; g.fillStyle = f; g.beginPath(); g.moveTo(x + a - 0.018, y - h); g.lineTo(x + a + w, y - h - 0.085 - Math.sin(t * 11 + a * 40) * 0.012); g.lineTo(x + a + 0.018, y - h); g.fill(); } },
   simmer(g, t, x, y, c) { for (let i = 0; i < 4; i++) { const q = (t * 0.7 + i / 4) % 1; g.globalAlpha = 1 - q; glow(g, c, x + Math.sin(i * 2.6) * 0.07, y - q * 0.24, 0.022 * (1 + q)); } g.globalAlpha = 1; },
   gem(g, t, x, y, r) { const q = 0.5 + Math.sin(t * 2.2) * 0.5; glow(g, `rgba(160,236,255,${0.1 + q * 0.16})`, x, y, r * (1.25 + q * 0.35)); glow(g, `rgba(240,253,255,${0.25 + q * 0.4})`, x - r * 0.25, y - r * 0.25, r * 0.3); },

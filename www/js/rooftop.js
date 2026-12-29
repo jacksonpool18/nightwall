@@ -1,9 +1,9 @@
 // The keep's own guards. They stand on its roof and shoot by themselves; the sim says who shoots at what.
 import { ROOF, FIT, CREWS, rng } from './sim.js';
 import { sprite, box, dot, line, rod, poly, shade } from './brush.js';
-import { teeth, upright } from './art.js';
+import { teeth, upright, spikes } from './art.js';
 import { canopy } from './stages.js';
-import { flame } from './alive.js';
+import { burn } from './fire.js';
 const men = new WeakMap();
 const crew = e => { let l = men.get(e); if (!l) { l = ROOF.map(([x, y], i) => ({ i, x, y, id: e.id * 10 + i, ph: rng(e.id * 7 + i)() * 6, face: x < 2 ? -1 : 1, man: true, hp: 1, max: 1, swing: 0, moving: 0, fl: 0, torch: 0, cast: 0, hurt: 0, parry: 0 })); men.set(e, l); } return l; };
 const pair = e => { let l = men.get(e); if (!l) { l = [0, 1].map(i => ({ i, x: 0.5, y: 0, id: e.id * 10 + i, ph: rng(e.id * 7 + i)() * 6, face: i ? 1 : -1, man: true, hp: 1, max: 1, swing: 0, moving: 0, fl: 0, torch: 0, cast: 0, hurt: 0, parry: 0 })); men.set(e, l); } return l; };
@@ -20,19 +20,21 @@ const stock = () => sprite('stock', 2.6, 1.9, 1, 1.6, g => {
   const limb = (c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(0.2, -1.34); g.quadraticCurveTo(0.78, -0.98, 0.5, -0.26); g.stroke(); }; limb('#15121a', 0.15); limb(IRON, 0.11); limb('#8b8c98', 0.03); limb('rgba(20,14,24,0)', 0.01); for (const [x, y] of [[0.36, -1.21], [0.53, -0.99], [0.6, -0.6]]) dot(g, OAK, x, y, 0.075); line(g, '#cfc6b0', 0.024, 0.2, -1.34, -0.32, -0.71, 0.5, -0.26); poly(g, '#2c2a30', 0.42, -0.94, 0.6, -0.96, 0.62, -0.62, 0.44, -0.6); dot(g, '#a3a2ad', 0.52, -0.78, 0.035);
   dot(g, '#2c2a30', -0.5, -0.62, 0.1); dot(g, IRON, -0.5, -0.62, 0.075); for (let i = 0; i < 4; i++) rod(g, shade(OAK, 1.2), 0.025, -0.5, -0.62, -0.5 + Math.cos(i * 1.57 + 0.6) * 0.17, -0.62 + Math.sin(i * 1.57 + 0.6) * 0.17); }, 0.6);
 const dart = () => sprite('dart', 2.2, 0.8, 0.8, 1.2, g => { rod(g, '#a08a62', 0.045, -0.32, -0.75, 0.9, -0.86); poly(g, '#c9ccd4', 0.84, -0.94, 1.12, -0.88, 0.86, -0.78); poly(g, '#7a7884', -0.34, -0.8, -0.18, -0.83, -0.14, -0.76, -0.28, -0.7); }, 0.4);
+// Spikes along a battlement that is drawn live, as one ready-made picture.
+const thorns = (g, x, y, w, n, tall) => { const p = sprite('thorns' + [w, n, tall], 2.6, 0.9, 0.2, 0.7, g => spikes(g, 0, 0, w, n, tall), 0.5); g.drawImage(p.c, x - p.ax, y - p.ay, p.w, p.h); };
 const put = (g, p) => g.drawImage(p.c, -p.ax, -p.ay, p.w, p.h);
 function engine(g, x, y, s, m, now) { const a = m.swing ? (now - m.swing) / 1100 : 1, kick = a < 0.12 ? a / 0.12 : a < 1 ? 1 - (a - 0.12) / 0.88 : 0; g.save(); g.translate(x, y); g.scale(s, s); put(g, drum()); g.scale(m.face, 1); g.rotate(-0.05 * kick); g.translate(-0.14 * kick, 0); put(g, stock()); if (a > 0.72 || a < 0.05) put(g, dart()); g.restore(); }
 // Where they stand: just behind the battlements of the side towers and of the middle one.
 const POST = [[1.5, -0.34], [2.5, -0.34], [0.56, 0.62], [3.52, 0.62]];
-export function rooftop(g, e, o, unit, now) {
+export function rooftop(g, e, o, unit, now, rich = false) {
   const lv = e.guard || 0, t = now / 1000, work = e.fit > 0;
   for (const m of crew(e)) {
     if (lv && m.i === 1) continue; // three ballistas: the big one has the middle of the roof
     m.o = o; m.k = 'archer'; if (m.swing && now - m.swing > 3000) m.swing = 0; const big = m.i === 0, X = e.x + (lv && big ? 2 : POST[m.i][0]), y = e.y + POST[m.i][1]; m.rx = m.ry = 0;
     if (lv) engine(g, X, y - (big ? 0.1 : 0.06), big ? 0.72 : 0.5, m, now); else { g.save(); g.translate(X, y - 0.04); g.scale(0.56, 0.56); unit(g, m, now); g.restore(); }
-    if (lv > 1) { const a = X + (big ? 0.62 : 0.32) * -m.face; g.fillStyle = '#2b2a31'; g.fillRect(a - 0.07, y - 0.34, 0.14, 0.07); g.fillRect(a - 0.02, y - 0.28, 0.04, 0.2); flame(g, a, y - 0.33, big ? 1 : 0.8, t + m.i); }
+    if (lv > 1) { const a = X + (big ? 0.62 : 0.32) * -m.face; g.fillStyle = '#17131a'; g.fillRect(a - 0.035, y - 0.26, 0.07, 0.3); g.fillStyle = '#4b4a56'; g.fillRect(a - 0.02, y - 0.26, 0.04, 0.29); burn(g, a, y - 0.34, big ? 1.05 : 0.85, t + m.i); }
   }
-  parapet(g, e.x + 1.05, e.y - 0.28, 1.9, 5); parapet(g, e.x, e.y + 0.67, 0.9, 3); parapet(g, e.x + 3.1, e.y + 0.67, 0.9, 3);
+  parapet(g, e.x + 1.05, e.y - 0.28, 1.9, 5); parapet(g, e.x, e.y + 0.67, 0.9, 3); parapet(g, e.x + 3.1, e.y + 0.67, 0.9, 3); if (rich) { thorns(g, e.x + 1.05, e.y - 0.28, 1.9, 5, 0.8); thorns(g, e.x, e.y + 0.67, 0.9, 3, 0.8); thorns(g, e.x + 3.1, e.y + 0.67, 0.9, 3, 0.8); }
   for (const m of crew(e)) { if (lv && m.i === 1) continue; const X = e.x + (lv && m.i === 0 ? 2 : POST[m.i][0]), y = e.y + POST[m.i][1];
     if (work) { const q = (t * 1.6 + m.i * 0.3) % 1; g.fillStyle = `rgba(255,214,130,${1 - q})`; for (let i = 0; i < 4; i++) { const w = i * 1.6 + Math.floor(t * 1.6); g.beginPath(); g.arc(X + Math.cos(w) * q * 0.4, y - 0.25 - Math.sin(q * 3.14) * 0.25 + Math.sin(w) * q * 0.2, 0.03, 0, 7); g.fill(); } } // hammering
   }
@@ -43,9 +45,9 @@ export const DECK = { tower: -0.86, spire: -0.76 };
 export function lookout(g, e, o, unit, now, up = 0, lv = 0) {
   const n = CREWS[e.k][e.guard || 0].men, y = e.y + DECK[e.k] - up, t = now / 1000, s = n > 1 ? 0.52 : 0.6;
   for (const m of pair(e).slice(0, n)) { m.o = o; m.k = e.k === 'tower' ? 'archer' : 'mage'; m.rx = m.ry = 0; if (m.swing && now - m.swing > 3000) m.swing = 0; g.save(); g.translate(e.x + (n > 1 ? m.i ? 0.71 : 0.29 : 0.5), y); g.scale(s, s); unit(g, m, now); g.restore(); }
-  const cold = e.k === 'spire', w = 0.88, x = e.x + 0.06, foot = cold ? -0.8 : -0.88; if (cold) { const p = sprite('canopy' + lv, 2.2, 2.4, 0.5, 2.3, g => canopy(g, lv, 0), 0.8); g.drawImage(p.c, e.x - p.ax, e.y - up - p.ay, p.w, p.h); } parapet(g, x, e.y + foot - up, w, 4, cold ? '#a19d97' : '#aba79e');
+  const cold = e.k === 'spire', w = 0.88, x = e.x + 0.06, foot = cold ? -0.8 : -0.88; if (cold) { const p = sprite('canopy' + lv, 2.2, 2.4, 0.5, 2.3, g => canopy(g, lv, 0), 0.8); g.drawImage(p.c, e.x - p.ax, e.y - up - p.ay, p.w, p.h); } parapet(g, x, e.y + foot - up, w, 4, cold ? '#a19d97' : '#aba79e'); if (lv > 2) thorns(g, x, e.y + foot - up, w, 4, 0.72);
   if ((e.guard || 0) > 1) for (const a of [0, 1]) if (cold) { // charged crystals hang from the eaves
     const X = e.x + (a ? 1.0 : 0.0), Y = e.y - 1.47 - up, p = 0.75 + Math.sin(t * 3 + a * 5) * 0.25, c = sprite('charm', 0.6, 0.8, 0.3, 0.1, g => { line(g, '#4c4d59', 0.02, 0, 0, 0, 0.13); box(g, '#34343c', -0.035, 0.11, 0.07, 0.04); poly(g, '#6fc4e6', -0.055, 0.2, 0, 0.14, 0, 0.36); poly(g, '#c4f2ff', -0.055, 0.2, 0, 0.14, 0, 0.36, -0.02, 0.2); poly(g, '#3f8cb4', 0.055, 0.2, 0, 0.14, 0, 0.36); }, 0.3); g.save(); g.translate(X, Y); g.rotate(Math.sin(t * 1.6 + a * 2) * 0.12); g.fillStyle = `rgba(143,224,255,${0.26 * p})`; g.beginPath(); g.arc(0, 0.24, 0.15, 0, 7); g.fill(); g.drawImage(c.c, -c.ax, -c.ay, c.w, c.h); g.restore();
-  } else { const X = e.x + (a ? 0.89 : 0.13), Y = e.y - 1.13 - up; g.fillStyle = '#17131a'; g.fillRect(X - 0.085, Y - 0.05, 0.17, 0.08); g.fillStyle = '#4a4a54'; g.fillRect(X - 0.07, Y - 0.04, 0.14, 0.055); flame(g, X, Y - 0.03, 0.75, t + a * 3); }
+  } else { const X = e.x + (a ? 0.89 : 0.13), Y = e.y - 1.13 - up; burn(g, X, Y - 0.1, 0.8, t + a * 3); }
   if (e.fit > 0) { const q = t * 1.6 % 1, by = e.y - (cold ? 2.4 : 1.72) - up; g.fillStyle = `rgba(255,214,130,${1 - q})`; for (let i = 0; i < 4; i++) { const a = i * 1.6 + Math.floor(t * 1.6); g.beginPath(); g.arc(e.x + 0.5 + Math.cos(a) * q * 0.45, y - 0.2 - Math.sin(q * 3.14) * 0.25 + Math.sin(a) * q * 0.2, 0.03, 0, 7); g.fill(); } g.fillStyle = '#120e0d'; g.fillRect(e.x + 0.05, by, 0.9, 0.12); g.fillStyle = '#e8c06a'; g.fillRect(e.x + 0.05, by, 0.9 * (1 - e.fit / FIT), 0.12); }
 }

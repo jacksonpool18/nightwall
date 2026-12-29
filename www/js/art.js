@@ -1,6 +1,7 @@
 // All art is drawn in code and cached as sprites, so it stays sharp on any screen.
 import { homely } from './homely.js';
-import { living, lively, still, record } from './alive.js';
+import { living, lively, still, record, recording } from './alive.js';
+import { burn, shaft } from './fire.js';
 import { STAGES, taller } from './stages.js';
 import { UNITS, BUILDINGS, SPELLS, rng } from './sim.js';
 import { cube, whole, bare, parts, skull, sprite, cache, poly, box, dot, line, rod, shade } from './brush.js';
@@ -16,7 +17,7 @@ export const deep = w => solid ? Math.min(0.36, 0.05 + w * 0.24) : 0, RISING = 0
 export function side(g, x, y, h, D, paint) { if (!D) return; g.save(); g.transform(1, -RISING, 0, 1, x, y); g.beginPath(); g.rect(0, 0, D, h); g.clip(); paint(D, h); const v = g.createLinearGradient(0, 0, D, 0); v.addColorStop(0, 'rgba(14,6,26,.42)'); v.addColorStop(1, 'rgba(14,6,26,.62)'); g.fillStyle = v; g.fillRect(0, 0, D, h); const b = g.createLinearGradient(0, 0, 0, h); b.addColorStop(0, 'rgba(14,6,26,0)'); b.addColorStop(1, 'rgba(14,6,26,.3)'); g.fillStyle = b; g.fillRect(0, 0, D, h); g.restore(); line(g, 'rgba(18,10,16,.8)', 0.022, x, y, x, y + h); line(g, 'rgba(255,246,226,.3)', 0.018, x - 0.02, y + 0.02, x - 0.02, y + h - 0.02); }
 const fade = (g, x, y, w, h, a, up) => { const v = g.createLinearGradient(0, y, 0, y + h); v.addColorStop(up ? 1 : 0, `rgba(12,5,20,${a})`); v.addColorStop(up ? 0 : 1, 'rgba(12,5,20,0)'); g.fillStyle = v; g.fillRect(x, y, w, h); };
 export const lit = whole((g, x, y, w = 0.12, h = 0.2) => { // a window set deep into the wall: stone surround, glowing panes, a sill that throws a shadow
-  dot(g, 'rgba(255,170,80,.2)', x + w / 2, y + h / 2, w * 1.35, h * 1.05); box(g, '#8d8880', x - 0.055, y - 0.06, w + 0.11, h + 0.1); line(g, 'rgba(255,248,232,.5)', 0.014, x - 0.045, y - 0.05, x + w + 0.045, y - 0.05); box(g, '#1d100e', x - 0.022, y - 0.022, w + 0.044, h + 0.044);
+  { const X = x + w / 2, Y = y + h / 2, R = Math.max(w, h) * 1.25, v = g.createRadialGradient(X, Y, 0, X, Y, R); v.addColorStop(0.2, 'rgba(255,170,80,.42)'); v.addColorStop(1, 'rgba(255,160,70,0)'); g.fillStyle = v; g.fillRect(X - R, Y - R, R * 2, R * 2); } box(g, '#8d8880', x - 0.055, y - 0.06, w + 0.11, h + 0.1); line(g, 'rgba(255,248,232,.5)', 0.014, x - 0.045, y - 0.05, x + w + 0.045, y - 0.05); box(g, '#1d100e', x - 0.022, y - 0.022, w + 0.044, h + 0.044);
   g.fillStyle = '#ff9f45'; g.fillRect(x, y, w, h); g.fillStyle = '#ffe2a0'; g.fillRect(x + w * 0.24, y + h * 0.38, w * 0.62, h * 0.58); g.fillStyle = 'rgba(60,16,10,.6)'; g.fillRect(x, y, w, h * 0.13); g.fillRect(x, y, w * 0.13, h); // the wall's thickness, in shade
   line(g, '#2a1712', 0.022, x + w / 2, y, x + w / 2, y + h); line(g, '#2a1712', 0.018, x, y + h * 0.45, x + w, y + h * 0.45); fade(g, x - 0.05, y + h + 0.075, w + 0.1, 0.07, 0.5); box(g, '#b3aea4', x - 0.075, y + h + 0.025, w + 0.15, 0.05); line(g, 'rgba(255,250,236,.6)', 0.012, x - 0.065, y + h + 0.032, x + w + 0.065, y + h + 0.032);
 });
@@ -57,7 +58,7 @@ export const door = whole((g, x, y, w, h, c = '#5e432e') => { // set back into a
 export const barrel = whole((g, x, y, r = 0.12) => { poly(g, '#8a6743', x - r * 0.8, y, x - r, y - r, x - r * 0.8, y - r * 2, x + r * 0.8, y - r * 2, x + r, y - r, x + r * 0.8, y); for (const k of [0.4, 1.6]) line(g, '#4d4f55', 0.03, x - r * 0.88, y - r * k, x + r * 0.88, y - r * k); dot(g, '#a57f55', x, y - r * 2, r * 0.8, r * 0.28); });
 export const crate = whole((g, x, y, a = 0.22) => { box(g, '#97714a', x, y - a, a, a); box(g, '#b58a5c', x, y - a * 1.35, a, a * 0.35); line(g, '#5f432a', 0.028, x + 0.02, y - 0.02, x + a - 0.02, y - a + 0.02); g.strokeStyle = '#6f5136'; g.lineWidth = 0.03; g.strokeRect(x + 0.02, y - a + 0.02, a - 0.04, a - 0.04); });
 export const sack = whole((g, x, y) => { poly(g, '#b8a078', x - 0.12, y, x - 0.13, y - 0.12, x - 0.04, y - 0.2, x + 0.04, y - 0.2, x + 0.13, y - 0.11, x + 0.12, y); line(g, '#6f5136', 0.025, x - 0.05, y - 0.19, x + 0.05, y - 0.19); });
-export const torch = lively('torch', whole((g, x, y) => { rod(g, '#5a3a24', 0.045, x, y, x, y - 0.24); dot(g, 'rgba(255,150,60,.25)', x, y - 0.32, 0.18); poly(g, '#ff8a2c', x - 0.06, y - 0.24, x - 0.03, y - 0.36, x + 0.01, y - 0.44, x + 0.06, y - 0.32, x + 0.05, y - 0.23); poly(g, '#ffe27a', x - 0.025, y - 0.24, x, y - 0.35, x + 0.03, y - 0.24); }));
+export const torch = lively('torch', whole((g, x, y) => { shaft(g, x, y - 0.2, 0.26); if (!recording()) burn(g, x, y - 0.28, 0.85, 0.3, 0); }));
 const grass = (g, s, n) => { const r = seeded(s, n); for (let i = 0; i < n; i++) { const x = 0.06 + r() * (s - 0.12), y = s - 0.02 - r() * 0.05, c = r() < 0.5 ? '#6d7a4c' : '#55643f'; for (const d of [-0.05, 0, 0.05]) line(g, c, 0.018, x, y, x + d, y - 0.08 - r() * 0.07); } };
 const pole = whole((g, x, y) => { rod(g, '#4a3526', 0.04, x, y, x, y - 0.78); dot(g, '#e6c25a', x, y - 0.8, 0.04); }), cloth = living('flag', still('flag', 2));
 export const flag = whole((g, x, y, c) => { pole(g, x, y); cloth(g, x, y, c); });
@@ -150,7 +151,19 @@ const PROPS = {
   tent(g) { crate(g, 0.02, 1.96, 0.2); for (let i = 0; i < 2; i++) { poly(g, '#8fe59a', 1.62 + i * 0.13, 1.92, 1.72 + i * 0.13, 1.92, 1.71 + i * 0.13, 1.8, 1.63 + i * 0.13, 1.8); box(g, '#c9a066', 1.645 + i * 0.13, 1.75, 0.045, 0.05); } for (const [a, b] of [[0.75, 0.05], [1.25, 1.95]]) line(g, 'rgba(60,44,36,.6)', 0.02, a, 0.32, b, 1.88); for (let i = 0; i < 5; i++) line(g, 'rgba(60,44,36,.3)', 0.018, 0.86 + i * 0.07, 0.4, 0.3 + i * 0.32, 1.82); },
   altar(g) { for (let i = 0; i < 5; i++) line(g, '#7fe6ff', 0.03, 0.56 + i * 0.2, 1.24, 0.64 + i * 0.2, 1.32, 0.58 + i * 0.2, 1.36); for (const x of [0.4, 1.6]) { box(g, '#e8e2cc', x - 0.03, 1.78, 0.06, 0.14); poly(g, '#ffd27a', x - 0.025, 1.78, x, 1.68, x + 0.025, 1.78); } },
 };
-// What the base-wide upgrades add to walls, gates, towers and the keep: iron bands, then steel plates edged with gold.
+// Iron spikes, one on each merlon of a battlement drawn with teeth(g, x, y, w, n). A riveted cap is folded over the stone, front and top, a round collar
+// stands on it, and a four-sided blade swells out of the collar and draws in to a point, with its lit side to the left.
+export const spikes = (g, x, y, w, n, tall = 1) => { const s = w / (n * 2 - 1); for (let i = 0; i < n; i++) {
+  const a = x + (i * 2 + 0.5) * s, h = s * 0.52, b = y - 0.25, m = a + 0.02, H = 0.24 * tall, B = Math.min(0.043, s * 0.24);
+  poly(g, '#5c5d69', a - h, y - 0.228, a - h + 0.05, y - 0.268, a + h + 0.05, y - 0.268, a + h, y - 0.228); poly(g, '#26252e', a + h, y - 0.228, a + h + 0.05, y - 0.268, a + h + 0.05, y - 0.215, a + h, y - 0.165);
+  poly(g, '#3b3a45', a - h, y - 0.23, a + h, y - 0.23, a + h, y - 0.17, a + h * 0.35, y - 0.17, a, y - 0.13, a - h * 0.35, y - 0.17, a - h, y - 0.17); line(g, 'rgba(222,226,240,.55)', 0.012, a - h + 0.006, y - 0.225, a + h - 0.006, y - 0.225); line(g, 'rgba(10,8,14,.5)', 0.012, a - h, y - 0.166, a - h * 0.35, y - 0.166, a, y - 0.126, a + h * 0.35, y - 0.166, a + h, y - 0.166);
+  for (const k of [-0.66, 0.66]) { dot(g, '#17161c', a + h * k, y - 0.196, 0.015); dot(g, '#b9bcc8', a + h * k - 0.002, y - 0.199, 0.01); }
+  dot(g, '#1a1920', m, b + 0.004, B + 0.022, 0.024); dot(g, '#565763', m, b - 0.006, B + 0.012, 0.018); dot(g, '#23222a', m, b - 0.01, B, 0.012);
+  const q = b - 0.012, k = q - H * 0.2; poly(g, '#17161c', m - B * 0.62, q, m - B - 0.012, k, m, q - H - 0.022, m + B + 0.012, k, m + B * 0.62, q);
+  poly(g, '#a3a6b3', m - B * 0.5, q, m - B, k, m, q - H, m - B * 0.12, k + 0.012, m - B * 0.1, q); poly(g, '#53545f', m - B * 0.1, q, m - B * 0.12, k + 0.012, m, q - H, m + B, k, m + B * 0.5, q); line(g, 'rgba(244,247,255,.75)', 0.009, m - B * 0.8, k - 0.008, m - 0.004, q - H * 0.88);
+} };
+
+// What the base-wide upgrades add to walls, gates, towers and the keep: iron bands, then spikes and steel plates edged with gold.
 export const band = (g, x, y, w) => { box(g, '#24222a', x, y, w, 0.12); box(g, '#5b5a66', x, y, w, 0.04); for (let i = 0; i < Math.max(2, Math.round(w / 0.22)); i++) dot(g, '#b4b3bf', x + 0.09 + i * (w - 0.18) / Math.max(1, Math.round(w / 0.22) - 1), y + 0.075, 0.024); };
 export const plate = (g, x, y, w, h) => { box(g, '#24222a', x, y, w, h); box(g, '#6f7a8d', x + 0.025, y + 0.025, w - 0.05, h - 0.05); poly(g, '#93a0b5', x + 0.025, y + 0.025, x + w * 0.55, y + 0.025, x + w * 0.3, y + h - 0.025, x + 0.025, y + h - 0.025); for (const [a, b] of [[0.06, 0.06], [w - 0.06, 0.06], [0.06, h - 0.06], [w - 0.06, h - 0.06]]) dot(g, '#d9dde6', x + a, y + b, 0.02); };
 // Buildings with levels draw themselves, stage by stage; the rest have one look. v tells neighbouring walls apart.
