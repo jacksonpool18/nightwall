@@ -1,7 +1,7 @@
 // The keep's own guards. They stand on its roof and shoot by themselves; the sim says who shoots at what.
 import { ROOF, FIT, CREWS, rng } from './sim.js';
 import { sprite, box, dot, line, rod, poly, shade } from './brush.js';
-import { teeth, upright, spikes } from './art.js';
+import { teeth, upright } from './art.js';
 import { canopy } from './stages.js';
 import { flame } from './alive.js';
 const men = new WeakMap();
@@ -24,8 +24,7 @@ const put = (g, p) => g.drawImage(p.c, -p.ax, -p.ay, p.w, p.h);
 function engine(g, x, y, s, m, now) { const a = m.swing ? (now - m.swing) / 1100 : 1, kick = a < 0.12 ? a / 0.12 : a < 1 ? 1 - (a - 0.12) / 0.88 : 0; g.save(); g.translate(x, y); g.scale(s, s); put(g, drum()); g.scale(m.face, 1); g.rotate(-0.05 * kick); g.translate(-0.14 * kick, 0); put(g, stock()); if (a > 0.72 || a < 0.05) put(g, dart()); g.restore(); }
 // Where they stand: just behind the battlements of the side towers and of the middle one.
 const POST = [[1.5, -0.34], [2.5, -0.34], [0.56, 0.62], [3.52, 0.62]];
-const thorns = (g, x, y) => { const p = sprite('thorns', 1, 0.7, 0.1, 0.5, g => spikes(g, 0, 0, 0.9, 3, 1), 0.8); g.drawImage(p.c, x - p.ax, y - p.ay, p.w, p.h); };
-export function rooftop(g, e, o, unit, now, rich = false) {
+export function rooftop(g, e, o, unit, now) {
   const lv = e.guard || 0, t = now / 1000, work = e.fit > 0;
   for (const m of crew(e)) {
     if (lv && m.i === 1) continue; // three ballistas: the big one has the middle of the roof
@@ -33,7 +32,7 @@ export function rooftop(g, e, o, unit, now, rich = false) {
     if (lv) engine(g, X, y - (big ? 0.1 : 0.06), big ? 0.72 : 0.5, m, now); else { g.save(); g.translate(X, y - 0.04); g.scale(0.56, 0.56); unit(g, m, now); g.restore(); }
     if (lv > 1) { const a = X + (big ? 0.62 : 0.32) * -m.face; g.fillStyle = '#2b2a31'; g.fillRect(a - 0.07, y - 0.34, 0.14, 0.07); g.fillRect(a - 0.02, y - 0.28, 0.04, 0.2); flame(g, a, y - 0.33, big ? 1 : 0.8, t + m.i); }
   }
-  parapet(g, e.x + 1.05, e.y - 0.28, 1.9, 5); parapet(g, e.x, e.y + 0.67, 0.9, 3); parapet(g, e.x + 3.1, e.y + 0.67, 0.9, 3); if (rich) for (const x of [0, 3.1]) thorns(g, e.x + x, e.y + 0.67);
+  parapet(g, e.x + 1.05, e.y - 0.28, 1.9, 5); parapet(g, e.x, e.y + 0.67, 0.9, 3); parapet(g, e.x + 3.1, e.y + 0.67, 0.9, 3);
   for (const m of crew(e)) { if (lv && m.i === 1) continue; const X = e.x + (lv && m.i === 0 ? 2 : POST[m.i][0]), y = e.y + POST[m.i][1];
     if (work) { const q = (t * 1.6 + m.i * 0.3) % 1; g.fillStyle = `rgba(255,214,130,${1 - q})`; for (let i = 0; i < 4; i++) { const w = i * 1.6 + Math.floor(t * 1.6); g.beginPath(); g.arc(X + Math.cos(w) * q * 0.4, y - 0.25 - Math.sin(q * 3.14) * 0.25 + Math.sin(w) * q * 0.2, 0.03, 0, 7); g.fill(); } } // hammering
   }

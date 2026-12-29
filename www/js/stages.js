@@ -2,7 +2,7 @@
 // `base` is walls and roofs, `more` is what people have added since. Doors, posts and the building's own tiles never move.
 import { whole, poly, box, dot, line, rod, shade } from './brush.js';
 import { rng } from './sim.js';
-import { side, deep, stone, teeth, roof, planks, door, lit, flag, torch, barrel, crate, sack, crossed, band, spikes, plate } from './art.js';
+import { side, deep, stone, teeth, roof, planks, door, lit, flag, torch, barrel, crate, sack, crossed, band, plate } from './art.js';
 import { living, lively, still } from './alive.js';
 import { rat, lantern, ivy, washing, flowers, bucket, logs, axe, bench, shield, hay, broom, sign, hen, cat, crow, moss, patch, ladder, steps, dummy, barrow, garden } from './homely.js';
 
@@ -59,14 +59,14 @@ export const STAGES = {
       if (v === 0) { crack(g, 0.6, 0.36, 0.9); if (lv > 1) fresh(g, 0.14, 0.52, 4); } if (v === 1) { ivy(g, 0.06, 0.3 - l, 0.34, 0.62, 10 + lv * 9); moss(g, 0.8, 0.12 - l); }
       if (v === 2) { missing(g, 0.2, 0.5); crack(g, 0.72, 0.48, 0.7); moss(g, 0.3, 0.1 - l); } if (v === 3) { ivy(g, 0.62, 0.4 - l, 0.3, 0.5, 6 + lv * 7); if (lv < 2) missing(g, 0.14, 0.66, 0.17); else fresh(g, 0.12, 0.42 - l, 3); }
       if (lv > 2) for (const x of v === 1 ? [0.67] : v === 3 ? [0.03, 0.35] : [0.03, 0.35, 0.67]) plate(g, x, 0.42, 0.3, 0.32);
-      if (lv > 1) { band(g, 0, 0.3 - l, 1); band(g, 0, 0.78, 1); } if (lv > 2) { spikes(g, 0, -0.08 - l, 1, 3); gild(g, 0, 0.21 - l, 1); if (v === 0) banner(g, 0.38, 0.3 - l, c, 0.5); }
+      if (lv > 1) { band(g, 0, 0.3 - l, 1); band(g, 0, 0.78, 1); } if (lv > 2) { gild(g, 0, 0.21 - l, 1); if (v === 0) banner(g, 0.38, 0.3 - l, c, 0.5); }
     },
   },
   gate: {
     base(g, c, lv) { const l = LIFT.gate[lv]; stone(g, 0, -0.05 - l, 1, 1.05 + l, 0.32); teeth(g, 0, -0.35 - l, 1, 3); hung(g, 0.5, 1, 0.27, 0.76, 0.2, lv, 0.02); box(g, c, 0.2, 0.03 - l, 0.6, 0.1); },
     more(g, c, lv) {
       const l = LIFT.gate[lv]; if (!lv) return; crack(g, 0.84, 0.0, 0.7); ivy(g, 0.01, 0.0 - l, 0.18, 0.8, 6 + lv * 6); lantern(g, 0.1, 0.42); if (lv > 1) { lantern(g, 1, 0.42); for (const x of [0, 0.8]) { band(g, x, 0.3, 0.2); band(g, x, 0.86, 0.2); } }
-      if (lv > 2) { for (const x of [0.01, 0.82]) plate(g, x, 0.48, 0.17, 0.34); spikes(g, 0, -0.35 - l, 1, 3); gild(g, 0, -0.07 - l, 1); shield(g, 0.5, 0.06 - l, c, 0.13); }
+      if (lv > 2) { for (const x of [0.01, 0.82]) plate(g, x, 0.48, 0.17, 0.34); gild(g, 0, -0.07 - l, 1); shield(g, 0.5, 0.06 - l, c, 0.13); }
     },
   },
   tower: {
