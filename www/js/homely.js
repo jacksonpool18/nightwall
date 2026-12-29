@@ -1,9 +1,10 @@
 // The small things that make a building look lived in. All of it is painted into the building's own picture once, so it costs nothing to draw.
 import { whole, poly, box, dot, line, rod } from './brush.js';
 import { rng } from './sim.js';
-export const lantern = whole((g, x, y, c = '#ffb04a') => { line(g, '#2b2a31', 0.03, x - 0.1, y - 0.16, x, y - 0.18, x, y - 0.1); dot(g, 'rgba(255,170,80,.28)', x, y, 0.17); box(g, '#2b2a31', x - 0.055, y - 0.09, 0.11, 0.17); box(g, c, x - 0.032, y - 0.06, 0.064, 0.11); });
+import { living, lively, still } from './alive.js';
+export const lantern = lively('lantern', whole((g, x, y, c = '#ffb04a') => { line(g, '#2b2a31', 0.03, x - 0.1, y - 0.16, x, y - 0.18, x, y - 0.1); dot(g, 'rgba(255,170,80,.28)', x, y, 0.17); box(g, '#2b2a31', x - 0.055, y - 0.09, 0.11, 0.17); box(g, c, x - 0.032, y - 0.06, 0.064, 0.11); }));
 export const ivy = whole((g, x, y, w, h, n) => { const r = rng(Math.round(x * 97 + y * 31) + 3); for (let i = 0; i < n; i++) { const q = r(), a = x + r() * w * (0.4 + q * 0.6), b = y + h * (1 - q * r()); line(g, 'rgba(52,70,40,.7)', 0.014, a, b, a + (r() - 0.5) * 0.08, b + 0.08); g.fillStyle = ['#4f6a3c', '#5f7d46', '#3f5733', '#76935a'][i % 4]; g.beginPath(); g.ellipse(a, b, 0.035 + r() * 0.02, 0.024 + r() * 0.014, r() * 3, 0, 7); g.fill(); } });
-export const washing = whole((g, x, y, w, ...cs) => { line(g, '#c9bfa4', 0.018, x, y, x + w / 2, y + 0.07, x + w, y); cs.forEach((c, i) => { const a = x + w * (i + 0.5) / cs.length - 0.07, b = y + 0.045 + (i % 2) * 0.015, l = i % 2 ? 0.2 : 0.26; poly(g, c, a, b, a + 0.15, b, a + 0.16, b + l, a + 0.08, b + l - 0.03, a - 0.01, b + l); line(g, 'rgba(20,10,20,.25)', 0.014, a + 0.07, b + 0.03, a + 0.075, b + l - 0.05); }); });
+export const washing = living('washing', still('washing'));
 export const flowers = whole((g, x, y, w) => { box(g, '#6b4a2e', x, y, w, 0.075); for (let i = 0; i < w / 0.045; i++) { const a = x + 0.03 + i * 0.045; line(g, '#5f7d46', 0.018, a, y, a + (i % 3 - 1) * 0.02, y - 0.06); dot(g, ['#d8574f', '#e8c25a', '#efe5cd', '#b77ad0'][i % 4], a + (i % 3 - 1) * 0.02, y - 0.075, 0.021); } });
 export const bucket = whole((g, x, y, c = '#4d7f96') => { poly(g, '#8a6743', x - 0.08, y - 0.14, x + 0.08, y - 0.14, x + 0.06, y, x - 0.06, y); line(g, '#4d4f55', 0.02, x - 0.075, y - 0.06, x + 0.075, y - 0.06); dot(g, c, x, y - 0.14, 0.065, 0.024); g.strokeStyle = '#4d4f55'; g.lineWidth = 0.016; g.beginPath(); g.arc(x, y - 0.14, 0.08, Math.PI, 0); g.stroke(); });
 export const logs = whole((g, x, y, n = 4) => { for (let r = 0; r < n; r++) for (let i = 0; i < n - r; i++) { const a = x + (i + r / 2) * 0.115, b = y - 0.055 - r * 0.095; dot(g, '#6b4a2e', a, b, 0.057); dot(g, '#c79a66', a, b, 0.04); g.strokeStyle = '#8a6440'; g.lineWidth = 0.01; g.beginPath(); g.arc(a, b, 0.02, 0, 7); g.stroke(); } });
@@ -13,15 +14,16 @@ export const shield = whole((g, x, y, c, r = 0.11) => { poly(g, c, x - r, y - r,
 export const hay = whole((g, x, y, w = 0.32) => { box(g, '#c9a44e', x, y - 0.2, w, 0.2); for (let i = 0; i < 9; i++) line(g, i % 2 ? '#e4c670' : '#96752f', 0.014, x + 0.02 + i * w / 9.5, y - 0.18 + i % 3 * 0.03, x + 0.03 + i * w / 9.5, y - 0.03); for (const k of [0.28, 0.72]) line(g, '#7a5a34', 0.02, x + w * k, y - 0.2, x + w * k, y); });
 export const broom = whole((g, x, y) => { rod(g, '#8a6b48', 0.028, x, y - 0.12, x + 0.09, y - 0.56); poly(g, '#c9a44e', x - 0.07, y, x + 0.06, y + 0.01, x + 0.03, y - 0.15, x - 0.02, y - 0.16); });
 export const sign = whole((g, x, y, draw) => { rod(g, '#4a3526', 0.035, x - 0.04, y - 0.03, x + 0.36, y - 0.03); for (const a of [x + 0.05, x + 0.29]) line(g, '#3a383c', 0.018, a, y - 0.02, a, y + 0.05); box(g, '#8a6440', x, y + 0.05, 0.34, 0.24); g.save(); g.translate(x + 0.17, y + 0.17); draw(g); g.restore(); });
-export const hen = whole((g, x, y, s = 1, c = '#efe5cd') => { g.save(); g.translate(x, y); g.scale(s, 1); line(g, '#d99a3a', 0.016, -0.015, 0, -0.01, -0.05); line(g, '#d99a3a', 0.016, 0.03, 0, 0.025, -0.05); dot(g, c, 0, -0.09, 0.075, 0.055); poly(g, c, -0.06, -0.1, -0.13, -0.17, -0.03, -0.13); dot(g, c, 0.07, -0.15, 0.036); poly(g, '#d99a3a', 0.1, -0.16, 0.14, -0.145, 0.1, -0.13); dot(g, '#c23b36', 0.065, -0.19, 0.018); g.restore(); });
-export const cat = whole((g, x, y, c = '#4b4148') => { dot(g, c, x, y - 0.07, 0.085, 0.065); dot(g, c, x + 0.075, y - 0.14, 0.05); poly(g, c, x + 0.035, y - 0.16, x + 0.045, y - 0.22, x + 0.075, y - 0.18); poly(g, c, x + 0.085, y - 0.18, x + 0.115, y - 0.22, x + 0.12, y - 0.15); g.strokeStyle = c; g.lineWidth = 0.03; g.beginPath(); g.moveTo(x - 0.07, y - 0.03); g.quadraticCurveTo(x - 0.2, y - 0.02, x - 0.16, y - 0.14); g.stroke(); dot(g, '#ffe27a', x + 0.065, y - 0.145, 0.01); dot(g, '#ffe27a', x + 0.095, y - 0.145, 0.01); });
-export const crow = whole((g, x, y, s = 1) => { g.save(); g.translate(x, y); g.scale(s, 1); poly(g, '#26232c', -0.1, -0.01, -0.03, -0.09, 0.05, -0.1, 0.06, -0.03, 0, -0.01); dot(g, '#26232c', 0.06, -0.11, 0.032); poly(g, '#8a8176', 0.085, -0.12, 0.13, -0.1, 0.085, -0.095); g.restore(); });
+export const hen = living('hen', whole((g, x, y, s = 1, c = '#efe5cd') => { g.save(); g.translate(x, y); g.scale(s, 1); still('hen')(g, 0, 0, c); g.restore(); }));
+export const cat = living('cat', whole((g, x, y, c = '#4b4148') => still('cat', 2)(g, x, y, c)));
+export const crow = living('crow', whole((g, x, y, s = 1) => { g.save(); g.translate(x, y); g.scale(s, 1); still('crow')(g, 0, 0); g.restore(); }));
 export const moss = whole((g, x, y) => { for (let i = 0; i < 6; i++) dot(g, 'rgba(98,124,68,.6)', x + Math.sin(i * 2.4) * 0.07, y + Math.cos(i * 1.9) * 0.04, 0.035, 0.02); });
 export const patch = whole((g, x, y, a = 0.1) => { g.save(); g.translate(x, y); g.rotate(a); box(g, '#8a6b48', -0.13, -0.05, 0.26, 0.1); for (const k of [-0.1, 0.1]) dot(g, '#2b2a31', k, 0, 0.012); g.restore(); });
 export const ladder = whole((g, x, y, h) => { for (const k of [0, 0.17]) rod(g, '#97714a', 0.032, x + k, y, x + k + 0.09, y - h); for (let i = 1; i < h / 0.13; i++) line(g, '#b58a5c', 0.028, x + i * 0.13 / h * 0.09, y - i * 0.13, x + 0.17 + i * 0.13 / h * 0.09, y - i * 0.13); });
 export const steps = whole((g, x, y, w) => { box(g, '#8d8991', x - w / 2 - 0.05, y, w + 0.1, 0.07); box(g, '#a7a3a8', x - w / 2, y - 0.045, w, 0.05); });
 const books = whole((g, x, y, n) => { for (let i = 0; i < n; i++) box(g, ['#7a3a4a', '#3a5a7a', '#6a6a3a', '#5a3a7a', '#2f6b66'][i % 5], x + (i % 3) * 0.015, y - 0.05 - i * 0.052, 0.2 - (i % 2) * 0.03, 0.045); });
-const candles = whole((g, x, y, f = '#ffd27a') => { for (const [a, h] of [[0, 0.13], [0.06, 0.08], [-0.055, 0.06]]) { box(g, '#e8e2cc', x + a - 0.022, y - h, 0.044, h); poly(g, f, x + a - 0.018, y - h, x + a, y - h - 0.07, x + a + 0.018, y - h); } dot(g, 'rgba(232,226,204,.7)', x, y, 0.09, 0.02); });
+const candles = lively('candles', whole((g, x, y, f = '#ffd27a') => { for (const [a, h] of [[0, 0.13], [0.06, 0.08], [-0.055, 0.06]]) { box(g, '#e8e2cc', x + a - 0.022, y - h, 0.044, h); poly(g, f, x + a - 0.018, y - h, x + a, y - h - 0.07, x + a + 0.018, y - h); } dot(g, 'rgba(232,226,204,.7)', x, y, 0.09, 0.02); }));
+const simmer = lively('simmer', () => {}), rat = living('rat', () => {});
 const bottles = whole((g, x, y, ...cs) => cs.forEach((c, i) => { const a = x + i * 0.095, h = 0.09 + i % 2 * 0.03; poly(g, c, a - 0.036, y, a + 0.036, y, a + 0.03, y - h * 0.7, a + 0.012, y - h, a - 0.012, y - h, a - 0.03, y - h * 0.7); box(g, '#c9a066', a - 0.014, y - h - 0.028, 0.028, 0.03); }));
 const herbs = whole((g, x, y, n) => { for (let i = 0; i < n; i++) { const a = x + i * 0.095; line(g, '#c9bfa4', 0.012, a, y, a, y + 0.05); poly(g, ['#6f8a4c', '#8b9a52', '#7a6a9a'][i % 3], a - 0.03, y + 0.17, a, y + 0.04, a + 0.03, y + 0.17); } });
 export const dummy = whole((g, x, y) => { rod(g, '#6b4a2e', 0.045, x, y, x, y - 0.5); rod(g, '#6b4a2e', 0.035, x - 0.17, y - 0.36, x + 0.17, y - 0.36); poly(g, '#c9a44e', x - 0.085, y - 0.42, x + 0.085, y - 0.42, x + 0.065, y - 0.16, x - 0.065, y - 0.16); line(g, '#7a5a34', 0.02, x - 0.08, y - 0.28, x + 0.08, y - 0.28); dot(g, '#c9a44e', x, y - 0.5, 0.07); line(g, '#5a2a22', 0.02, x - 0.05, y - 0.38, x + 0.05, y - 0.22); });
@@ -31,11 +33,11 @@ export const garden = whole((g, x, y, w) => { box(g, '#4a3526', x, y - 0.07, w, 
 const AT = {
   store(g, c) {
     sign(g, 1.42, 1.02, h => { dot(h, '#e6c25a', 0, 0, 0.07); dot(h, '#b58a3c', 0, 0, 0.035); }); lantern(g, 0.56, 1.38); patch(g, 1.3, 0.62, 0.5); moss(g, 0.6, 0.72); crow(g, 1, 0.26); barrow(g, 0.62, 2.14);
-    for (let i = 0; i < 4; i++) dot(g, i % 2 ? '#c9612e' : '#8faa52', 1.24 + i * 0.075, 1.8 - (i % 2) * 0.03, 0.042); hay(g, 0.02, 2.08, 0.28); line(g, '#6f5136', 0.02, 0.2, 1.12, 0.24, 1.36, 0.3, 1.12); logs(g, 1.42, 2.12, 3); cat(g, 1.16, 2.14, '#6d6468');
+    for (let i = 0; i < 4; i++) dot(g, i % 2 ? '#c9612e' : '#8faa52', 1.24 + i * 0.075, 1.8 - (i % 2) * 0.03, 0.042); hay(g, 0.02, 2.08, 0.28); line(g, '#6f5136', 0.02, 0.2, 1.12, 0.24, 1.36, 0.3, 1.12); logs(g, 1.42, 2.12, 3); cat(g, 1.16, 2.14, '#6d6468'); rat(g, 0.2, 2.24, 0.9);
   },
   sanctum(g, c) {
     ivy(g, 2.42, 1.8, 0.34, 1, 26); ivy(g, 0.24, 2.1, 0.3, 0.7, 14); steps(g, 1.5, 2.84, 0.44); lantern(g, 1.2, 2.36, '#d58bff'); lantern(g, 1.96, 2.36, '#d58bff'); candles(g, 1.12, 3.02, '#e0a8ff'); candles(g, 1.9, 3.03, '#e0a8ff');
-    books(g, 2.32, 2.98, 5); books(g, 2.56, 2.99, 3); bottles(g, 0.2, 3, '#7ad0e8', '#d58bff', '#8fe59a'); dot(g, '#33303a', 0.72, 2.96, 0.14, 0.11); dot(g, '#9be36a', 0.72, 2.88, 0.115, 0.04); dot(g, '#d8ffb8', 0.68, 2.85, 0.022); dot(g, '#d8ffb8', 0.77, 2.82, 0.018); // a cauldron on the simmer
+    books(g, 2.32, 2.98, 5); books(g, 2.56, 2.99, 3); bottles(g, 0.2, 3, '#7ad0e8', '#d58bff', '#8fe59a'); dot(g, '#33303a', 0.72, 2.96, 0.14, 0.11); dot(g, '#9be36a', 0.72, 2.88, 0.115, 0.04); dot(g, '#d8ffb8', 0.68, 2.85, 0.022); dot(g, '#d8ffb8', 0.77, 2.82, 0.018); simmer(g, 0.72, 2.86, '#d8ffb8'); // a cauldron on the simmer
     for (const [x, y] of [[0.7, 1.75], [2.28, 1.66]]) { line(g, '#e6c25a', 0.02, x, y, x + 0.09, y + 0.16, x - 0.07, y + 0.06, x + 0.11, y + 0.05, x - 0.05, y + 0.17, x, y); } cat(g, 1.62, 3.12, '#2c2733'); crow(g, 1.24, 0.72);
   },
   academy(g, c) {
@@ -58,6 +60,7 @@ const AT = {
   },
   auto(g) { bucket(g, 0.04, 1.18); lantern(g, 0.94, 0.3); patch(g, 0.18, 0.5, -1.3); },
 };
+export { rat };
 export const homely = (g, k, c) => AT[k]?.(g, c);
 // Chimneys with a hearth under them: [x, y], for smoke.
 export const HEARTH = { hovel: [[], [1.46, 0.28], [1.53, -0.2], [1.53, -0.33]] };

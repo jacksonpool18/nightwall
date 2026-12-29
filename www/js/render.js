@@ -4,11 +4,12 @@ import { person, hulk, lodged } from './fallen.js';
 import { sprite, cache, shade, skull } from './brush.js';
 import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, CREWS, crewed, sideAngle, edgePoint, FRONT, LURE, crowded } from './sim.js';
 import { raising } from './raise.js';
-import { kitOf, buildingSprite, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
+import { kitOf, buildingSprite, livePicture, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
 import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
 import { doorOf, openDoor, shutDoor, doorLight, drawDoor } from './doors.js';
 import { HEARTH } from './homely.js';
+import { enliven } from './alive.js';
 import { FLIGHT, along, arrow, burning } from './blaze.js';
 import { taller } from './stages.js';
 import { rooftop, lookout, loose } from './rooftop.js';
@@ -321,7 +322,7 @@ export class World {
     if (e.fl & 8) { const t = (now / 800 + e.ph) % 1, y = e.ry - 1 - t * 0.4; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(e.rx - 0.11, y - 0.035, 0.22, 0.07); g.fillRect(e.rx - 0.035, y - 0.11, 0.07, 0.22); g.globalAlpha = 1; }
   }
   // While an upgrade is on its way, paint its new look, so nothing stutters when it is done.
-  ahead(s) { if (!s.wk) return; this.soon ||= {}; for (const k in SHOWN) { const [lv, busy] = s.wk[SHOWN[k]]; if (!busy || k === 'auto' || this.soon[k] > lv) continue; this.soon[k] = lv + 1; warm(this.my, Array.from({ length: k === 'wall' ? 4 : 1 }, (_, v) => () => buildingSprite(k, this.my, lv + 1, v))); } }
+  ahead(s) { if (!s.wk) return; this.soon ||= {}; for (const k in SHOWN) { const [lv, busy] = s.wk[SHOWN[k]]; if (!busy || k === 'auto' || this.soon[k] > lv) continue; this.soon[k] = lv + 1; warm(this.my, Array.from({ length: k === 'wall' ? 4 : 1 }, (_, v) => () => livePicture(k, this.my, lv + 1, v))); } }
   look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o, this.fort('auto')) : buildingSprite(e.k, e.o, this.fort(e.k), kindOfWall(e)); }
   // How far the base-wide upgrade that shows on this building has come.
   fort(k) { const i = SHOWN[k]; return i == null ? 0 : this.s?.wk?.[i][0] || 0; }
@@ -330,15 +331,15 @@ export class World {
     if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
     if (e.k !== 'wall' && e.k !== 'gate') g.drawImage(gloom(), e.x + e.s * 0.55, e.y + e.s * 0.36, e.s * 0.72 + 0.65, e.s * 0.7); // it throws a shadow to the right
-    put(g, this.look(e), e.x, e.y);
+    if (BUILDINGS[e.k].auto) put(g, this.look(e), e.x, e.y); else { const [p, life] = livePicture(e.k, e.o, this.fort(e.k), kindOfWall(e)); put(g, p, e.x, e.y); if (life.length) { g.save(); g.translate(e.x, e.y); enliven(g, life, performance.now(), e.ph); g.restore(); } }
     if (BUILDINGS[e.k].auto) { // the material it gathers rises from it
       const kind = this.t[e.y * N + e.x]; g.save(); g.translate(e.x, e.y); rig(kind).live(g, performance.now() / 1000 + e.ph); g.restore(); const t = (performance.now() / 1300 + e.ph) % 1; g.globalAlpha = 1 - t; g.fillStyle = kind === GOLD ? '#ffc83c' : kind === ELIXIR ? '#ff7ae6' : '#d0a478'; g.beginPath(); g.arc(e.x + 0.5, e.y - 1.1 - t * 0.6, 0.12, 0, 7); g.fill(); g.globalAlpha = 1;
     }
-    if (e.open) drawDoor(g, e, performance.now());
-    if (torch(e)) { const n = performance.now(), x = e.x + 0.5, y = e.y - 0.32 - taller('wall', this.fort('wall')), h = 0.3 + Math.sin(n / 90 + e.ph) * 0.05, w = Math.sin(n / 130 + e.ph * 3) * 0.04; g.fillStyle = '#3a2618'; g.fillRect(x - 0.035, y - 0.02, 0.07, 0.24); g.fillStyle = '#ff8a2c'; g.beginPath(); g.moveTo(x - 0.1, y); g.quadraticCurveTo(x - 0.09, y - h * 0.6, x + w, y - h); g.quadraticCurveTo(x + 0.1, y - h * 0.5, x + 0.1, y); g.fill(); g.fillStyle = '#ffe27a'; g.beginPath(); g.moveTo(x - 0.05, y); g.lineTo(x + w * 0.6, y - h * 0.55); g.lineTo(x + 0.05, y); g.fill(); }
+    if (e.open) drawDoor(g, e, performance.now(), this.fort(e.k));
+    if (torch(e)) { const n = performance.now(), x = e.x + 0.3, y = e.y - 0.3 - taller('wall', this.fort('wall')), h = 0.3 + Math.sin(n / 90 + e.ph) * 0.05, w = Math.sin(n / 130 + e.ph * 3) * 0.04; g.fillStyle = '#17131a'; g.fillRect(x - 0.075, y - 0.03, 0.15, 0.08); g.fillRect(x - 0.045, y, 0.09, 0.24); g.fillStyle = '#5a3f2a'; g.fillRect(x - 0.025, y + 0.04, 0.05, 0.19); g.fillStyle = '#4a4a54'; g.fillRect(x - 0.06, y - 0.018, 0.12, 0.055); g.fillStyle = '#ff8a2c'; g.beginPath(); g.moveTo(x - 0.1, y); g.quadraticCurveTo(x - 0.09, y - h * 0.6, x + w, y - h); g.quadraticCurveTo(x + 0.1, y - h * 0.5, x + 0.1, y); g.fill(); g.fillStyle = '#ffe27a'; g.beginPath(); g.moveTo(x - 0.05, y); g.lineTo(x + w * 0.6, y - h * 0.55); g.lineTo(x + 0.05, y); g.fill(); }
     const [hx, hy] = HEARTH[e.k]?.[this.fort(e.k)] || []; if (hx) { const t = performance.now() / 1000 + e.ph; for (let i = 0; i < 3; i++) { const q = (t * 0.16 + i / 3) % 1; g.globalAlpha = Math.min(1, q * 5) * (1 - q) * 0.38; g.fillStyle = '#8b8582'; g.beginPath(); g.arc(e.x + hx + Math.sin(t * 0.7 + i * 2) * 0.05 + q * q * 0.35, e.y + hy - q * 0.95, 0.07 + q * 0.17, 0, 7); g.fill(); } g.globalAlpha = 1; } // supper on the fire
-    if (e.k === 'keep') rooftop(g, e, e.o < 0 ? this.my : e.o, (g, m, now) => this.unit(g, m, now), performance.now());
-    if (CREWS[e.k]) lookout(g, e, e.o, (g, m, now) => this.unit(g, m, now), performance.now(), taller(e.k, this.fort(e.k)), this.fort(e.k) > 2);
+    if (e.k === 'keep') rooftop(g, e, e.o < 0 ? this.my : e.o, (g, m, now) => this.unit(g, m, now), performance.now(), this.fort('keep') > 2);
+    if (CREWS[e.k]) lookout(g, e, e.o, (g, m, now) => this.unit(g, m, now), performance.now(), taller(e.k, this.fort(e.k)), this.fort(e.k));
     if (e.k === 'workshop') { g.save(); g.translate(e.x, e.y); FORGE(g); forge(g, 0, 0, performance.now(), e.ph, e.q?.length > 0); g.restore(); }
     if (BUILDINGS[e.k].lure) spirit(g, e.x + 0.64, e.y - 0.44, performance.now(), e.ph);
     if (e.mend) { const t = (performance.now() / 1100 + e.ph) % 1, x = e.x + e.s * 0.72, y = e.y - t * 0.5; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(x - 0.13, y - 0.04, 0.26, 0.08); g.fillRect(x - 0.04, y - 0.13, 0.08, 0.26); g.globalAlpha = 1; } // being repaired

@@ -1,5 +1,6 @@
 // All art is drawn in code and cached as sprites, so it stays sharp on any screen.
 import { homely } from './homely.js';
+import { living, lively, still, record } from './alive.js';
 import { STAGES, taller } from './stages.js';
 import { UNITS, BUILDINGS, SPELLS, rng } from './sim.js';
 import { cube, whole, bare, parts, skull, sprite, cache, poly, box, dot, line, rod, shade } from './brush.js';
@@ -56,9 +57,10 @@ export const door = whole((g, x, y, w, h, c = '#5e432e') => { // set back into a
 export const barrel = whole((g, x, y, r = 0.12) => { poly(g, '#8a6743', x - r * 0.8, y, x - r, y - r, x - r * 0.8, y - r * 2, x + r * 0.8, y - r * 2, x + r, y - r, x + r * 0.8, y); for (const k of [0.4, 1.6]) line(g, '#4d4f55', 0.03, x - r * 0.88, y - r * k, x + r * 0.88, y - r * k); dot(g, '#a57f55', x, y - r * 2, r * 0.8, r * 0.28); });
 export const crate = whole((g, x, y, a = 0.22) => { box(g, '#97714a', x, y - a, a, a); box(g, '#b58a5c', x, y - a * 1.35, a, a * 0.35); line(g, '#5f432a', 0.028, x + 0.02, y - 0.02, x + a - 0.02, y - a + 0.02); g.strokeStyle = '#6f5136'; g.lineWidth = 0.03; g.strokeRect(x + 0.02, y - a + 0.02, a - 0.04, a - 0.04); });
 export const sack = whole((g, x, y) => { poly(g, '#b8a078', x - 0.12, y, x - 0.13, y - 0.12, x - 0.04, y - 0.2, x + 0.04, y - 0.2, x + 0.13, y - 0.11, x + 0.12, y); line(g, '#6f5136', 0.025, x - 0.05, y - 0.19, x + 0.05, y - 0.19); });
-export const torch = whole((g, x, y) => { rod(g, '#5a3a24', 0.045, x, y, x, y - 0.24); dot(g, 'rgba(255,150,60,.25)', x, y - 0.32, 0.18); poly(g, '#ff8a2c', x - 0.06, y - 0.24, x - 0.03, y - 0.36, x + 0.01, y - 0.44, x + 0.06, y - 0.32, x + 0.05, y - 0.23); poly(g, '#ffe27a', x - 0.025, y - 0.24, x, y - 0.35, x + 0.03, y - 0.24); });
+export const torch = lively('torch', whole((g, x, y) => { rod(g, '#5a3a24', 0.045, x, y, x, y - 0.24); dot(g, 'rgba(255,150,60,.25)', x, y - 0.32, 0.18); poly(g, '#ff8a2c', x - 0.06, y - 0.24, x - 0.03, y - 0.36, x + 0.01, y - 0.44, x + 0.06, y - 0.32, x + 0.05, y - 0.23); poly(g, '#ffe27a', x - 0.025, y - 0.24, x, y - 0.35, x + 0.03, y - 0.24); }));
 const grass = (g, s, n) => { const r = seeded(s, n); for (let i = 0; i < n; i++) { const x = 0.06 + r() * (s - 0.12), y = s - 0.02 - r() * 0.05, c = r() < 0.5 ? '#6d7a4c' : '#55643f'; for (const d of [-0.05, 0, 0.05]) line(g, c, 0.018, x, y, x + d, y - 0.08 - r() * 0.07); } };
-export const flag = whole((g, x, y, c) => { rod(g, '#4a3526', 0.04, x, y, x, y - 0.78); dot(g, '#e6c25a', x, y - 0.8, 0.04); poly(g, c, x + 0.02, y - 0.76, x + 0.2, y - 0.8, x + 0.36, y - 0.7, x + 0.56, y - 0.72, x + 0.42, y - 0.57, x + 0.54, y - 0.4, x + 0.34, y - 0.38, x + 0.18, y - 0.46, x + 0.02, y - 0.4); line(g, 'rgba(255,246,226,.5)', 0.022, x + 0.03, y - 0.7, x + 0.2, y - 0.74, x + 0.36, y - 0.64); line(g, 'rgba(14,6,20,.3)', 0.03, x + 0.2, y - 0.78, x + 0.18, y - 0.47); dot(g, '#efe5cd', x + 0.24, y - 0.59, 0.05); });
+const pole = whole((g, x, y) => { rod(g, '#4a3526', 0.04, x, y, x, y - 0.78); dot(g, '#e6c25a', x, y - 0.8, 0.04); }), cloth = living('flag', still('flag', 2));
+export const flag = whole((g, x, y, c) => { pole(g, x, y); cloth(g, x, y, c); });
 // Rows of round-ended shingles inside whatever is clipped, from (x, y) up.
 function shingles(g, x, y, w, h, r, c) {
   const T = Math.max(0.13, h / Math.max(3, Math.round(h / 0.155))), W = 0.155; g.fillStyle = shade(c, 0.6); g.fillRect(x, y - h, w, h + 0.1);
@@ -150,12 +152,17 @@ const PROPS = {
 };
 // What the base-wide upgrades add to walls, gates, towers and the keep: iron bands, then spikes, then steel plates edged with gold.
 export const band = (g, x, y, w) => { box(g, '#24222a', x, y, w, 0.12); box(g, '#5b5a66', x, y, w, 0.04); for (let i = 0; i < Math.max(2, Math.round(w / 0.22)); i++) dot(g, '#b4b3bf', x + 0.09 + i * (w - 0.18) / Math.max(1, Math.round(w / 0.22) - 1), y + 0.075, 0.024); };
-export const spikes = (g, x, y, w, n) => { for (let i = 0; i < n; i++) { const a = x + (i + 0.5) * w / n; poly(g, '#24222a', a - 0.075, y + 0.04, a, y - 0.27, a + 0.075, y + 0.04); poly(g, '#b9bdc8', a - 0.045, y + 0.02, a, y - 0.21, a + 0.045, y + 0.02); } };
+// Iron spikes, one let into each merlon of a battlement drawn with teeth(g, x, y, w, n): an iron cap over the stone, a socket, and a blade with a lit and a dark side.
+export const spikes = (g, x, y, w, n, skip) => { const s = w / (n * 2 - 1); for (let i = 0; i < n; i++) { if (i === skip) continue; const a = x + (i * 2 + 0.5) * s, b = y - 0.245, h = s * 0.5; poly(g, '#4a4a54', a - h, y - 0.23, a - h + 0.05, b - 0.012, a + h + 0.05, b - 0.012, a + h, y - 0.23); box(g, '#34343c', a - h, y - 0.23, s, 0.055); line(g, 'rgba(214,218,232,.5)', 0.012, a - h, y - 0.226, a + h, y - 0.226); for (const k of [-0.6, 0.6]) dot(g, '#a9abb6', a + h * k, y - 0.203, 0.012); const m = a + 0.02; dot(g, '#22222a', m, b + 0.004, 0.048, 0.02); poly(g, '#1b1a21', m - 0.04, b, m, b - 0.225, m + 0.04, b); poly(g, '#8b8d99', m - 0.027, b - 0.002, m, b - 0.195, m, b + 0.004); poly(g, '#4c4d59', m, b + 0.004, m, b - 0.195, m + 0.027, b - 0.002); } };
 export const plate = (g, x, y, w, h) => { box(g, '#24222a', x, y, w, h); box(g, '#6f7a8d', x + 0.025, y + 0.025, w - 0.05, h - 0.05); poly(g, '#93a0b5', x + 0.025, y + 0.025, x + w * 0.55, y + 0.025, x + w * 0.3, y + h - 0.025, x + 0.025, y + h - 0.025); for (const [a, b] of [[0.06, 0.06], [w - 0.06, 0.06], [0.06, h - 0.06], [w - 0.06, h - 0.06]]) dot(g, '#d9dde6', x + a, y + b, 0.02); };
 // Buildings with levels draw themselves, stage by stage; the rest have one look. v tells neighbouring walls apart.
 const build = (g, k, c, lv, v) => STAGES[k] ? k === 'wall' || k === 'gate' ? upright(() => STAGES[k].base(g, c, lv, v)) : STAGES[k].base(g, c, lv, v) : B[k](g, c), trim = (g, k, c, lv, v) => { if (STAGES[k]) return STAGES[k].more(g, c, lv, v); PROPS[k]?.(g); homely(g, k, c); };
 const frameOf = k => { const s = BUILDINGS[k].size, up = STAGES[k] ? 3.1 : 1.9; return [s + 1, s + 0.38 + up, 0.4, up]; }, tag = (k, team, lv, v) => k + team + (lv ? '+' + lv + (k === 'wall' ? '.' + v : '') : ''), meadow = (g, k, lv) => { const s = BUILDINGS[k].size; if (s > 1) grass(g, s, STAGES[k] ? s * (2 + lv) : s * 4); };
-export function buildingSprite(k, team, lv = 0, v = 0) { return sprite('b' + tag(k, team, lv, v), ...frameOf(k), g => { const c = TEAM[team] || '#a93434'; build(g, k, c, lv, v); if (STAGES[k]) { meadow(g, k, lv); trim(g, k, c, lv, v); } else { PROPS[k]?.(g); meadow(g, k, lv); homely(g, k, c); } }, 0.8); }
+const LIFE = new Map(); // what moves on each building, by picture
+const paintAll = (g, k, team, lv, v) => { const c = TEAM[team] || '#a93434'; build(g, k, c, lv, v); if (STAGES[k]) { meadow(g, k, lv); trim(g, k, c, lv, v); } else { PROPS[k]?.(g); meadow(g, k, lv); homely(g, k, c); } };
+export function buildingSprite(k, team, lv = 0, v = 0) { return sprite('b' + tag(k, team, lv, v), ...frameOf(k), g => paintAll(g, k, team, lv, v), 0.8); }
+// The same picture without the parts that move, and the list of those.
+export function livePicture(k, team, lv = 0, v = 0) { const key = 'l' + tag(k, team, lv, v), p = sprite(key, ...frameOf(k), g => LIFE.set(key, record(g, () => paintAll(g, k, team, lv, v))), 0.8); return [p, LIFE.get(key)]; }
 // The same building taken apart for the builders: the plain walls and roof, and every object that belongs on them.
 export function kitOf(k, team, lv = 0, v = 0) {
   const c = TEAM[team] || '#a93434', at = frameOf(k);
