@@ -1,10 +1,11 @@
 // Draws the world from the latest server snapshot.
 import { rig, rigSprite, rigKit } from './rigs.js';
 import { person, hulk, lodged } from './fallen.js';
-import { sprite, cache, shade, skull, gilt } from './brush.js';
+import { sprite, cache, shade, skull } from './brush.js';
 import { burn, blaze, holder } from './fire.js';
 import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, CREWS, crewed, sideAngle, edgePoint, FRONT, LURE, crowded } from './sim.js';
 import { raising } from './raise.js';
+import { crest, crestAt, badge, badgeAt } from './rank.js';
 import { kitOf, buildingSprite, livePicture, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
 import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
@@ -293,8 +294,8 @@ export class World {
     legs(g, e.k, walk); g.translate(push, -breath - lift);
     const bad = e.man || e.lead ? e.bad || 0 : harm(e); if (bad > 1 && !f.big) g.rotate(0.07); // the badly hurt stoop
     if ((e.lead || this && !e.man) && SPIKES[e.k]) spines(g, SPIKES[e.k]); // the alpha of a pack. Drawn with the body, so the spines never part from it
-    const torso = bodySprite(e.k, team, e.id, bad); if (chief) put(g, gilt(torso), 0, 0); put(g, torso, 0, 0);
-    const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) { if (chief) put(g, gilt(sh), 0, 0); put(g, sh, 0, 0); }
+    const torso = bodySprite(e.k, team, e.id, bad); const pin = () => { if (chief) put(g, badge(e.k), ...badgeAt(e.k)); }; if (chief) put(g, crest(e.k, worn(e.k, 'flagC', team, e.id)), ...crestAt(e.k)); put(g, torso, 0, 0);
+    const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) put(g, sh, 0, 0); if (!up) pin();
     const [ax, ay] = f.at; g.save(); g.translate(ax, ay); g.rotate(turn + (e.moving ? walk * 0.05 : 0)); g.translate(-ax, -ay);
     if (how === 'thrust' || how === 'lance') g.translate(m[3] || 0, 0); else if (how === 'bolt') g.translate(m[3] || 0, 0);
     if (f.bow) { // the string, and the next arrow once it is drawn
@@ -308,7 +309,7 @@ export class World {
     if (a < 0.5 && (how === 'swing' || how === 'claw' || how === 'bite')) { // the sweep of the blow
       const q = Math.max(0, (a - 0.2) / 0.3), r = how === 'swing' ? f.wide ? 1.05 : f.hoof ? 0.85 : 0.62 : 0.42; if (q > 0) { g.strokeStyle = `rgba(255,246,222,${0.7 * (1 - q)})`; g.lineWidth = r * 0.16; g.beginPath(); g.arc(ax, ay, r, -1.3, -1.3 + Math.min(1, q * 1.7) * 2); g.stroke(); }
     }
-    if (up) { g.save(); g.translate(up * 0.46, -up * 0.12); put(g, sh, 0, 0); g.restore(); }
+    if (up) { g.save(); g.translate(up * 0.46, -up * 0.12); put(g, sh, 0, 0); pin(); g.restore(); }
     if (e.load) { g.globalAlpha = 1; g.fillStyle = '#120c10'; g.beginPath(); g.arc(-0.2, -0.4, 0.135, 0, 7); g.fill(); g.fillStyle = e.load === GOLD ? '#f0bb45' : e.load === ELIXIR ? '#f08be0' : '#8a6743'; g.beginPath(); g.arc(-0.2, -0.4, 0.115, 0, 7); g.fill(); }
     if (e.torch > 0.45 && this?.dark > 0.45) { // the torch itself, held up in the free hand
       const x = f.hoof ? -0.34 : f.wide ? -0.42 : -0.24, y = f.hoof ? -1.02 : f.wide ? -0.5 : -0.52, n = now / 80 + e.ph, h = (0.17 + Math.sin(n) * 0.03) * e.torch; g.globalAlpha = seen * Math.min(1, (this.dark - 0.45) * 5) * Math.min(1, (e.torch - 0.45) * 4);

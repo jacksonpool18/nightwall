@@ -177,6 +177,12 @@ test('auto collectors wear out after 250, cannot be mended, and monsters leave t
   const w = new Sim(4, 1); for (let x = 0; x < N; x++) if (w.t[20 * N + x] !== 1) w.t[20 * N + x] = 1; const a = w.addBuilding('auto', 0, 28, 20, true); assert.ok(!w.blocked(28, 20, 1), 'walked past'); assert.ok(w.blocked(28, 20)); assert.ok(a);
 });
 
+test('with every picks upgrade auto collectors last for good, slower, and use nothing up', () => {
+  const s = new Sim(4, 1), P = s.players[0]; let i = 0; while (s.t[i] !== 2) i++; const b = s.addBuilding('auto', 0, i % N, Math.floor(i / N), true); for (const e of [...s.ents.values()]) if (e.k === 'worker') s.kill(e); s.left = 99999; b.hp = 60;
+  s.works.picks = 2; s.finishWork('picks'); assert.equal(b.hp, 250); const g = P.gold, left = s.amt.reduce((a, v) => a + v, 0);
+  for (let n = 0; n < 20 * 600; n++) s.step(); assert.ok(s.ents.has(b.id) && b.hp === 250, 'still there'); assert.ok(Math.abs(P.gold - g - 300) <= 4, `${P.gold - g}`); assert.equal(s.amt.reduce((a, v) => a + v, 0), left); assert.equal(s.t[i], 2);
+});
+
 test('shields sometimes stop blades and arrows, never magic or siege', () => {
   const s = new Sim(5, 1), rate = (from, a, to, b) => {
     const x = s.addUnit(a, from, 28, 30), y = s.addUnit(b, to, 28.6, 30); let n = 0;

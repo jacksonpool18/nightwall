@@ -8,7 +8,7 @@ import { rat, lantern, ivy, washing, flowers, bucket, logs, axe, bench, shield, 
 
 // How much taller each level stands, in tiles.
 export const LIFT = { wall: [0, 0.07, 0.15, 0.25], gate: [0, 0.07, 0.15, 0.25], tower: [0, 0.1, 0.22, 0.36], spire: [0, 0.1, 0.22, 0.36] };
-const RISE = { keep: [0, 0, 0.35, 0.45], hovel: [0, 0, 0.35, 0.65], barracks: [0, 0, 0.35, 0.8], hut: [0, 0, 0.3, 0.55] };
+const RISE = { keep: [0, 0, 0.35, 0.45], hovel: [0, 0, 0.35, 0.65], barracks: [0, 0.2, 0.55, 1.15], hut: [0, 0, 0.3, 0.55] };
 export const taller = (k, lv) => (LIFT[k] || RISE[k])?.[lv] || 0;
 const SLATE = ['#4d5f78', '#38465c'], THATCH = ['#9a834c', '#76633a'], GOLD = '#e6c25a';
 
@@ -46,9 +46,9 @@ const target = whole((g, x, y) => { for (const s of [-1, 1]) rod(g, '#6b4a2e', 0
 
 // The mage tower's top: four pillars and a slate roof over the platform. The front of it is drawn again over the mages, so they stand inside.
 const pillar = (g, x, y0, y1, w, lv, dim = 1) => { const c = shade(lv > 1 ? '#8494ae' : '#8f8a86', dim); box(g, shade(c, 0.35), x - w / 2 - 0.014, y1, w + 0.028, y0 - y1); box(g, c, x - w / 2, y1, w, y0 - y1); box(g, 'rgba(255,248,232,.35)', x - w / 2, y1, w * 0.28, y0 - y1); box(g, 'rgba(14,6,26,.35)', x + w * 0.2, y1, w * 0.3, y0 - y1); for (const y of [y0 - 0.05, y1]) { box(g, shade(c, 0.4), x - w * 0.8, y - 0.01, w * 1.6, 0.07); box(g, shade(c, 1.15), x - w * 0.8 + 0.012, y, w * 1.6 - 0.024, 0.045); } };
-const back = (g, lv, d) => { poly(g, '#1b1722', 0.06, -1.52 + d, 0.94, -1.52 + d, 1.1, -1.6 + d, 1.1, -1.44 + d, 0.3, -1.44 + d); for (const x of [0.3, 1.0]) pillar(g, x, -0.92 + d, -1.52 + d, 0.06, lv, 0.6); };
+const back = (g, lv, d) => { poly(g, '#5a4130', 0.06, -1.53 + d, 0.98, -1.53 + d, 1.16, -1.62 + d, 1.16, -1.585 + d, 0.98, -1.495 + d, 0.06, -1.495 + d); for (const x of [0.3, 1.0]) pillar(g, x, -0.92 + d, -1.52 + d, 0.06, lv, 0.6); };
 const gem = lively('gem', whole((g, x, y, r) => { dot(g, '#1a2233', x, y, r * 1.25); dot(g, '#5fb6de', x, y, r); dot(g, '#8fe0ff', x - r * 0.12, y - r * 0.14, r * 0.8); dot(g, '#fff', x - r * 0.3, y - r * 0.32, r * 0.26); }));
-export const canopy = (g, lv, d) => { for (const x of [0.12, 0.88]) pillar(g, x, -0.84 + d, -1.52 + d, 0.085, lv); const h = 0.5 + lv * 0.05, C = lv ? ['#41639a', '#2b4468'] : SLATE; box(g, '#2a1a14', 0.02, -1.55 + d, 0.96, 0.09); box(g, '#6b4a32', 0.03, -1.535 + d, 0.94, 0.05); roof(g, 0.02, -1.5 + d, 0.96, h, ...C); if (lv > 2) ridge(g, 0.02, -1.5 + d, 0.96, h); poly(g, '#24222a', 0.44, -1.47 - h + d, 0.56, -1.47 - h + d, 0.54, -1.58 - h + d, 0.46, -1.58 - h + d); gem(g, 0.5, -1.62 - h + d, 0.075 + lv * 0.012); };
+export const canopy = (g, lv, d) => { for (const x of [0.12, 0.88]) pillar(g, x, -0.84 + d, -1.52 + d, 0.085, lv); const h = 0.5 + lv * 0.05, C = lv ? ['#41639a', '#2b4468'] : SLATE; box(g, '#2a1a14', 0.02, -1.55 + d, 0.96, 0.09); box(g, '#6b4a32', 0.03, -1.535 + d, 0.94, 0.05); roof(g, 0.02, -1.5 + d, 0.96, h, ...C, true); if (lv > 2) ridge(g, 0.02, -1.5 + d, 0.96, h); poly(g, '#24222a', 0.44, -1.47 - h + d, 0.56, -1.47 - h + d, 0.54, -1.58 - h + d, 0.46, -1.58 - h + d); gem(g, 0.5, -1.62 - h + d, 0.075 + lv * 0.012); };
 
 export const STAGES = {
   // Four sorts of wall stand side by side (v), so a long one does not repeat itself.
@@ -106,18 +106,18 @@ export const STAGES = {
       lantern(g, 0.76, 1.46); lantern(g, 1.32, 1.46); hen(g, 1.72, 2.1, -1, '#b5793f'); bucket(g, 0.7, 1.98); cat(g, 1.2, 2.08, '#a8703c'); crow(g, 0.5, top - 0.36, -1); dot(g, GOLD, 1, 1.255, 0.035);
     },
   },
-  barracks: { // a plank hall, then stone with a watchtower, then a second floor, then two towers under slate
+  barracks: { // a plank hall, then stone with a watchtower, then a second floor, then two towers under slate. The towers stand behind the hall, clear of its front
     base(g, c, lv) {
       if (!lv) { planks(g, '#745a42', 0.4, 1.8, 2.25, 1); roof(g, 0.4, 1.84, 2.25, 0.85, '#6b5745', '#4f4038'); door(g, 1.25, 2.08, 0.55, 0.72); lit(g, 2.1, 2.1, 0.18, 0.2); crossed(g, 1.525, 1.5, c); return; }
-      if (lv === 1) { stone(g, 0.2, 1.5, 2.6, 1.3, 0, 1); roof(g, 0.2, 1.5, 2.6, 1.1); stone(g, 0.05, 1.05, 0.7, 1.8, 0.25); teeth(g, 0.05, 0.82, 0.7, 3); door(g, 1.25, 2.08, 0.55, 0.72); lit(g, 2.1, 1.95, 0.2, 0.26); lit(g, 0.33, 1.5, 0.14, 0.3); flag(g, 0.4, 0.65, c); crossed(g, 1.52, 1.12, c); return; }
-      const top = lv > 2 ? 1.0 : 1.1, h = lv > 2 ? 1.3 : 1.12; stone(g, 0.12, 1.8, 2.76, 1, 0.05, lv > 2 ? 0 : 1); framed(g, 0.12, top, 2.76, 1.8 - top, 6); roof(g, 0.14, top + 0.04, 2.72, h, ...(lv > 2 ? SLATE : [])); if (lv > 2) ridge(g, 0.14, top + 0.04, 2.72, h);
-      for (const x of [0.96, 1.42, 1.88]) lit(g, x, top + 0.24, 0.2, 0.3); door(g, 1.25, 2.08, 0.55, 0.72, lv > 2 ? '#6e2f2b' : '#5e432e'); lit(g, 0.94, 2.1, 0.16, 0.28); lit(g, 1.98, 2.1, 0.16, 0.28); crossed(g, 1.5, top - 0.36, c);
-      const t = lv > 2 ? 0.28 : 0.6; for (const x of lv > 2 ? [0, 2.25] : [0]) { if (lv > 2) stone(g, x, t - 0.16, 0.75, 2.98 - t, 0); else { stone(g, x, t, 0.75, 2.55 - t + 0.27, 0.2); teeth(g, x, t - 0.18, 0.75, 3); } lit(g, x + 0.3, t + 0.3, 0.15, 0.32); lit(g, x + 0.3, t + 1.15, 0.15, 0.32); if (lv > 2) { roof(g, x + 0.02, t - 0.12, 0.71, 0.95, ...SLATE); ridge(g, x + 0.02, t - 0.12, 0.71, 0.95); } else flag(g, x + 0.36, t - 0.4, c); }
+      if (lv === 1) { stone(g, 0.12, 0.42, 0.62, 1.4, 0.05); teeth(g, 0.12, 0.24, 0.62, 3); lit(g, 0.35, 0.62, 0.15, 0.28); flag(g, 0.42, 0.06, c); stone(g, 0.2, 1.5, 2.6, 1.3, 0, 1); roof(g, 0.2, 1.5, 2.6, 1.1); door(g, 1.25, 2.08, 0.55, 0.72); lit(g, 2.1, 1.95, 0.2, 0.26); lit(g, 0.6, 1.95, 0.2, 0.26); crossed(g, 1.52, 1.12, c); return; }
+      const top = lv > 2 ? 1.0 : 1.1, h = lv > 2 ? 1.3 : 1.12, t = lv > 2 ? -0.28 : 0; for (const x of lv > 2 ? [0.06, 2.3] : [0.06]) { stone(g, x, t, 0.62, 1.4 - t, 0.05); lit(g, x + 0.235, t + 0.14, 0.15, 0.3); if (lv > 2) { roof(g, x, t + 0.03, 0.62, 0.85, ...SLATE); ridge(g, x, t + 0.03, 0.62, 0.85); } else { teeth(g, x, t - 0.18, 0.62, 3); flag(g, x + 0.3, t - 0.38, c); } }
+      stone(g, 0.12, 1.8, 2.76, 1, 0.05, lv > 2 ? 0 : 1); framed(g, 0.12, top, 2.76, 1.8 - top, 6); roof(g, 0.14, top + 0.04, 2.72, h, ...(lv > 2 ? SLATE : [])); if (lv > 2) ridge(g, 0.14, top + 0.04, 2.72, h);
+      for (const x of [0.42, 0.93, 1.4, 1.87, 2.38]) lit(g, x, top + 0.24, 0.2, 0.3); door(g, 1.25, 2.08, 0.55, 0.72, lv > 2 ? '#6e2f2b' : '#5e432e'); lit(g, 0.78, 2.1, 0.18, 0.28); lit(g, 2.08, 2.1, 0.18, 0.28); crossed(g, 1.5, top - 0.36, c);
     },
     more(g, c, lv) {
-      if (!lv) return; rack(g); steps(g, 1.525, 2.82, 0.6); ivy(g, 0.08, 1.9, 0.3, 0.95, 8 + lv * 8); if (lv === 1) { moss(g, 1, 1.36); patch(g, 2.24, 1.3, 0.5); crack(g, 0.86, 1.8); target(g, 0.42, 3.08); return; }
-      target(g, 0.4, 3.08); dummy(g, 0.86, 3.12); lantern(g, 1.18, 2.2); lantern(g, 1.98, 2.2); bench(g, 1.9, 3.16, 0.42); hay(g, 2.5, 3.16, 0.32); shield(g, 0.37, 2.4, c, 0.14); washing(g, 2.0, 1.5, 0.5, '#8fa7c4', '#efe5cd');
-      if (lv > 2) { shield(g, 2.62, 2.2, c, 0.14); banner(g, 0.26, 1.0, c, 0.4, 0.22); banner(g, 2.52, 1.0, c, 0.4, 0.22); gild(g, 0.76, 1.79, 1.48); torch(g, 1.08, 2.8); dummy(g, 1.2, 3.14); band(g, 0, 2.62, 0.75); band(g, 2.25, 2.62, 0.75); } else { patch(g, 2.2, 0.8, 0.6); moss(g, 1.1, 0.86); crow(g, 0.6, 0.42, -1); }
+      if (!lv) return; g.save(); g.translate(0.1, 0.16); rack(g); g.restore(); steps(g, 1.525, 2.82, 0.6); ivy(g, 0.08, 1.9, 0.3, 0.95, 8 + lv * 8); if (lv === 1) { moss(g, 1, 1.36); patch(g, 2.24, 1.3, 0.5); crack(g, 0.86, 1.8); target(g, 0.42, 3.08); return; }
+      target(g, 0.4, 3.08); dummy(g, 0.8, 3.16); lantern(g, 1.18, 2.2); lantern(g, 1.98, 2.2); bench(g, 1.86, 3.2, 0.36); hay(g, 2.66, 3.2, 0.32); shield(g, 0.45, 2.2, c, 0.14);
+      if (lv > 2) { shield(g, 2.6, 2.1, c, 0.14); gild(g, 0.12, 1.79, 2.76); torch(g, 0.63, 2.84); } else { patch(g, 2.2, 0.8, 0.6); moss(g, 1.1, 0.86); crow(g, 0.56, -0.2, -1); }
     },
   },
   hut: { // a shack, then a workshop, then an upper floor with a crane, then stone and slate

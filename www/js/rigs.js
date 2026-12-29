@@ -27,9 +27,10 @@ const RIGS = {
     },
     live(g, t) {
       const q = t * 0.9 % 1, drop = q < 0.7 ? q / 0.7 : 1 - Math.pow((q - 0.7) / 0.3, 2), y = 0.12 - drop * 0.34; // hauled up, then let fall
-      line(g, '#2f2a2c', 0.03, 0.44, -0.86, 0.44, y - 0.24); box(g, '#6a6d75', 0.36, y - 0.26, 0.16, 0.2); poly(g, '#b9bec8', 0.34, y - 0.06, 0.54, y - 0.06, 0.44, y + 0.46); for (let i = 0; i < 3; i++) line(g, '#5d6169', 0.028, 0.36 + i * 0.025, y + 0.04 + i * 0.12, 0.52 - i * 0.025, y - 0.01 + i * 0.12);
-      wheel(g, 0.44, -0.92, 0.17, t * 4, 3, '#8f949e', '#3a3b42');
-      if (q < 0.35) for (let i = 0; i < 5; i++) { const p = q / 0.35, a = -0.5 - i * 0.52; g.globalAlpha = 1 - p; dot(g, i % 2 ? '#ffd65a' : '#a8998a', 0.44 + Math.cos(a) * p * 0.42, 0.6 + Math.sin(a) * p * 0.4 + p * p * 0.25, 0.035); } g.globalAlpha = 1;
+      g.save(); g.translate(0.1, 0); line(g, '#2f2a2c', 0.03, 0.44, -0.86, 0.44, y - 0.24); box(g, '#6a6d75', 0.36, y - 0.26, 0.16, 0.2); poly(g, '#b9bec8', 0.34, y - 0.06, 0.54, y - 0.06, 0.44, y + 0.46); for (let i = 0; i < 3; i++) line(g, '#5d6169', 0.028, 0.36 + i * 0.025, y + 0.04 + i * 0.12, 0.52 - i * 0.025, y - 0.01 + i * 0.12); g.restore();
+      for (const [y, a, b] of [[0.3, 0.13, 0.75], [-0.3, 0.23, 0.65]]) rod(g, '#8a6443', 0.07, a, y, b, y); line(g, '#5a3f2a', 0.045, 0.13, 0.3, 0.65, -0.3); line(g, '#5a3f2a', 0.045, 0.75, 0.3, 0.23, -0.3); // it hangs between the near legs and the far ones, behind the braces
+      wheel(g, 0.54, -0.96, 0.16, t * 4, 3, '#8f949e', '#3a3b42');
+      if (q < 0.35) for (let i = 0; i < 5; i++) { const p = q / 0.35, a = -0.5 - i * 0.52; g.globalAlpha = 1 - p; dot(g, i % 2 ? '#ffd65a' : '#a8998a', 0.54 + Math.cos(a) * p * 0.42, 0.6 + Math.sin(a) * p * 0.4 + p * p * 0.25, 0.035); } g.globalAlpha = 1;
     } },
   [TREE]: { lamp: '255,190,110', sound: 'chop',
     still(g, c) { // an open shed with a log on the bench, sawn boards beside it

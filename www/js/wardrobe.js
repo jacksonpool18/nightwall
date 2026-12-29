@@ -1,7 +1,7 @@
 // The wardrobe: change how each kind of unit looks, part by part and colour by colour.
 import { UNITS } from './sim.js';
 import { World } from './render.js';
-import { save, spend, purse } from './campaign.js';
+import { save, spend, purse, refund } from './campaign.js';
 import { mine, refit, portrait, WARDROBE, slotColor, FIG } from './figures.js';
 
 export const MOST = 6; // looks saved per unit
@@ -30,6 +30,7 @@ export function load(store) {
   try {
     const s = JSON.parse(store.get('paints', 'null')); if (Array.isArray(s)) paid = new Set(s.filter(x => typeof x === 'string' && x.length < 40));
     else { for (const k in mine.sets) for (const x of mine.sets[k]) for (const p in x.fit) if (!owns(k, p, x.fit[p])) paid.add(name(k, p, x.fit[p])); keepIt(); } // what was already in use when prices came in stays unlocked
+    if (paid.delete('knight:helm:crown')) { refund(9); keepIt(); } // the cavalry crown is gone: its price comes back
   } catch { /* none unlocked */ }
   refit();
 }
