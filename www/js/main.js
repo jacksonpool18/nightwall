@@ -23,7 +23,9 @@ for (const k of Object.keys(sound)) { const v = parseFloat(store.get('vol-' + k,
 // measures a full-screen element, again and again, and lays itself out from that alone.
 let vw = 0, vh = 0, flip = false;
 function resize(force) {
-  const b = $('probe').getBoundingClientRect(), w = Math.round(b.width), h = Math.round(b.height), d = Math.min(2, devicePixelRatio || 1);
+  // On the home screen, an iPhone can report a page shorter than the screen by the height of the status bar. 100vh is then the true height.
+  const b = $('probe').getBoundingClientRect(), tall = navigator.standalone && $('probeTall')?.offsetHeight || 0, w = Math.round(b.width), h = Math.round(tall > b.height && tall - b.height < 100 ? tall : b.height), d = Math.min(2, devicePixelRatio || 1);
+  document.documentElement.style.height = document.body.style.height = h > Math.round(b.height) ? h + 'px' : '';
   if (!w || !h || (!force && w === vw && h === vh && d === dpr)) return;
   if ((w > h) !== (vw > vh)) flip = false; // the phone itself was turned
   vw = w; vh = h; dpr = d; turned = (touch && h > w) !== flip; W = turned ? h : w; H = turned ? w : h;
@@ -45,8 +47,9 @@ const scene = () => (reel ||= new Reel()).world;
 const show = (html, shade) => { menu.hidden = false; menu.classList.remove('full'); menu.classList.toggle('shade', !!shade); menu.innerHTML = `<div class="panel">${html}</div>`; };
 function home() {
   tut = null; if (game) game.leave(); game = null; world = scene(); hud.hidden = true; me.team = 0; resetIcons();
+  const fresh = !store.get('taught', '') && !road.save.done && !Object.values(road.save.best).some(Boolean); // first time here: offer the lesson first
   show(`<h1>Nightwall</h1><p>Build by day. Hold the keep by night.</p>
-    <button class="big go" data-a="campaign">Campaign</button><button class="big go" data-a="free">Free play</button><div class="pair">${hosted && !SERVER ? '' : '<button class="big" data-a="online">Play online</button>'}<button class="big" data-a="tutorial">Tutorial (5 min)</button></div>${touch ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}`);
+    ${fresh ? '<button class="big go" data-a="tutorial">New here? Learn to play (2 min)</button>' : ''}<button class="big ${fresh ? '' : 'go'}" data-a="campaign">Campaign</button><button class="big ${fresh ? '' : 'go'}" data-a="free">Free play</button><div class="pair">${hosted && !SERVER ? '' : '<button class="big" data-a="online">Play online</button>'}${fresh ? touch ? '<button class="big" data-a="flip">Rotate the game</button>' : '' : '<button class="big" data-a="tutorial">Tutorial (2 min)</button>'}</div>${touch && !fresh ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}`);
   menu.insertAdjacentHTML('beforeend', `<div class="corner">${road.purse()}<button data-a="wardrobe" aria-label="Wardrobe"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 9.2a3.6 3.6 0 1 1 5 3.2c-1 .5-1.6 1-1.6 2.3L28 22.6c1.5 1 .9 2.9-.9 2.9H4.9c-1.800 0-2.400-1.900-.9-2.900L16 14.700"/></svg><span>Wardrobe</span></button></div>`);
 }
 const LEVEL = { easy: 'Easy', normal: 'Medium', hard: 'Hard' };
@@ -117,23 +120,24 @@ const keeps = () => [...world.ents.values()].filter(e => e.k === 'keep').map(e =
 const guard = d => { const [ex, ey] = edgePoint(sideAngle(d), N / 2 - 1), [kx, ky] = keeps().sort((a, b) => Math.hypot(a[0] - ex, a[1] - ey) - Math.hypot(b[0] - ex, b[1] - ey))[0] || [N / 2, N / 2], a = Math.atan2(ey - ky, ex - kx); return [kx + Math.cos(a) * 7.5, ky + Math.sin(a) * 7.5]; };
 // --- tutorial: optional, started from the home menu ----------------------------
 let tut = null;
-function startTutorial() {
+function startTutorial(part = 1) {
   begin(new LocalGame('easy', 7), 0);
   tut = new Tutorial({ sim: game.sim, get world() { return world; }, get mode() { return mode; }, get tab() { return tab; }, get placing() { return placing; }, get casting() { return casting; },
-    army: () => { const l = army(); return l.length && l.every(e => world.sel.has(e.id)); }, stopAll() { placing = null; casting = null; world.aim = null; choose([]); } });
+    army: () => { const l = army(); return l.length && l.every(e => world.sel.has(e.id)); }, stopAll() { placing = null; casting = null; world.aim = null; choose([]); } }, part);
 }
 const toStage = r => turned ? [r.top, vw - r.right, r.height, r.width] : [r.left, r.top, r.width, r.height];
 function coach(dt) { // the instruction panel, and a ring around the thing to tap
+  if (tut?.over) return finishTutorial(); // the last step was skipped
   const on = !!tut && !tut.over; $('coach').hidden = !on; $('clock').hidden = on; if (!on) { $('ring').hidden = true; return; }
   tut.tick(dt); if (tut.over) { finishTutorial(); return; }
-  set('coachN', `Step ${tut.i + 1} of ${tut.steps.length}`); set('coachT', tut.step.text());
+  set('coachN', `Step ${tut.i + 1} of ${tut.steps.length}`); set('coachT', tut.step.done() && !tut.step.hold ? 'Well done!' : tut.step.text());
   const t = tut.step.done() ? null : tut.step.at(), ring = $('ring'); let b = null;
   if (typeof t === 'string') { const e = document.querySelector(t); if (e) { e.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); b = toStage(e.getBoundingClientRect()); } } else if (t) { const [x, y] = world.toScreen(t.x, t.y), r = Math.max(26, world.cam.z); b = [x - r, y - r, r * 2, r * 2]; }
-  ring.hidden = !b; if (b) { ring.style.transform = `translate(${b[0] - 5}px,${b[1] - 5}px)`; ring.style.width = b[2] + 10 + 'px'; ring.style.height = b[3] + 10 + 'px'; ring.classList.toggle('round', typeof t !== 'string' || t === '#stick'); }
+  ring.hidden = !b; if (b) { ring.style.transform = `translate(${b[0] - 5}px,${b[1] - 5}px)`; ring.style.width = b[2] + 10 + 'px'; ring.style.height = b[3] + 10 + 'px'; ring.classList.toggle('round', typeof t !== 'string' || t === '#stick'); ring.classList.toggle('drag', t === '#stick'); ring.classList.toggle('spot', typeof t === 'string' && !placing); ring.classList.toggle('low', b[1] + b[3] > H - 70); }
 }
 function finishTutorial() {
-  tut = null; game.paused = true; $('coach').hidden = $('ring').hidden = true;
-  show(`<h2>You are ready</h2><p>In free play the nights never end, so hold out as long as you can. A siege workshop unlocks towers, and a sanctum trains mages with elixir.</p><button class="big go" data-a="campaign">Start the campaign</button><button class="big" data-a="free">Free play</button><button class="big" data-a="home">Main menu</button>`, true);
+  const part = tut.part; tut = null; game.paused = true; $('coach').hidden = $('ring').hidden = true; store.set('taught', '1');
+  show(`<h2>${part === 1 ? 'You can play now' : 'You know it all'}</h2><p>${part === 1 ? 'That is all you need: gather, build, train, fight. The first mission is short and easy.' : 'In free play the nights never end, so hold out as long as you can. Start on Easy.'}</p><button class="big go" data-a="campaign">${road.save.done ? 'Campaign' : 'Play the first mission'}</button>${part === 1 ? '<button class="big" data-a="lesson2">Learn more: walls and upgrades (3 min)</button>' : '<button class="big" data-a="free">Free play</button>'}<button class="big" data-a="home">Main menu</button>`, true);
 }
 $('skip').addEventListener('click', () => { if (!tut) return; play('tap'); tut.next(); });
 function paused() {
@@ -164,7 +168,7 @@ function results(o) {
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled || dragged) return; wake(); play('tap'); if (closet.act[b.dataset.a]) { closet.act[b.dataset.a](b.dataset); return wardrobe(); }
   ({ home, free, campaign, shop, boons, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
-    march: () => { const m = road.mission(road.picked()); begin(new LocalGame('normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }, hostLevel: () => { level = b.dataset.v; store.set('level', level); for (const x of menu.querySelectorAll('.seg button')) x.classList.toggle('on', x === b); }, how, back: paused, tutorial: startTutorial, flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); },
+    march: () => { const m = road.mission(road.picked()); begin(new LocalGame('normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }, hostLevel: () => { level = b.dataset.v; store.set('level', level); for (const x of menu.querySelectorAll('.seg button')) x.classList.toggle('on', x === b); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); },
     level: () => { level = b.dataset.v; store.set('level', level); free(); }, sounds, unpause: () => (game ? paused() : home()),
     host: () => connect({ j: 'create' }), join: () => { const c = $('cd').value.trim().toUpperCase(); c.length === 4 ? connect({ j: 'join', code: c }) : $('cd').focus(); }, begin: () => game.send({ j: 'start' }) })[b.dataset.a]();
 });
@@ -347,7 +351,7 @@ const act = {
   near() {
     const us = squad(); if (!us.length) return; ask = '';
     const x = us.reduce((a, e) => a + e.x, 0) / us.length, y = us.reduce((a, e) => a + e.y, 0) / us.length, foe = [...world.ents.values()].filter(e => e.o === -1).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-    if (!foe) return say('No monsters on the map yet'); game.cmd({ t: 'amove', ids: ids(us), x: foe.x, y: foe.y }); world.mark(foe.x, foe.y, '#ff5a45'); play('order'); shoutOut(us); say('Attacking the nearest monsters');
+    if (!foe) return say('No monsters on the map yet'); game.cmd({ t: 'amove', ids: ids(us), x: foe.x, y: foe.y }); world.mark(foe.x, foe.y, '#ff5a45'); play('order'); shoutOut(us); tut?.did.add('fight'); say('Attacking the nearest monsters');
   },
   fort() { // spread the squad over the sides under threat, a few steps in front of the keep
     const us = squad(); if (!us.length) return; ask = '';

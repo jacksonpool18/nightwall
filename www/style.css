@@ -7,7 +7,7 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#0d0c12;color:var(--bone);font:500 16px/1.25 Grenze,Georgia,serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
 body{position:fixed;inset:0;width:100%}
-#probe{position:fixed;inset:0;visibility:hidden;pointer-events:none}
+#probe{position:fixed;inset:0;visibility:hidden;pointer-events:none}#probeTall{position:fixed;left:0;top:0;width:1px;height:100vh;visibility:hidden;pointer-events:none}
 /* main.js sets the exact size, so nothing depends on vh units, which phones report late when turned */
 #stage{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0}
 #stage.turned{--l:env(safe-area-inset-top,0px);--r:env(safe-area-inset-bottom,0px);--b:0px;--t:0px}
@@ -61,11 +61,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 #tip th{font-weight:500;color:var(--dim);text-align:right;font-size:14px;padding:0 0 2px 6px;white-space:nowrap}#tip td{text-align:right;padding:1px 0 1px 6px}#tip th:first-child,#tip td:first-child{text-align:left;padding-left:0;white-space:normal}#tip .up{color:#a5e58a;font-weight:600}
 #stage.narrow #tip{right:10px;bottom:auto;top:150px;width:270px}
 #tip:not(:empty)+#cmd .slim p{display:none}
-#coach{left:calc(154px + var(--l));top:calc(10px + var(--t));width:min(320px,calc(100% - 480px));min-width:236px;background:#17151af2;border:1px solid #f3dca2;padding:4px 6px 8px 12px;pointer-events:auto}
-#coach div{display:flex;align-items:center;justify-content:space-between;color:#f3dca2;font-weight:600}#coach p{margin:0;padding-right:6px;font-size:17px;line-height:1.18}
+#coach{z-index:3;left:calc(154px + var(--l));top:calc(10px + var(--t));width:min(320px,calc(100% - 480px));min-width:236px;background:#17151af2;border:1px solid #f3dca2;padding:4px 6px 8px 12px;pointer-events:auto}
+#coach div{display:flex;align-items:center;justify-content:space-between;color:#f3dca2;font-weight:600}#coach p{margin:0;padding-right:6px;font-size:18px;line-height:1.18}
 #skip{height:36px;padding:0 12px;background:#3b363c;border:0;font-size:15px}
 #ring{left:0;top:0;border:3px solid #ffd968;border-radius:6px;box-shadow:0 0 0 3px #0009,0 0 18px #ffd968;animation:pulse 1s ease-in-out infinite alternate;z-index:2}#ring.round{border-radius:50%}
-@keyframes pulse{from{opacity:1}to{opacity:.35}}@media(prefers-reduced-motion:reduce){#ring{animation:none}}
+@keyframes pulse{from{border-color:#ffd968}to{border-color:#ffd96855}}#ring.spot{box-shadow:0 0 0 3px #0009,0 0 18px #ffd968,0 0 0 2000px #06050a8c}
+#ring:after{content:'';position:absolute;left:50%;top:78%;width:40px;height:48px;margin-left:-14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 48'%3E%3Cpath d='M14 26V6a4 4 0 0 1 8 0v13l11 3c3 1 4 3 4 6l-2 11c-1 5-4 7-8 7h-7c-3 0-5-1-7-4L4 30c-2-4 3-7 6-4z' fill='%23fff3d6' stroke='%2317151a' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;animation:tap .8s ease-in-out infinite alternate}#ring.low:after{top:auto;bottom:88%;rotate:180deg;margin-left:-26px}#ring.drag:after{top:48%;bottom:auto;rotate:none;animation:slide 1.6s ease-in-out infinite alternate}
+@keyframes tap{from{translate:0 0}to{translate:0 9px}}@keyframes slide{from{translate:-34px 0}to{translate:34px 0}}@media(prefers-reduced-motion:reduce){#ring,#ring:after{animation:none!important}}
 #stage.short #coach{left:calc(130px + var(--l))}#stage.mid #coach{width:206px;min-width:0;padding:3px 5px 5px 9px}#stage.mid #skip{height:32px}#stage.short #coach p{font-size:16px}#stage.narrow #coach{left:10px;right:10px;top:150px;width:auto}
 #card{display:grid;grid-template-columns:repeat(var(--n,4),66px);gap:5px;justify-content:end}
 #card button{position:relative;height:72px;padding:0;background:#3b363cf5 center 2px/40px 40px no-repeat;border:1px solid var(--edge);border-bottom:3px solid #0c0b0d;font-size:13.5px;font-weight:600;line-height:1.02;overflow:hidden}
