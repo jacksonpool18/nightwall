@@ -15,7 +15,7 @@ import { taller } from './stages.js';
 import { rooftop, lookout, loose } from './rooftop.js';
 import { FORGE } from './art.js';
 import { spellShot, spellBurst } from './gear.js';
-import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, armSprite, shieldSprite, ammoSprite } from './figures.js';
+import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, spineSprite, armSprite, shieldSprite, ammoSprite } from './figures.js';
 
 export class World {
   constructor(map, my) {
@@ -291,7 +291,7 @@ export class World {
     if (team >= 0 && SQUAD[e.k] && !e.man) banner(g, e.k, team, e.id, now);
     legs(g, e.k, walk); g.translate(push, -breath - lift);
     const bad = e.man || e.lead ? e.bad || 0 : harm(e); if (bad > 1 && !f.big) g.rotate(0.07); // the badly hurt stoop
-    if ((e.lead || this && !e.man) && SPIKES[e.k]) spines(g, SPIKES[e.k]); // the alpha of a pack. Drawn with the body, so the spines never part from it
+    if ((e.lead || this && !e.man) && SPIKES[e.k]) spines(g, e.k); // the alpha of a pack. Drawn with the body, so the spines never part from it
     put(g, bodySprite(e.k, team, e.id, bad), 0, 0);
     const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) put(g, sh, 0, 0);
     const [ax, ay] = f.at; g.save(); g.translate(ax, ay); g.rotate(turn + (e.moving ? walk * 0.05 : 0)); g.translate(-ax, -ay);
@@ -507,7 +507,7 @@ const ALPHA = { rider: 0.92, hound: 0.98 }, SPIKES = { // where each spine grows
   rider: { from: 0.1, to: 0.32, at: [[-0.13, -1.06, -2.1], [-0.17, -0.97, -2.35], [-0.19, -0.88, -2.6], [-0.22, -0.78, -2.8], [-0.25, -0.68, -3.0]] },
   hound: { from: 0.18, to: 0.36, at: [[0.16, -0.78, -1.75], [0.02, -0.71, -1.85], [-0.13, -0.68, -1.95], [-0.28, -0.67, -2.05], [-0.43, -0.64, -2.2]] },
 };
-const spines = (g, { from, to, at }) => { for (const [c, w] of [['#120c10', 0.022], ['#d9cfae', 0], ['rgba(110,84,70,.5)', -1]]) { g.fillStyle = c; at.forEach(([x, y, a], i) => { const L = from + (to - from) * i / (at.length - 1), d = 0.026 + L * 0.085, C = Math.cos(a), S = Math.sin(a); g.beginPath(); if (w < 0) { g.moveTo(x, y); g.lineTo(x + C * L, y + S * L); g.lineTo(x + S * d, y - C * d); } else { g.moveTo(x - S * (d + w), y + C * (d + w)); g.lineTo(x + C * (L + w * 2.4), y + S * (L + w * 2.4)); g.lineTo(x + S * (d + w), y - C * (d + w)); } g.fill(); }); } };
+const spines = (g, k) => put(g, spineSprite(k, SPIKES[k]), 0, 0);
 const still = (m, pose, f, beat) => ({ id: m.id, k: m.k, o: m.o, u: true, man: true, rx: 0, ry: 0, face: 1, hp: 1, max: 1, fl: 0, hurt: -9e9, torch: 1, moving: pose > 0 && pose < 8, ph: pose > 0 && pose < 8 ? (pose - 0.5) / 6 * 6.2832 - 1e5 / beat : -1e5 / beat, swing: pose >= 8 ? 1e5 - (pose - 7.5) / 7 * f.t * 1000 : 0 });
 // A ballista bolt lying along x, from its buried or leading end at 0 back to the feathers.
 const bolt = (g, L, sunk) => { for (const [c, w] of [['#1a1210', 0.11], ['#8a6a42', 0.06], ['#b8935e', 0.02]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(sunk ? 0 : 0.1, 0); g.lineTo(L, 0); g.stroke(); } g.lineWidth = 0.02; g.strokeStyle = '#1a1210'; for (const s of [-1, 1]) { g.fillStyle = '#a8322c'; g.beginPath(); g.moveTo(L * 0.72, 0); g.lineTo(L * 0.8, s * 0.1); g.lineTo(L + 0.04, s * 0.1); g.lineTo(L * 0.96, 0); g.closePath(); g.fill(); g.stroke(); } if (!sunk) { g.fillStyle = '#c3c8ce'; g.beginPath(); g.moveTo(-0.08, 0); g.lineTo(0.14, -0.075); g.lineTo(0.1, 0); g.lineTo(0.14, 0.075); g.closePath(); g.fill(); g.stroke(); } };
