@@ -34,9 +34,10 @@ export function bot(sim, p) {
   const rich = pl.gold > 150 && pl.wood > 150; if (rich && has('barracks') && has('workshop')) { const w = WORK_KEYS.filter(k => k !== 'hut' && k !== 'walls' && sim.works[k] < WORK_MAX && !sim.jobs[k]).sort((a, b) => sim.works[a] - sim.works[b])[0]; if (w) sim.cmd(p, { t: 'work', k: w }); sim.cmd(p, { t: 'guard', id: sim.keep.id }); }
   for (const b of my) {
     if (rich && (b.k === 'tower' || b.k === 'spire') && b.done) sim.cmd(p, { t: 'guard', id: b.id });
-    if (b.k === 'barracks' && b.done && b.q.length < 3) sim.cmd(p, { t: 'train', id: b.id, k: has('archer') > has('footman') ? 'footman' : 'archer' });
+    if (b.k === 'barracks' && b.done && b.q.length < 3) sim.cmd(p, { t: 'train', id: b.id, k: has('archer') > has('footman') + has('pike') ? has('pike') * 2 < has('footman') ? 'pike' : 'footman' : 'archer' });
+    if (b.k === 'workshop' && b.done && !b.q.length && sim.night > 1 && !has('engineer')) sim.cmd(p, { t: 'train', id: b.id, k: 'engineer' });
     if (b.k === 'workshop' && b.done && !b.q.length && sim.night > 2 && has('ballista') + has('catapult') < 5) sim.cmd(p, { t: 'train', id: b.id, k: has('ballista') > has('catapult') ? 'catapult' : 'ballista' });
-    if (b.k === 'sanctum' && b.done && !b.q.length) sim.cmd(p, { t: 'train', id: b.id, k: has('mage') > has('warlock') ? 'warlock' : 'mage' });
+    if (b.k === 'sanctum' && b.done && !b.q.length) sim.cmd(p, { t: 'train', id: b.id, k: has('mage') > 1 && !has('golem') ? 'golem' : has('mage') > has('warlock') ? 'warlock' : 'mage' });
     if (b.k === 'tent' && b.done && !b.q.length && has('nurse') < 4) sim.cmd(p, { t: 'train', id: b.id, k: 'nurse' });
     if (b.k === 'academy' && b.done && b.q.length < 2) for (const k of BUILDINGS.academy.research) sim.cmd(p, { t: 'research', id: b.id, k });
   }

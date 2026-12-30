@@ -28,7 +28,7 @@ function script(ui, tut) {
   // What to tap next on the way to building or training something.
   const toBuild = (k, tab) => ui.placing ? (ui.placing.k === k ? '#card [data-a=yes]' : '#card [data-a=no]') : ui.mode !== 'build' ? '#bar [data-k=build]' : ui.tab !== tab ? `#card [data-k=${tab}]` : `#card [data-k=${k}]`;
   const toTrain = k => ui.mode === 'train' ? `#card [data-k=${k}]` : '#bar [data-k=train]';
-  const sayBuild = (goal, k, tab) => { const name = BUILDINGS[k].name; return ui.placing?.k === k ? 'Good. Now tap the green Build button.' : ui.placing ? 'Tap Cancel.' : ui.mode !== 'build' ? `${goal} Tap the red Build button.` : ui.tab !== tab ? 'Now tap Walls, towers.' : `Now tap ${name}.`; };
+  const sayBuild = (goal, k, tab) => { const name = BUILDINGS[k].name; return ui.placing?.k === k ? 'Good. Now tap the green Build button.' : ui.placing ? 'Tap Cancel.' : ui.mode !== 'build' ? `${goal} Tap the red Build button.` : ui.tab !== tab ? 'Now tap Defenses.' : `Now tap ${name}.`; };
   const sayTrain = (goal, name) => ui.mode === 'train' ? `Now tap ${name}.` : `${goal} Tap the red Train button.`;
   const spot = b => b && { x: b.x + b.s / 2, y: b.y + b.s / 2 }, home = () => { ui.stopAll(); look(N / 2, N / 2 + 1); };
   const troops = (...l) => { for (const k of l) sim.addUnit(k, 0, ...sim.freeSpot(N / 2 + 1, N / 2 + 4)); }, soldiers = () => army() + lined('footman') + lined('archer') + lined('knight');

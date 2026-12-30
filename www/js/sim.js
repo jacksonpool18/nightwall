@@ -5,7 +5,7 @@ export const N = 56;            // map is N x N tiles
 export const DT = 1 / 20;       // seconds per simulation step
 export const DAY = 85, NIGHT = 50, NIGHTS = 7;
 export const GROUND = 0, TREE = 1, GOLD = 2, ROCK = 3, ROAD = 4, ELIXIR = 5;
-export const LEVELS = { beginner: 0.35, easy: 0.98, normal: 1.07, hard: 1.12, brutal: 1.3, doom: 1.47 }; // set from test/rates.js so each wins about as often as ODDS says
+export const LEVELS = { beginner: 0.35, easy: 0.8, normal: 0.94, hard: 1.14, brutal: 1.25, doom: 1.4 }; // set from test/rates.js so each wins about as often as ODDS says
 const CHIEF = 900; // health of a mission's lesser boss
 const CARRY = 8, GATHER_TIME = 3.6, QUEUE_MAX = 5;
 
@@ -13,18 +13,21 @@ const CARRY = 8, GATHER_TIME = 3.6, QUEUE_MAX = 5;
 // cost is [gold, wood, elixir]
 // shot: what flies (0 arrow, 1 dark bolt, 2 grave bolt, 3 frost bolt, 4 boulder, 5 heavy bolt)
 // How many figures stand together as one unit. They share its health: as it drops, they fall one by one.
-export const SQUAD = { recruit: 8, footman: 5, archer: 5, knight: 3, mage: 3, warlock: 3, nurse: 2, ghoul: 4, bones: 4, rider: 2, acolyte: 2, hound: 2, spear: 4 };
+export const SQUAD = { recruit: 8, footman: 5, archer: 5, knight: 3, mage: 3, warlock: 3, nurse: 2, pike: 5, ghoul: 4, bones: 4, rider: 2, acolyte: 2, hound: 2, spear: 4 };
 export const UNITS = {
-  worker:   { name: 'Collector', hp: 45, speed: 2.6, dmg: 3, range: 0.9, cd: 1.2, cost: [25, 0], supply: 1, time: 7 },
-  recruit:  { name: 'Recruit', hp: 38, speed: 2.5, dmg: 3, range: 0.95, cd: 1.1, cost: [15, 0], supply: 1, time: 2.5, parry: 0.1, info: 'Very cheap and very weak. Buys time for the others' },
-  footman:  { name: 'Knight', hp: 110, speed: 2.3, dmg: 10, range: 0.95, cd: 1, armor: 2, cost: [40, 0], supply: 1, time: 7, parry: 0.25, info: 'Holds the line' },
-  archer:   { name: 'Archer', hp: 50, speed: 2.4, dmg: 8, range: 5.5, cd: 1.2, cost: [30, 15], supply: 1, time: 7, info: 'Shoots from behind the line' },
-  knight:   { name: 'Cavalry', many: 'Cavalry', hp: 190, speed: 3.7, dmg: 18, range: 1.05, cd: 1.1, armor: 3, cost: [80, 10], supply: 2, time: 11, parry: 0.25, info: 'Fast, tough rider' },
-  mage:     { name: 'Mage', hp: 50, speed: 2.2, dmg: 13, range: 5.5, cd: 1.5, slow: 2.5, shot: 3, cost: [40, 0, 25], supply: 1, time: 9, info: 'Frost bolts slow monsters' },
-  warlock:  { name: 'Warlock', hp: 60, speed: 2.1, dmg: 18, range: 5, cd: 2.2, splash: 1.5, shot: 1, cost: [55, 0, 45], supply: 2, time: 11, info: 'Blasts groups' },
-  nurse:    { name: 'Nurse', hp: 55, speed: 2.6, dmg: 0, range: 2.4, cd: 1, heal: 10, cost: [40, 10], supply: 1, time: 8, info: 'Heals hurt units on her own' },
-  catapult: { name: 'Catapult', hp: 130, speed: 1.35, dmg: 42, range: 8.5, cd: 4, splash: 1.9, shot: 4, fly: 5.2, miss: [0.08, 0.4], cost: [80, 80], supply: 3, time: 15, info: 'Long range, wide blast' },
-  ballista: { name: 'Ballista', hp: 110, speed: 1.6, dmg: 34, range: 8, cd: 2.4, giant: 2.2, shot: 5, fly: 24, miss: [0.12, 0.04], cost: [60, 60], supply: 2, time: 12, info: 'Deadly against the largest monsters' },
+  worker:   { name: 'Collector', hp: 45, speed: 2.6, dmg: 3, range: 0.9, cd: 1.2, cost: [25, 0], supply: 1, time: 4.5 },
+  recruit:  { name: 'Recruit', hp: 38, speed: 2.5, dmg: 3, range: 0.95, cd: 1.1, cost: [15, 0], supply: 1, time: 1.5, parry: 0.1, info: 'Very cheap and very weak. Buys time for the others' },
+  footman:  { name: 'Knight', hp: 110, speed: 2.3, dmg: 10, range: 0.95, cd: 1, armor: 2, cost: [40, 0], supply: 1, time: 4, parry: 0.25, info: 'Holds the line' },
+  archer:   { name: 'Archer', hp: 50, speed: 2.4, dmg: 8, range: 5.5, cd: 1.2, cost: [30, 15], supply: 1, time: 4, info: 'Shoots from behind the line' },
+  knight:   { name: 'Cavalry', many: 'Cavalry', hp: 190, speed: 3.7, dmg: 18, range: 1.05, cd: 1.1, armor: 3, cost: [80, 10], supply: 2, time: 6.5, parry: 0.25, info: 'Fast, tough rider' },
+  mage:     { name: 'Mage', hp: 50, speed: 2.2, dmg: 13, range: 5.5, cd: 1.5, slow: 2.5, shot: 3, cost: [40, 0, 25], supply: 1, time: 5.5, info: 'Frost bolts slow monsters' },
+  warlock:  { name: 'Warlock', hp: 60, speed: 2.1, dmg: 18, range: 5, cd: 2.2, splash: 1.5, shot: 1, cost: [55, 0, 45], supply: 2, time: 6.5, info: 'Blasts groups' },
+  nurse:    { name: 'Nurse', hp: 55, speed: 2.6, dmg: 0, range: 2.4, cd: 1, heal: 10, cost: [40, 10], supply: 1, time: 4.5, info: 'Heals hurt units on her own' },
+  catapult: { name: 'Catapult', hp: 130, speed: 1.35, dmg: 42, range: 8.5, cd: 4, splash: 1.9, shot: 4, fly: 5.2, miss: [0.08, 0.4], cost: [80, 80], supply: 3, time: 9, info: 'Long range, wide blast' },
+  ballista: { name: 'Ballista', hp: 110, speed: 1.6, dmg: 34, range: 8, cd: 2.4, giant: 2.2, shot: 5, fly: 24, miss: [0.12, 0.04], cost: [60, 60], supply: 2, time: 7, info: 'Deadly against the largest monsters' },
+  pike:     { name: 'Pikeman', many: 'Pikemen', short: 'Pikes', hp: 120, speed: 1.9, dmg: 9, range: 1.5, cd: 1.2, armor: 1, cost: [45, 15], supply: 1, time: 4.5, brace: ['hound', 'rider'], info: 'Double damage to hounds and riders, and stops them. Weak to arrows' },
+  engineer: { name: 'Engineer', hp: 80, speed: 2.4, dmg: 0, range: 1.3, cd: 1, armor: 1, fix: 22, cost: [50, 30], supply: 1, time: 6, info: 'Repairs buildings, siege machines and golems, and lays strong traps for free' },
+  golem:    { name: 'Stone golem', short: 'Golem', hp: 640, speed: 1.15, dmg: 26, range: 1.2, cd: 1.9, armor: 3, bait: 3, cost: [60, 0, 80], supply: 4, time: 11, info: 'Huge and slow. Monsters go for it first' },
   ghoul:    { name: 'Ghoul', hp: 38, speed: 3.15, dmg: 5, range: 0.9, cd: 0.9, foe: 1 },
   bones:    { name: 'Bone archer', hp: 32, speed: 1.7, dmg: 6, range: 4.5, cd: 1.6, foe: 1 },
   spear:    { name: 'Bone guard', hp: 48, speed: 1.9, dmg: 9, range: 1.35, cd: 1.3, armor: 1, parry: 0.08, foe: 1 }, // they only come with the Lich King
@@ -33,7 +36,7 @@ export const UNITS = {
   brute:    { name: 'Crypt brute', hp: 280, speed: 1.15, dmg: 26, range: 1.1, cd: 1.8, armor: 3, parry: 0.08, foe: 1, siege: 2 },
   hound:    { name: 'Grave hound', hp: 150, speed: 2, dmg: 12, range: 1, cd: 1.6, foe: 1 },
   behemoth: { name: 'Bone behemoth', hp: 440, speed: 1.3, dmg: 19, range: 1.25, cd: 2.2, armor: 1, foe: 1 },
-  lich:     { name: 'The Lich King', hp: 1900, speed: 0.72, dmg: 32, range: 5, cd: 2.2, armor: 3, splash: 1.6, shot: 2, foe: 1, boss: 1 },
+  lich:     { name: 'The Lich King', hp: 1630, speed: 0.72, dmg: 32, range: 5, cd: 2.2, armor: 3, splash: 1.6, shot: 2, foe: 1, boss: 1 },
 };
 for (const k in SQUAD) if (!UNITS[k].foe) UNITS[k].info = `Squad of ${SQUAD[k]}. ${UNITS[k].info}`;
 export const BUILDINGS = {
@@ -41,10 +44,10 @@ export const BUILDINGS = {
   hovel:    { name: 'Hovel', size: 2, hp: 280, cost: [0, 45], time: 9, supply: 10, light: 4, info: 'A small home for your people. Makes room for 10 more units.' },
   store:    { name: 'Storehouse', short: 'Store', size: 2, hp: 320, cost: [0, 50], time: 9, drop: 1, light: 4, info: 'A drop-off point for materials. Build it near a resource to save walking.' },
   auto:     { name: 'Auto collector', short: 'Auto', size: 1, hp: 250, cost: [30, 40], time: 8, light: 3, auto: 1, info: 'Becomes a gold drill, sawmill or elixir pump, depending on where you place it. Gathers 250, then wears out.' },
-  barracks: { name: 'Barracks', size: 3, hp: 650, cost: [40, 90], time: 16, trains: ['footman', 'archer', 'knight'], light: 5, info: 'Trains knights, archers and cavalry.' },
-  workshop: { name: 'Siege workshop', short: 'Siege', size: 3, hp: 600, cost: [50, 90], time: 16, trains: ['catapult', 'ballista'], light: 5, info: 'Builds catapults and ballistas. Unlocks archer and mage towers.' },
+  barracks: { name: 'Barracks', size: 3, hp: 650, cost: [40, 90], time: 16, trains: ['footman', 'archer', 'knight', 'pike'], light: 5, info: 'Trains knights, archers, cavalry and pikemen.' },
+  workshop: { name: 'Siege workshop', short: 'Siege', size: 3, hp: 600, cost: [50, 90], time: 16, trains: ['catapult', 'ballista', 'engineer'], light: 5, info: 'Builds catapults and ballistas and trains engineers. Unlocks archer and mage towers.' },
   tent:     { name: 'Medical tent', short: 'Medic', size: 2, hp: 320, cost: [50, 50], time: 12, trains: ['nurse'], light: 5, info: 'Trains nurses and unlocks medipacks. Heals units standing nearby.' },
-  sanctum:  { name: 'Sanctum', size: 3, hp: 500, cost: [100, 90], time: 18, trains: ['mage', 'warlock'], needs: 'barracks', light: 5, info: 'Trains mages and warlocks. Both cost elixir.' },
+  sanctum:  { name: 'Sanctum', size: 3, hp: 500, cost: [100, 90], time: 18, trains: ['mage', 'warlock', 'golem'], needs: 'barracks', light: 5, info: 'Trains mages and warlocks and wakes stone golems. All cost elixir.' },
   altar:    { name: 'Spell altar', short: 'Altar', size: 2, hp: 360, cost: [90, 70], time: 16, light: 6, info: 'Gathers mana over time. Unlocks five spells.' },
   academy:  { name: 'Academy', size: 2, hp: 420, cost: [40, 40], time: 10, research: ['blade', 'plate', 'shot', 'frame', 'power', 'haste'], queue: 18, light: 5, info: 'Quick, cheap upgrades. Soldiers use gold, siege uses wood, mages use elixir.' },
   wall:     { name: 'Wall', size: 1, hp: 450, cost: [0, 7], time: 3, light: 0, def: 1, info: 'Blocks monsters. Drag to draw a line.' },
@@ -63,6 +66,14 @@ export const SPELLS = {
   ward:     { name: 'Stone skin', mana: 30, r: 3.6, dur: 10, needs: 'altar', side: 'ally', brief: 'Troops take half damage', info: 'Your units take half damage' },
   glow:     { name: 'Glow potion', mana: 10, r: 4, dur: 1e6, max: 12, needs: 'altar', side: 'ally', brief: 'Lights up the dark', info: 'Lights this spot for the rest of the match' },
 };
+// Traps lie flat on the ground, so nothing walks around them. Anyone can lay the ones with a cost, but an engineer lays every kind
+// for nothing, and his are better: `hand` is how much of the harm, and how many uses, one laid by hand has.
+export const TRAPS = {
+  spikes: { name: 'Spike trap', short: 'Spikes', cost: [0, 25], uses: 5, r: 0.95, dmg: 26, info: 'Stabs monsters that step on it.' },
+  snare:  { name: 'Snare', short: 'Snare', cost: [10, 15], uses: 4, r: 1.1, dmg: 5, hold: 3, info: 'Holds monsters in place for a moment.' },
+  pot:    { name: 'Fire pot', short: 'Fire pot', uses: 2, r: 1.7, dmg: 34, burn: 1, info: 'Bursts and sets monsters on fire. Only engineers can make it.' },
+};
+export const TRAP_KEYS = Object.keys(TRAPS), HAND = 0.6, TRAP_MAX = 16, LAID_MAX = 6; // most laid by hand per player, and by each engineer
 // Beginner is for people new to games: far fewer monsters, who also hit softer, longer days and fuller stores.
 export const GENTLE = { foes: 0.5, hits: 0.6, day: 1.4, stores: 150 };
 // Free play: after every third night the player picks one of three of these, for the rest of the run. `each` is what one gives.
@@ -139,12 +150,12 @@ export const SPELL_KEYS = Object.keys(SPELLS);
 // All 18 steps take about four minutes in one academy, so a full set fits well inside a match.
 const STEP = { gold: [[40, 0], [55, 0], [70, 0]], wood: [[0, 40], [0, 55], [0, 70]], elixir: [[0, 0, 20], [0, 0, 30], [0, 0, 40]] };
 export const TECH = {
-  blade: { name: 'Keener blades', short: 'Blades', costs: STEP.gold, stat: 'Damage', units: ['recruit', 'footman', 'archer', 'knight'], info: 'Soldiers deal 15% more damage per level.' },
-  plate: { name: 'Thicker plate', short: 'Plate', costs: STEP.gold, stat: 'Armor', units: ['recruit', 'footman', 'archer', 'knight'], info: 'Soldiers gain 1 armor per level. Each point blocks 1 damage from every hit.' },
+  blade: { name: 'Keener blades', short: 'Blades', costs: STEP.gold, stat: 'Damage', units: ['recruit', 'footman', 'archer', 'knight', 'pike'], info: 'Soldiers deal 15% more damage per level.' },
+  plate: { name: 'Thicker plate', short: 'Plate', costs: STEP.gold, stat: 'Armor', units: ['recruit', 'footman', 'archer', 'knight', 'pike'], info: 'Soldiers gain 1 armor per level. Each point blocks 1 damage from every hit.' },
   shot:  { name: 'Heavier shot', short: 'Shot', costs: STEP.wood, stat: 'Damage', units: ['catapult', 'ballista', 'tower'], info: 'Siege machines and archer towers deal 15% more damage per level.' },
   frame: { name: 'Stronger frames', short: 'Frames', costs: STEP.wood, stat: 'Damage taken', units: ['catapult', 'ballista'], info: 'Siege machines take 15% less damage per level.' },
-  power: { name: 'Deeper magic', short: 'Magic', costs: STEP.elixir, stat: 'Damage', units: ['mage', 'warlock', 'spire'], info: 'Mages, warlocks and mage towers deal 15% more damage per level.' },
-  haste: { name: 'Swift casting', short: 'Casting', costs: STEP.elixir, stat: 'Seconds per attack', units: ['mage', 'warlock', 'spire'], info: 'Mages, warlocks and mage towers wait 10% less between attacks per level.' },
+  power: { name: 'Deeper magic', short: 'Magic', costs: STEP.elixir, stat: 'Damage', units: ['mage', 'warlock', 'golem', 'spire'], info: 'Mages, warlocks, golems and mage towers deal 15% more damage per level.' },
+  haste: { name: 'Swift casting', short: 'Casting', costs: STEP.elixir, stat: 'Seconds per attack', units: ['mage', 'warlock', 'golem', 'spire'], info: 'Mages, warlocks, golems and mage towers wait 10% less between attacks per level.' },
 };
 export const TECH_KEYS = Object.keys(TECH), TECH_MAX = 3;
 const TECH_TIME = 13;
@@ -157,7 +168,8 @@ export function techStat(k, unit, level) {
   if (k === 'haste') return n(d.cd * (1 - FAST * level));
   return n(d.dmg * (1 + HIT * level));
 }
-const LINE = { recruit: 'arms', footman: 'arms', archer: 'arms', knight: 'arms', catapult: 'siege', ballista: 'siege', tower: 'siege', mage: 'magic', warlock: 'magic', spire: 'magic' };
+const LINE = { recruit: 'arms', footman: 'arms', archer: 'arms', knight: 'arms', pike: 'arms', golem: 'magic', catapult: 'siege', ballista: 'siege', tower: 'siege', mage: 'magic', warlock: 'magic', spire: 'magic' };
+const MACHINES = new Set(['catapult', 'ballista', 'golem']); // what an engineer can mend
 const HARDER = { arms: 'blade', siege: 'shot', magic: 'power' };
 export const KINDS = [...Object.keys(UNITS), ...Object.keys(BUILDINGS)];
 const FOE = -1;
@@ -302,7 +314,7 @@ export const alive = u => u.m.reduce((n, h) => n + (h > 0), 0);
 export const chiefCost = k => Math.ceil(UNITS[k].cost[0] / 2); // a new commander, in gold
 // The Lich King fights in three moods: calm, angry below two thirds of his health, furious below one third.
 export const mood = u => u.hp < u.max / 3 ? 2 : u.hp < u.max * 2 / 3 ? 1 : 0;
-const RAISE = [11, 10, 9], SNUFF = { every: 13, r: 6.5, dur: 4 }, HORDE = 8; // seconds between risings; the wave of cold that puts torches out; most skeletons that follow him at once
+const RAISE = [9, 8, 7], SNUFF = { every: 13, r: 6.5, dur: 4 }, HORDE = 8, CALL = 9; // seconds between risings; the wave of cold that puts torches out; most skeletons that follow him at once
 export class Sim {
   // A campaign mission may set: nights, from (how far along the monsters start), hard, boss, and locked buildings.
   // `endless` (free play): no last night. The Lich King comes every seventh night, and it goes on until the keep falls.
@@ -314,7 +326,7 @@ export class Sim {
     const m = makeMap(seed); if (mission?.map) shapeMap(m, mission, seed); this.t = m.t; this.amt = m.amt; this.plan = mission; if (endless || mission) this.veins = [...m.t].flatMap((k, i) => isResource(k) ? [[i, k, m.amt[i]]] : []);
     this.ents = new Map(); this.nextId = 1; this.at = new Int32Array(N * N); // building id per tile
     this.time = 0; this.night = 0; this.phase = 'day'; this.left = this.day + 20;
-    this.low = 1; this.lost = 0; this.graves = []; this.over = null; this.events = []; this.tileChanges = []; this.kills = 0;
+    this.low = 1; this.lost = 0; this.traps = []; this.trapId = 0; this.graves = []; this.over = null; this.events = []; this.tileChanges = []; this.kills = 0;
     this.players = Array.from({ length: playerCount }, () => ({ gold: 220, wood: 180, elixir: 0, used: 0, cap: 0, blade: 0, plate: 0, shot: 0, frame: 0, power: 0, haste: 0, mana: 0, altars: 0, tents: 0, medCd: 0, flag: null, stock: {} }));
     for (const p of this.players) { p.gold += 80 * boon.stores; p.wood += 80 * boon.stores; p.elixir += 30 * boon.stores; for (const b in STOCK) for (const k in STOCK[b]) if (boon[b]) p.stock[k] = STOCK[b][k] * boon[b]; }
     this.air = []; this.zones = []; this.queue = []; this.dirty = true; this.flow = new Float32Array(N * N); this.lure = new Float32Array(N * N).fill(1e9);
@@ -590,6 +602,7 @@ export class Sim {
     if (line) dmg *= (1 + HIT * up[HARDER[line]]) * (line === 'magic' ? 1 + 0.25 * this.gifts.spark : a.u ? 1 + 0.2 * this.gifts.steel : 1) * (a.u ? 1 : this.more('towers'));
     if (a.o === FOE) dmg *= this.might * (this.soft ? GENTLE.hits : 1);
     if (d.giant && e.u && e.max > 200 * (e.o === FOE ? this.might : 1)) dmg *= d.giant;
+    if (d.brace?.includes(e.k)) { dmg *= 2; this.chill(e, 1.2, 0.25); } if (e.k === 'pike' && d.range > 2) dmg *= 1.6; // a line of pikes stops a charge, but makes an easy mark for archers
     if (d.fly) { this.launch(a, e, d, dmg, ax, ay, ex, ey); return; }
     if (d.range > 2) this.events.push(['shot', r2(ax), r2(ay - (a.u ? 0.5 : crew ? 1.5 : 1.3)), r2(ex), r2(ey - 0.4), d.shot || 0, d.splash ? 1 : 0]);
     else this.events.push(['hit', r2(ex), r2(ey)]);
@@ -654,9 +667,10 @@ export class Sim {
   // Takes health from those a blow reaches; everyone else in the squad is untouched. Blasts and fire (`wide`) catch the nearest half at once.
   wound(u, amt, x, y, wide) {
     if (!this.even(u)) { u.hp -= amt; return; }
+    const stood = u.o >= 0 && this.phase === 'night' ? alive(u) : 0;
     let who = this.reach(u, x, y);
     while (amt > 1e-9 && who.length) { const n = wide ? Math.ceil(who.length / 2) : 1, part = amt / n; for (const i of who.slice(0, n)) { const d = Math.min(part, u.m[i]); u.m[i] = u.m[i] - d < 1e-6 ? 0 : u.m[i] - d; amt -= d; } who = who.filter(i => u.m[i] > 0); }
-    u.hp = u.m.reduce((n, h) => n + h, 0); if (u.hp > 0 && !(u.m[0] > 0)) u.cap = alive(u); // no leader left to rally them: the dead stay dead
+    u.hp = u.m.reduce((n, h) => n + h, 0); for (let i = stood - alive(u); i > 0; i--) this.body(u); if (u.hp > 0 && !(u.m[0] > 0)) u.cap = alive(u); // no leader left to rally them: the dead stay dead
   }
   // Heals the wounded first, worst first; then, while the leader lives, brings the fallen back one by one.
   heal(u, amt) {
@@ -678,7 +692,7 @@ export class Sim {
   kill(e) {
     const [x, y] = this.mid(e); this.ents.delete(e.id); this.events.push(['die', r2(x), r2(y), KINDS.indexOf(e.k)]);
     if (e.o === FOE) this.kills++;
-    if (e.u && UNITS[e.k].foe && !UNITS[e.k].boss) { this.graves.push([x, y]); if (this.graves.length > 24) this.graves.shift(); }
+    if (e.u && e.o >= 0 && this.phase === 'night' && (e.k === 'worker' || e.k === 'engineer' || e.lone)) this.body(e);
     if (!e.u && e.done && !['wall', 'gate', 'scarecrow', 'auto'].includes(e.k)) this.lost++;
     if (!e.u) {
       for (let j = e.y; j < e.y + e.s; j++) for (let i = e.x; i < e.x + e.s; i++) this.at[j * N + i] = 0;
@@ -687,6 +701,8 @@ export class Sim {
       if (e.k === 'keep') this.finish(false);
     }
   }
+  // One of your own fell here tonight. The Lich King can use it.
+  body(u) { this.graves.push([u.x + this.rand() * 0.8 - 0.4, u.y + this.rand() * 0.6 - 0.3]); if (this.graves.length > 80) this.graves.shift(); }
   refund(it) { const c = it.cost || UNITS[it.k].cost, p = this.players[it.p]; p.gold += c[0]; p.wood += c[1]; p.elixir += c[2] || 0; }
   finish(won) { if (!this.over) this.over = { won, nights: won ? this.nights : Math.max(0, this.night - (this.phase === 'night' ? 1 : 0)), kills: this.kills, time: Math.round(this.time), low: this.low, lost: this.lost }; }
 
@@ -696,6 +712,7 @@ export class Sim {
     for (const e of (foe ? this.good : this.bad)) {
       if (e.hp <= 0) continue;
       let d = e.u ? Math.hypot(cx - e.x, cy - e.y) : this.dist(u, e);
+      if (foe && e.u && UNITS[e.k].bait) d -= UNITS[e.k].bait; // the golem draws the eye from further away
       if (d > rad) continue;
       if (foe && (e.k === 'wall' || e.k === 'gate' || e.k === 'auto')) continue;     // only smashed when in the way
       if (foe && UNITS[u.k].siege ? e.u : !e.u) d += 1.5;
@@ -748,14 +765,20 @@ export class Sim {
     if (b && b.k !== 'auto') return this.engage(u, b, dt);
     this.step1(u, best % N + 0.5, Math.floor(best / N) + 0.5, dt);
   }
-  // The Lich King raises skeletons where monsters fell, or out of the ground around him, and when angry his cold puts torches out.
+  // The Lich King makes no army of his own: he raises your dead. Every body near him stands up as one Bone guard, up to four to a pack,
+  // so the more of your people fall around him, the more he has. When angry his cold also puts torches out.
   reign(u, dt) {
     const m = mood(u); if (m > (u.mood || 0)) { u.mood = m; u.sum = Math.min(u.sum ?? 5, 1); this.events.push(['rage', r2(u.x), r2(u.y), m]); }
     u.sum = (u.sum ?? 5) - dt;
     if (u.sum <= 0) {
-      u.sum = RAISE[m]; let room = HORDE - this.bad.filter(e => e.risen && e.hp > 0).length, n = Math.min(room, this.players.length + m);
-      const near = this.graves.filter(([x, y]) => Math.hypot(x - u.x, y - u.y) < 8);
-      for (let i = 0; i < n; i++) { const a = this.rand() * 6.283, [x, y] = near.pop() || [u.x + Math.cos(a) * 1.9, u.y + Math.sin(a) * 1.5], s = this.spawnAt(this.rand() < 0.65 ? 'spear' : 'bones', x, y); if (s) { s.risen = true; this.graves = this.graves.filter(g => g[0] !== x || g[1] !== y); this.events.push(['rise', r2(x), r2(y), s.id]); } }
+      u.sum = RAISE[m]; let packs = Math.min(HORDE - this.bad.filter(e => e.risen && e.hp > 0).length, 2 + m + this.players.length - 1);
+      let near = this.graves.filter(([x, y]) => Math.hypot(x - u.x, y - u.y) < CALL).sort((a, b) => Math.hypot(a[0] - u.x, a[1] - u.y) - Math.hypot(b[0] - u.x, b[1] - u.y));
+      while (packs-- > 0 && near.length) {
+        const [x, y] = near[0], pack = near.filter(b => Math.hypot(b[0] - x, b[1] - y) < 2.5).slice(0, SQUAD.spear), gone = new Set(pack); near = near.filter(b => !gone.has(b)); this.graves = this.graves.filter(b => !gone.has(b));
+        const s = this.addUnit('spear', FOE, ...this.freeSpot(x, y)); if (this.might > 1) s.max = Math.round(s.max * this.might);
+        s.m = Array.from({ length: SQUAD.spear }, (_, i) => i < pack.length ? share(s, i) : 0); s.hp = s.m.reduce((n, h) => n + h, 0); s.risen = true; this.events.push(['rise', r2(s.x), r2(s.y), s.id, r2(u.x), r2(u.y)]);
+      }
+      if (!near.length) u.sum = Math.min(u.sum, 4); // nobody left to call: he listens again soon
     }
     if (!m) return; u.snuff = (u.snuff ?? 4) - dt;
     if (u.snuff <= 0) { u.snuff = SNUFF.every - m * 2; this.events.push(['snuff', r2(u.x), r2(u.y), SNUFF.r, SNUFF.dur]); for (const o of this.good) if (o.u && o.hp > 0 && Math.hypot(o.x - u.x, o.y - u.y) < SNUFF.r) this.chill(o, 2.5, 0.65); }
@@ -767,8 +790,41 @@ export class Sim {
     for (const b of this.good) if (!b.u && b.done && b.hp > 0 && BUILDINGS[b.k].drop) { const d = this.dist(u, b); if (d < bd) { bd = d; best = b; } }
     return best;
   }
+  // --- engineers and traps ----------------------------------------------------
+  // Mends whatever is most broken close by; with nothing to mend he lays traps: around his post if that is out in the field,
+  // or by day on the side the next attack comes from.
+  tinker(u, dt) {
+    u.think -= dt; let e = u.tg && this.ents.get(u.tg); const worn = e => e.hp > 0 && (e.u ? (MACHINES.has(e.k) && e.hp < e.max) : e.done && e.k !== 'auto' && e.hp < e.max);
+    if (u.think <= 0 || !e || !worn(e)) { u.think = 0.6; e = null; let worst = 1; for (const a of this.good) if (a !== u && worn(a) && this.dist(u, a) < 9 && a.hp / a.max < worst) { worst = a.hp / a.max; e = a; } u.tg = e ? e.id : 0; }
+    if (e) {
+      u.spot = null; if (this.dist(u, e) > UNITS.engineer.range) this.go(u, ...this.mid(e), 0.4, dt); else { u.path = null; u.still = 0; u.act = 0.2; e.hp = Math.min(e.max, e.hp + UNITS.engineer.fix * (e.u ? 0.6 : 1) * dt); e.healT = this.time + 0.3; }
+      return true;
+    }
+    if (u.ord.t !== 'idle') return false; u.lay = (u.lay ?? 2) - dt; const home = u.home || [u.x, u.y], K = this.keeps.reduce((a, k) => Math.hypot(k.x + 2 - home[0], k.y + 2 - home[1]) < Math.hypot(a.x + 2 - home[0], a.y + 2 - home[1]) ? k : a, this.keeps[0]), out = Math.hypot(K.x + 2 - home[0], K.y + 2 - home[1]) > 9;
+    const safe = (this.phase === 'day' && (out || this.left > 12)) || out && !this.bad.some(b => b.hp > 0 && Math.hypot(b.x - u.x, b.y - u.y) < 7);
+    if (!safe) { u.spot = null; return false; }
+    if (!u.spot) {
+      if (u.lay > 0 || this.traps.filter(t => t.by === u.id).length >= LAID_MAX) return false; u.lay = 1.5;
+      const a = sideAngle(this.sides[u.id % this.sides.length]), [cx, cy] = out ? home : [K.x + 2 + Math.cos(a) * 10, K.y + 2 + Math.sin(a) * 10], w = this.rand() * 6.283, r = 0.6 + this.rand() * 3.2, x = Math.floor(cx + Math.cos(w) * r), y = Math.floor(cy + Math.sin(w) * r);
+      if (!this.trapFits(x, y)) return false; u.spot = [x + 0.5, y + 0.5]; u.dig = 0; u.path = null;
+    }
+    const [x, y] = u.spot; if (Math.hypot(x - u.x, y - u.y) > 0.9) { if (this.go(u, x, y, 0.8, dt) && Math.hypot(x - u.x, y - u.y) > 1.6 || u.still > 1) { u.spot = null; u.lay = 4; } return true; }
+    u.path = null; u.still = 0; u.act = 0.2; u.dig += dt; if (u.dig < 2) return true;
+    const mine = k => this.traps.filter(t => t.by === u.id && t.k === k).length; if (this.trapFits(Math.floor(x), Math.floor(y))) this.layTrap(TRAP_KEYS.reduce((a, k) => mine(k) < mine(a) ? k : a), u.o, Math.floor(x), Math.floor(y), u.id); u.spot = null; u.lay = 3; return true;
+  }
+  trapFits(x, y) { return x > 0 && y > 0 && x < N - 1 && y < N - 1 && !this.blocked(x, y) && !this.at[y * N + x] && (this.t[y * N + x] === GROUND || this.t[y * N + x] === ROAD) && !this.traps.some(t => t.x === x && t.y === y); }
+  layTrap(k, p, x, y, by) { const good = by > 0, d = TRAPS[k]; this.traps.push({ id: ++this.trapId, k, p, x, y, by, n: good ? d.uses : Math.ceil(d.uses * HAND), pow: good ? 1 : HAND, at: this.time + (good ? 0 : 2), cd: 0 }); this.events.push(['trap', x + 0.5, y + 0.5, TRAP_KEYS.indexOf(k), 0]); }
+  springTraps() {
+    for (const t of this.traps) {
+      if (t.at > this.time || t.cd > this.time) continue; const x = t.x + 0.5, y = t.y + 0.5, d = TRAPS[t.k]; if (!this.bad.some(e => e.u && e.hp > 0 && Math.hypot(e.x - x, e.y - y) < 0.6)) continue;
+      t.n--; t.cd = this.time + (d.hold ? d.hold + 1 : 1.4); this.events.push(['trap', x, y, TRAP_KEYS.indexOf(t.k), 1]);
+      this.blast(x, y, d.r, false, o => { if (!o.u) return; if (d.hold) this.chill(o, d.hold * t.pow, UNITS[o.k].boss || o.chief ? 0.6 : 0.05); if (d.burn) o.fireT = this.time + BURN.secs; this.hurt(o, d.dmg * t.pow, x, y, true); });
+    }
+    if (this.traps.some(t => t.n <= 0)) this.traps = this.traps.filter(t => t.n > 0);
+  }
   thinkUnit(u, dt) {
-    const o = u.ord, soldier = u.k !== 'worker', care = UNITS[u.k].heal;
+    const o = u.ord, soldier = u.k !== 'worker', care = UNITS[u.k].heal || UNITS[u.k].fix;
+    if (UNITS[u.k].fix) { if ((o.t === 'idle' || o.t === 'amove') && this.tinker(u, dt)) return; } else
     if (care && (o.t === 'idle' || o.t === 'amove')) {
       u.think -= dt; let e = u.tg && this.ents.get(u.tg);
       if (u.think <= 0 || !e || e.hp >= this.top(e) - 1e-6) {
@@ -943,7 +999,7 @@ export class Sim {
   // What is odd about tonight: 0, or one more than its place in OMENS.
   tonight() { return this.phase === 'night' && this.omen && (this.omen.night === this.night || this.omen.night === 0) ? OMEN_KEYS.indexOf(this.omen.kind) + 1 : 0; }
   startNight() {
-    this.phase = 'night'; this.night++; this.left = NIGHT; const odd = OMEN_KEYS[this.tonight() - 1]; this.events.push(['night', this.night, this.tonight()]);
+    this.phase = 'night'; this.night++; this.graves = []; this.left = NIGHT; const odd = OMEN_KEYS[this.tonight() - 1]; this.events.push(['night', this.night, this.tonight()]);
     // Past the seventh night an endless wave keeps growing by a tenth each night. A phone can only show so many
     // monsters, so from there most of the growth goes into how tough they are (`might`).
     const n = this.stage() + this.from, most = this.endless ? this.nights : n, m = Math.min(n, most), past = n - m; this.might = 1.08 ** past;
@@ -955,7 +1011,7 @@ export class Sim {
     }
     this.fronts = this.sides.map(d => this.frontTiles(d));
     this.queue = list.map((k, i) => ({ k, at: i / list.length * NIGHT * 0.6, side: this.sides[this.plan?.turn ? Math.floor(i / list.length * this.sides.length) : i % this.sides.length] }));
-    if (this.bossNight()) { this.queue.push({ k: this.boss, chief: true, at: 8, side: this.sides[0] }); if (this.boss === 'lich') for (let i = 0; i < 2; i++) this.queue.push({ k: 'spear', at: 7.5 + i * 0.6, side: this.sides[0] }); (this.plan?.guard || []).forEach((k, i) => this.queue.push({ k, chief: true, at: 11 + i * 3, side: this.sides[(i + 1) % this.sides.length] })); }
+    if (this.bossNight()) { this.queue.push({ k: this.boss, chief: true, at: 8, side: this.sides[0] }); (this.plan?.guard || []).forEach((k, i) => this.queue.push({ k, chief: true, at: 11 + i * 3, side: this.sides[(i + 1) % this.sides.length] })); }
   }
   spawnDue() {
     const el = NIGHT - this.left;
@@ -1002,7 +1058,7 @@ export class Sim {
     } else if (this.left <= 0) this.startNight();
     if (this.dirty) this.buildFlow();
     for (const p of this.players) { p.medCd = Math.max(0, p.medCd - dt); if (p.altars) p.mana = Math.min(100, p.mana + dt * (1 + 0.6 * p.altars) * (1 + 0.5 * this.gifts.well)); }
-    this.runZones(dt); this.arrive();
+    this.runZones(dt); this.arrive(); this.springTraps();
     for (const e of [...this.good, ...this.bad]) {
       if (e.hp <= 0) continue;
       if (!e.u) { this.thinkBuilding(e, dt); continue; }
@@ -1097,7 +1153,7 @@ export class Sim {
       case 'place': if (this.time === 0) { this.placeRest(); this.countSupply(); } return;
       case 'unplace': if (this.time === 0) { for (const g of this.gifted) if (!g.out) { this.pickUp(g); for (const id of g.ids) this.ents.delete(id); Object.assign(g, { ids: [], n: g.full || g.n, up: 0, own: false, out: true, last: null }); } this.countSupply(); } return;
       case 'stop': mine.forEach(u => give(u, { t: 'idle' })); return;
-      case 'attack': if (b && b.o === FOE) mine.forEach(u => give(u, UNITS[u.k].heal ? { t: 'amove', x: b.x, y: b.y } : { t: 'attack', id: b.id })); return;
+      case 'attack': if (b && b.o === FOE) mine.forEach(u => give(u, UNITS[u.k].heal || UNITS[u.k].fix ? { t: 'amove', x: b.x, y: b.y } : { t: 'attack', id: b.id })); return;
       case 'gather': {
         if (!Number.isInteger(c.i) || !isResource(this.t[c.i])) return;
         mine.forEach(u => { if (u.k === 'worker') give(u, { t: 'gather', i: c.i, k: this.t[c.i] }); });
@@ -1143,6 +1199,11 @@ export class Sim {
       case 'gift': { // the bonus picked after every third night of free play
         const d = Object.hasOwn(GIFTS, c.k) && GIFTS[c.k]; if (!d || !this.owed || this.gifts[c.k] >= d.max) return;
         this.owed--; this.gifts[c.k]++; if (c.k === 'wagon') { pl.gold += 300; pl.wood += 300; pl.elixir += 100; } return;
+      }
+      case 'trap': { // laid by hand: weaker than an engineer's
+        const d = Object.hasOwn(TRAPS, c.k) && TRAPS[c.k]; if (!d?.cost || !Number.isInteger(c.x) || !Number.isInteger(c.y)) return;
+        if (!this.trapFits(c.x, c.y)) return this.say(p, 'No room for a trap there'); if (this.traps.filter(t => t.p === p && !t.by).length >= TRAP_MAX) return this.say(p, `You can have ${TRAP_MAX} traps of your own at a time`);
+        if (pay(d.cost)) this.layTrap(c.k, p, c.x, c.y, 0); return;
       }
       case 'cast': if (Object.hasOwn(SPELLS, c.k) && num(c.x) && num(c.y)) this.cast(p, c.k, c.x, c.y); return;
       case 'train': {
@@ -1208,13 +1269,13 @@ export class Sim {
       if (x.u) e.push([x.id, k, x.o, Math.round(x.x * 100), Math.round(x.y * 100), Math.ceil(x.hp), x.max, x.act > 0 ? 1 : 0, x.load ? x.loadK : 0, x.ord.t === 'idle' ? 1 : 0, (x.slowT > this.time ? 1 : 0) | (x.rageT > this.time ? 2 : 0) | (x.wardT > this.time ? 4 : 0) | (x.healT > this.time ? 8 : 0) | (x.iceT > this.time ? 16 : 0) | (x.fireT > this.time ? 32 : 0), x.lone ? -1 : x.cap || 0, x.aim || 0, this.due.has(x.id) ? 1 : 0, this.even(x) ? x.m.map((h, i) => Math.ceil(h / share(x, i) * 35 - 1e-6).toString(36)).join('') : 0]);
       else e.push([x.id, k, x.o, x.x, x.y, Math.ceil(x.hp), x.max, x.done ? 100 : Math.floor(x.prog * 100), x.q.map(q => [q.k, q.p]), x.q[0] ? Math.floor(x.q[0].at * 100) : 0, x.rally ? [r2(x.rally.x), r2(x.rally.y)] : 0, x.healT > this.time ? 1 : 0, x.guard || 0, x.fit ? r2(x.fit) : 0]);
     }
-    const s = { time: r2(this.time), ph: this.phase, n: this.night, of: this.endless ? 0 : this.nights, left: Math.ceil(this.left), day: this.day, om: this.tonight(), cl: this.players.length === 1 && this.quiet() ? 1 : 0, ow: this.owed, wk: WORK_KEYS.map(k => [this.works[k], this.jobs[k] ? r2(this.jobs[k]) : 0]), half: this.gifts.mason, sides: this.sides, pl: this.players.map(p => [p.gold, p.wood, p.used, p.cap, p.blade, p.plate, Math.floor(p.mana), p.altars, p.tents, Math.ceil(p.medCd), p.elixir, TECH_KEYS.map(k => p[k]), p.flag ? [r2(p.flag.x), r2(p.flag.y)] : 0, SPELL_KEYS.map(k => p.stock[k] || 0)]), z: this.zones.map(z => [SPELL_KEYS.indexOf(z.k), r2(z.x), r2(z.y), z.r, r2(z.end - this.time)]), e, ev: this.events, tc: this.tileChanges, over: this.over };
+    const s = { time: r2(this.time), ph: this.phase, n: this.night, of: this.endless ? 0 : this.nights, left: Math.ceil(this.left), day: this.day, om: this.tonight(), cl: this.players.length === 1 && this.quiet() ? 1 : 0, ow: this.owed, wk: WORK_KEYS.map(k => [this.works[k], this.jobs[k] ? r2(this.jobs[k]) : 0]), tr: this.traps.map(t => [t.id, TRAP_KEYS.indexOf(t.k), t.x, t.y, t.n, t.by ? 1 : 0, t.at > this.time ? 1 : 0]), half: this.gifts.mason, sides: this.sides, pl: this.players.map(p => [p.gold, p.wood, p.used, p.cap, p.blade, p.plate, Math.floor(p.mana), p.altars, p.tents, Math.ceil(p.medCd), p.elixir, TECH_KEYS.map(k => p[k]), p.flag ? [r2(p.flag.x), r2(p.flag.y)] : 0, SPELL_KEYS.map(k => p.stock[k] || 0)]), z: this.zones.map(z => [SPELL_KEYS.indexOf(z.k), r2(z.x), r2(z.y), z.r, r2(z.end - this.time)]), e, ev: this.events, tc: this.tileChanges, over: this.over };
     this.events = []; this.tileChanges = [];
     return s;
   }
 }
 const r2 = v => Math.round(v * 100) / 100;
-const SIZE = { lich: 1.3, brute: 0.95, catapult: 1.05, ballista: 0.95, behemoth: 1.2, hound: 0.8, knight: 0.72, rider: 0.72 };
+const SIZE = { golem: 1.1, lich: 1.3, brute: 0.95, catapult: 1.05, ballista: 0.95, behemoth: 1.2, hound: 0.8, knight: 0.72, rider: 0.72 };
 const big = u => SIZE[u.k] || 0.52;
 
 class Heap {

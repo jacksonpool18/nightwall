@@ -1,5 +1,7 @@
-// Looks for the keep and for the walls and towers: the same stone in another colour, with a trim along its upper edges.
+// Looks for the keep and for the walls and towers: the stone in another colour with a trim along its upper edges, and then
+// whatever the theme builds onto it (themes.js).
 // tint and mix: the colour laid over it, and how strongly. dark: shade on top. rim: what lies along the top of everything, `deep` tiles thick.
+import { decorate, ROOM } from './themes.js';
 export const SKINS = {
   plain: { name: 'Plain stone' },
   sand: { name: 'Sandstone', tint: '#dba552', mix: 0.6, cost: 60 },
@@ -16,13 +18,17 @@ export const PARTS = { keep: 'Keep', walls: 'Walls and towers' }, partOf = k => 
 export const worn = { keep: 'plain', walls: 'plain' };
 export const skinOf = (k, team) => { const p = partOf(k); return p && team !== -1 && worn[p] !== 'plain' ? worn[p] : ''; };
 // A finished picture in one of these looks.
-export function coat(s, id) {
+export function coat(s, id, k, lv = 0, v = 0) {
   const d = SKINS[id]; if (!d?.tint || !s) return s; const w = s.c.width, h = s.c.height, P = w / s.w, make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
   const [c, g] = make(); g.drawImage(s.c, 0, 0); g.globalAlpha = d.mix; g.globalCompositeOperation = 'color'; g.fillStyle = d.tint; g.fillRect(0, 0, w, h); if (d.dark) { g.globalAlpha = d.dark; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#20222c'; g.fillRect(0, 0, w, h); }
   if (d.rim) { // whatever is left of the shape once it is taken away a little lower down is its upper edge
     const [r, q] = make(), n = Math.max(1, Math.round(d.deep * P)); q.drawImage(s.c, 0, 0); q.globalCompositeOperation = 'destination-out'; q.drawImage(s.c, 0, n); if (n > 5) q.drawImage(s.c, 1, Math.round(n * 0.6)); q.globalCompositeOperation = 'source-in'; q.fillStyle = d.rim; q.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.92; g.drawImage(r, 0, 0);
   }
-  g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(s.c, 0, 0); return { ...s, c };
+  g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(s.c, 0, 0); g.globalCompositeOperation = 'source-over';
+  const [mx, mt, mb] = ROOM[k] || [0, 0, 0]; if (!mx) return { ...s, c };
+  const b = document.createElement('canvas'), q = b.getContext('2d'), X = Math.round(mx * P), Y = Math.round(mt * P); b.width = w + X * 2; b.height = h + Y + Math.round(mb * P);
+  const paint = layer => { q.save(); q.translate(X + s.ax * P, Y + s.ay * P); q.scale(P, P); decorate(q, id, k, lv, v, layer); q.restore(); }; paint('behind'); q.drawImage(c, X, Y); paint('front'); c.width = c.height = 1;
+  return { ...s, c: b, w: b.width / P, h: b.height / P, ax: s.ax + X / P, ay: s.ay + Y / P };
 }
 // Falling snow, embers, sparkles or little souls about the keep and its towers.
 export function flair(g, id, x, y, s, now, ph) {

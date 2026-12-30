@@ -4,7 +4,7 @@ import { rng } from './sim.js';
 // chest: middle and reach of the part that takes the blows, in the figure's own units. of: what it is made of.
 const FOOT = { at: [-0.04, -0.37], r: [0.15, 0.2], head: [0.0, -0.74] };
 const KIND = {
-  worker: { of: 'cloth' }, recruit: { of: 'cloth' }, archer: { of: 'cloth' }, nurse: { of: 'cloth' }, mage: { of: 'cloth' }, warlock: { of: 'cloth' }, acolyte: { of: 'cloth' }, footman: { of: 'steel' },
+  worker: { of: 'cloth' }, recruit: { of: 'cloth' }, archer: { of: 'cloth' }, nurse: { of: 'cloth' }, mage: { of: 'cloth' }, warlock: { of: 'cloth' }, acolyte: { of: 'cloth' }, footman: { of: 'steel' }, pike: { of: 'steel' }, engineer: { of: 'cloth' }, golem: { of: 'bone', bare: 1, at: [-0.02, -0.66], r: [0.36, 0.34], head: [0.12, -1.3], z: 1.8 },
   knight: { of: 'steel', at: [-0.05, -0.8], r: [0.14, 0.14], head: [-0.03, -1.16], also: { of: 'hide', at: [-0.02, -0.44], r: [0.32, 0.08] }, z: 1.15 }, rider: { of: 'cloth', at: [-0.06, -0.78], r: [0.14, 0.15], head: [-0.04, -1.25], also: { of: 'bone', at: [0, -0.44], r: [0.3, 0.08] }, z: 1.15 },
   ghoul: { of: 'hide', at: [-0.06, -0.42], r: [0.15, 0.17], head: [0.08, -0.7] }, bones: { of: 'bone', at: [0, -0.44], r: [0.14, 0.16], head: [-0.03, -0.82] }, spear: { of: 'bone', at: [0, -0.44], r: [0.14, 0.16], head: [-0.03, -0.86] }, hound: { of: 'hide', at: [-0.12, -0.52], r: [0.4, 0.11], head: 0, z: 1.3 },
   behemoth: { of: 'hide', at: [-0.12, -0.86], r: [0.64, 0.32], head: 0, z: 2.2 }, brute: { of: 'hide', at: [-0.06, -0.68], r: [0.27, 0.28], head: [0.14, -1.24], z: 1.6 }, lich: { of: 'cloth', at: [-0.06, -0.8], r: [0.28, 0.44], head: [-0.04, -1.7], z: 1.9 },
@@ -63,7 +63,7 @@ export function batter(g, k, part, own, hurt, seed, box) {
     else if (a.of === 'bone') crack(g, r, x, y, z * (o ? 1.25 : 0.95), 'rgba(255,250,232,.6)');
     else { if (o && hurt > 1) char(g, r, x, y, z); i % 2 ? crack(g, r, x, y, z, 'rgba(230,190,130,.5)') : splinter(g, r, x, y, z); }
   });
-  if (own && hurt > 1 && d.of !== 'wood' && !d.also) bandage(g, r, d.at[0], d.at[1] + d.r[1] * 0.75, 0.24, z, p); // patched up in a hurry
+  if (own && hurt > 1 && d.of !== 'wood' && !d.also && !d.bare) bandage(g, r, d.at[0], d.at[1] + d.r[1] * 0.75, 0.24, z, p); // patched up in a hurry
   maim(d, d.of === 'wood' ? hurt + 1 : hurt); if (d.also) maim(d.also, Math.max(1, hurt - 1));
   if (d.head && hurt > 1) { const [x, y] = d.head, q = z * 0.62; if (d.of === 'steel') hurt > 2 ? split(g, r, x, y, -0.7, q, p) : dent(g, r, x, y, q * 1.2); else if (d.of === 'bone' || k === 'rider' || k === 'lich') crack(g, r, x, y, q * 1.2, 'rgba(255,250,232,.6)'); else if (k !== 'acolyte') gash(g, r, x, y, -0.6 + r() * 0.4, q, p, hurt > 2 ? 0.11 : 0.085); }
   if (d.of === 'cloth' && hurt > 1) { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < hurt * 2; i++) { const x = x0 + (x1 - x0) * (0.25 + r() * 0.5), w = (0.018 + r() * 0.02) * z; g.beginPath(); g.moveTo(x - w, y1 + 0.01); g.quadraticCurveTo(x - w * 0.2, y1 - w * 1.5, x + (r() - 0.5) * w, y1 - w * (2.5 + r() * 2)); g.quadraticCurveTo(x + w * 0.4, y1 - w * 1.4, x + w, y1 + 0.01); g.fill(); } } // a ragged hem

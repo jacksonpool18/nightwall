@@ -1,7 +1,7 @@
 // What marks a commander out from the rest of the squad: a helmet of their own, and a gold star.
 // The helmet is one of the squad's kinds made grander: a gold brow band with a stone, and a crest, plume, spikes or wings fixed to it.
 import { sprite, poly, dot, line, shade } from './brush.js';
-const GOLD = '#e9bd4a', DARK = '#4a3010', STAR = { recruit: [-0.2, -0.36], footman: [-0.2, -0.37], knight: [-0.2, -0.8], archer: [0.02, -0.5], mage: [0.02, -0.6], warlock: [0.02, -0.6], nurse: [0.02, -0.5] };
+const GOLD = '#e9bd4a', DARK = '#4a3010', STAR = { recruit: [-0.2, -0.36], footman: [-0.2, -0.37], knight: [-0.2, -0.8], archer: [0.02, -0.5], mage: [0.02, -0.6], warlock: [0.02, -0.6], nurse: [0.02, -0.5], pike: [-0.21, -0.52] };
 const star = (g, x, y, r) => { const at = k => Array.from({ length: 10 }, (_, i) => { const a = i * 0.6283 - 1.5708, q = (i % 2 ? 0.45 : 1) * r * k; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }).flat(); poly(g, '#3a2408', ...at(1.45)); poly(g, GOLD, ...at(1)); dot(g, '#fff3c4', x - r * 0.15, y - r * 0.2, r * 0.2); };
 export const badge = k => sprite('badge' + k, 0.5, 0.5, 0.25, 0.25, g => star(g, 0, 0, k === 'knight' || k === 'footman' ? 0.088 : 0.07));
 export const badgeAt = k => STAR[k];

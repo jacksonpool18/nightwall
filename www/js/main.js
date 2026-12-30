@@ -1,7 +1,7 @@
 import { rig } from './rigs.js';
 import { hosted, keepFresh, checkNew } from './install.js';
 import { SERVER, VERSION } from './config.js';
-import { WORKS, WORK_KEYS, WORK_MAX, WORK_TIME, CREWS, nextCrew, OMENS, OMEN_KEYS, priceOf, RIG, SPELL_KEYS, NIGHTS, GUARDS, N, KINDS, UNITS, BUILDINGS, TECH, TECH_KEYS, TECH_MAX, techStat, SPELLS, DAY, NIGHT, isResource, SIDES, sideAngle, edgePoint, Sim, scrap, breakable, salvage, GOLD, ELIXIR, SQUAD, chiefCost } from './sim.js';
+import { WORKS, WORK_KEYS, WORK_MAX, WORK_TIME, CREWS, nextCrew, OMENS, OMEN_KEYS, priceOf, RIG, SPELL_KEYS, TRAPS, TRAP_KEYS, HAND, NIGHTS, GUARDS, N, KINDS, UNITS, BUILDINGS, TECH, TECH_KEYS, TECH_MAX, techStat, SPELLS, DAY, NIGHT, isResource, SIDES, sideAngle, edgePoint, Sim, scrap, breakable, salvage, GOLD, ELIXIR, SQUAD, chiefCost } from './sim.js';
 import { World } from './render.js';
 import { Reel } from './reel.js';
 import { Tutorial } from './tutorial.js';
@@ -20,9 +20,10 @@ const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"
 const store = { get(k, d) { try { return localStorage.getItem('nw-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nw-' + k, v); } catch { /* private mode */ } }, drop(k) { try { localStorage.removeItem('nw-' + k); } catch { /* private mode */ } } };
 const stage = $('stage'), cv = $('world'), g = cv.getContext('2d'), menu = $('menu'), hud = $('hud'), mini = $('mini').getContext('2d');
 const touch = matchMedia('(pointer: coarse)').matches;
+let trapping = null; // the kind of trap your finger is laying
 let W = 0, H = 0, dpr = 1, turned = false, game = null, world = null, cardKey = '', placing = null, rallying = false, ask = '', after = '', razing = null, arranging = null, level = store.get('level', store.get('campaign', '') ? 'normal' : 'beginner');
 for (const k of Object.keys(sound)) { const v = parseFloat(store.get('vol-' + k, '1')); setLevel(k, v >= 0 && v <= 1 ? v : 1); } if (store.get('sound', '1') === '0' && !store.get('vol-all', '')) setLevel('all', 0); road.load(store); closet.load(store); daily.load(store); eyes.load(store);
-const skinPics = {}; daily.paintWith({ piece: r => closet.piecePic(r), skin: (id, part = 'keep') => skinPics[id + part] ||= (() => { const c = document.createElement('canvas'); c.width = 220; c.height = 176; const q = c.getContext('2d'), put = (k, x, y, z) => { const s = skinned(k, id); q.drawImage(s.c, x - s.ax * z, y - s.ay * z, s.w * z, s.h * z); }; if (part === 'keep') { const s = skinned('keep', id), z = Math.min(216 / s.w, 172 / s.h); q.drawImage(s.c, (220 - s.w * z) / 2, (176 - s.h * z) / 2, s.w * z, s.h * z); } else { put('wall', 6, 104, 64); put('gate', 70, 104, 64); put('tower', 142, 104, 64); } return c.toDataURL(); })() });
+const skinPics = {}; daily.paintWith({ piece: r => closet.piecePic(r), skin: (id, part = 'keep') => skinPics[id + part] ||= (() => { const c = document.createElement('canvas'); c.width = 220; c.height = 176; const q = c.getContext('2d'), put = (k, x, y, z) => { const s = skinned(k, id); q.drawImage(s.c, x - s.ax * z, y - s.ay * z, s.w * z, s.h * z); }; if (part === 'keep') { const s = skinned('keep', id), z = Math.min(216 / s.w, 172 / s.h); q.drawImage(s.c, (220 - s.w * z) / 2, (176 - s.h * z) / 2, s.w * z, s.h * z); } else { put('wall', 22, 118, 50); put('gate', 72, 118, 50); put('tower', 134, 118, 50); } return c.toDataURL(); })() });
 
 // Phones report their new size late, and sometimes in steps, when they are turned. So the game
 // measures a full-screen element, again and again, and lays itself out from that alone.
@@ -127,7 +128,7 @@ function dragScroll(el, across) {
   if (across) el.addEventListener('wheel', e => { el.scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); }, { passive: false });
 }
 function how() {
-  show(`<h2>How to play</h2><p>Left thumb moves the view. The bar along the bottom picks your units, builds and trains, so you never have to hunt for anyone.</p><p>Tap Select all for your whole army. Attack goes for the closest enemy or your rally point. Defend guards the main fort or your rally point. Tap your keep to set that point. You can also tap any spot or enemy yourself.</p><p>Pick your collectors, use the two handles to split them between gold, wood and elixir, then tap Collect. Mages and warlocks are paid for with elixir, from the pink springs. Auto collectors gather by themselves: place one on gold for a drill, on trees for a sawmill, or on elixir for a pump. Each gathers 250, then wears out, and monsters leave it alone.</p><p>In free play you pick a bonus after every third night. In the campaign, one late night is a surprise: fog, a blood moon, or a single kind of monster.</p><p>Tap Upgrade for things that help your whole base: a stronger keep, walls and towers, faster collectors, builders and training, and more room. Tap a single tower to add a second archer or mage, then fire or frost.</p><p>Ready early? Tap the moon next to the clock twice to skip the rest of the day.</p><p>On the map, blue blips are you, green are friends, red are monsters. Everyone can walk through trees, and building on them clears them. Demolish removes trees, ore and your own buildings, and gives materials back. Red edges show where the next attack comes from. A lure lantern draws nearby monsters to it.</p><p>A medical tent gives you nurses and medipacks. A spell altar gives you five spells. Tap one to see what it does, then tap where to drop it, or tap the X under it to put it away.</p><button class="big" data-a="back">Back</button>`, true);
+  show(`<h2>How to play</h2><p>Left thumb moves the view. The bar along the bottom picks your units, builds and trains, so you never have to hunt for anyone.</p><p>Tap Select all for your whole army. Attack goes for the closest enemy or your rally point. Defend guards the main fort or your rally point. Tap your keep to set that point. You can also tap any spot or enemy yourself.</p><p>Pick your collectors, use the two handles to split them between gold, wood and elixir, then tap Collect. Mages and warlocks are paid for with elixir, from the pink springs. Auto collectors gather by themselves: place one on gold for a drill, on trees for a sawmill, or on elixir for a pump. Each gathers 250, then wears out, and monsters leave it alone.</p><p>In free play you pick a bonus after every third night. In the campaign, one late night is a surprise: fog, a blood moon, or a single kind of monster.</p><p>Tap Upgrade for things that help your whole base: a stronger keep, walls and towers, faster collectors, builders and training, and more room. Tap a single tower to add a second archer or mage, then fire or frost.</p><p>Ready early? Tap the moon next to the clock twice to skip the rest of the day.</p><p>On the map, blue blips are you, green are friends, red are monsters. Everyone can walk through trees, and building on them clears them. Demolish removes trees, ore and your own buildings, and gives materials back. Red edges show where the next attack comes from. A lure lantern draws nearby monsters to it.</p><p>Under Build, then Defenses, you can lay spike traps and snares yourself. An engineer from the siege workshop lays stronger ones for free, adds fire pots, and repairs your buildings and machines. Pikemen stop hounds and riders. Monsters attack a stone golem first.</p><p>A medical tent gives you nurses and medipacks. A spell altar gives you five spells. Tap one to see what it does, then tap where to drop it, or tap the X under it to put it away.</p><button class="big" data-a="back">Back</button>`, true);
 }
 function online(err = '') {
   const srv = store.get('server', '') || defaultServer();
@@ -156,7 +157,7 @@ const split = n => { const a = Math.round(cuts[0] * n), b = Math.max(a, Math.rou
 let offline = false, casting = null, mode = '', tab = 'base', barKey = '', powKey = '';
 function begin(gm, my) {
   game = gm; const keep = world; world = new World(gm.map, my); if (keep && !keep.still && keep.seed === world.seed) world.cam = keep.cam;
-  me.team = my; redeal(); resetIcons(); placing = null; razing = null; arranging = null; hud.classList.remove('arrange'); rallying = false; casting = null; mode = ''; tab = 'base'; tut = null; cardKey = barKey = powKey = ''; offline = false; says = []; seenHints = 0; menu.hidden = true; hud.hidden = false; hud.classList.remove('night');
+  me.team = my; redeal(); resetIcons(); placing = null; razing = null; trapping = null; arranging = null; hud.classList.remove('arrange'); rallying = false; casting = null; mode = ''; tab = 'base'; tut = null; cardKey = barKey = powKey = ''; offline = false; says = []; seenHints = 0; menu.hidden = true; hud.hidden = false; hud.classList.remove('night');
   world.cam.z = Math.max(28, Math.min(46, H / 11)); { const h = home0(); if (h) { world.cam.x = h[0]; world.cam.y = h[1] + 1; } }
 }
 const keeps = () => [...world.ents.values()].filter(e => e.k === 'keep').map(e => [e.x + 2, e.y + 2]), home0 = () => game.sim ? [game.sim.keep.x + 2, game.sim.keep.y + 2] : [N / 2, N / 2];
@@ -296,10 +297,10 @@ function hint() { // one nudge at a time for a first game
 }
 // Sound at a place on the map: panned across the screen, fading out past its edges and when zoomed far out.
 function heard(k, x, y, vol = 1) { const [sx, sy] = world.toScreen(x, y), off = Math.max(0, -sx, sx - W, -sy, sy - H); play(k, vol * Math.max(0, 1 - off / 260) * Math.min(1, 0.55 + world.cam.z / 90), (sx / W - 0.5) * 1.3); }
-const SHOTS = ['arrow', 'dark', 'grave', 'frost', 'catapult', 'bolt'], LANDS = ['', 'blast', 'blast', 'ice', 'boom', 'hit'], CASTS = ['medi', 'fire', 'freeze', 'warcry', 'stone', 'glow'], MELEE = new Set(['recruit', 'footman', 'knight', 'ghoul', 'hound', 'brute', 'behemoth', 'rider', 'spear']);
-const FEET = { worker: 'march', recruit: 'march', footman: 'march', archer: 'march', mage: 'march', warlock: 'march', nurse: 'march', knight: 'hooves', rider: 'hooves', catapult: 'wheels', ballista: 'wheels', ghoul: 'shuffle', acolyte: 'shuffle', bones: 'shuffle', spear: 'shuffle', hound: 'march', brute: 'stomp', behemoth: 'stomp', lich: 'stomp' };
-const HURT = { ghoul: 'moan', acolyte: 'hiss', bones: 'rattle', spear: 'rattle', rider: 'rattle', hound: 'yelp', brute: 'bellow', behemoth: 'bellow', lich: 'bellow', catapult: 'latch', ballista: 'latch' }, DIE = { ghoul: 'gurgle', acolyte: 'wraith', bones: 'bones', spear: 'bones', rider: 'bones', hound: 'howl', brute: 'fallen', behemoth: 'fallen', lich: 'fallen', catapult: 'crumble', ballista: 'crumble' };
-const SHOUT = { recruit: ['yell', 'grunt'], footman: ['yell', 'grunt'], knight: ['yell', 'grunt'], archer: ['grunt'], ghoul: ['moan'], bones: ['rattle'], spear: ['rattle'], rider: ['rattle'], acolyte: ['hiss'], lich: ['laugh'] };
+const SHOTS = ['arrow', 'dark', 'grave', 'frost', 'catapult', 'bolt'], LANDS = ['', 'blast', 'blast', 'ice', 'boom', 'hit'], CASTS = ['medi', 'fire', 'freeze', 'warcry', 'stone', 'glow'], MELEE = new Set(['recruit', 'footman', 'knight', 'ghoul', 'hound', 'brute', 'behemoth', 'rider', 'spear', 'pike', 'golem']);
+const FEET = { worker: 'march', recruit: 'march', footman: 'march', archer: 'march', mage: 'march', warlock: 'march', nurse: 'march', pike: 'march', engineer: 'march', golem: 'stomp', knight: 'hooves', rider: 'hooves', catapult: 'wheels', ballista: 'wheels', ghoul: 'shuffle', acolyte: 'shuffle', bones: 'shuffle', spear: 'shuffle', hound: 'march', brute: 'stomp', behemoth: 'stomp', lich: 'stomp' };
+const HURT = { ghoul: 'moan', acolyte: 'hiss', bones: 'rattle', spear: 'rattle', rider: 'rattle', hound: 'yelp', brute: 'bellow', behemoth: 'bellow', lich: 'bellow', catapult: 'latch', ballista: 'latch', golem: 'stone2' }, DIE = { ghoul: 'gurgle', acolyte: 'wraith', bones: 'bones', spear: 'bones', rider: 'bones', hound: 'howl', brute: 'fallen', behemoth: 'fallen', lich: 'fallen', catapult: 'crumble', ballista: 'crumble', golem: 'crumble' }, BLOW = { pike: 'spear', golem: 'brute' };
+const SHOUT = { recruit: ['yell', 'grunt'], pike: ['yell', 'grunt'], footman: ['yell', 'grunt'], knight: ['yell', 'grunt'], archer: ['grunt'], ghoul: ['moan'], bones: ['rattle'], spear: ['rattle'], rider: ['rattle'], acolyte: ['hiss'], lich: ['laugh'] };
 const PICKED = { keep: 'belltap', barracks: 'steelpick', hovel: 'latch', store: 'latch', workshop: 'hammer', hut: 'hammer', sanctum: 'dark', altar: 'crystal', tent: 'heal', academy: 'page', tower: 'arrow', spire: 'frost', scarecrow: 'dark', wall: 'stone2', gate: 'latch' };
 // The click answers with whoever or whatever you picked.
 const answer = l => { const e = l[0]; if (!e) return; world.mark(e.u ? e.rx : e.x + e.s / 2, e.u ? e.ry : e.y + e.s * 0.7, '#f3e3b0'); if (!e.u) return play(e.k === 'auto' ? rig(world.t[e.y * N + e.x]).sound : PICKED[e.k] || 'latch', 0.8); if (e.k === 'catapult' || e.k === 'ballista') return play('wheels'); play('aye'); if (e.k === 'knight' && Math.random() < 0.3) play('neigh', 0.7); };
@@ -314,7 +315,7 @@ function strides(now) {
 const working = e => { let best = 'hammer', bd = 1.9; for (let y = Math.floor(e.y) - 1; y <= e.y + 1; y++) for (let x = Math.floor(e.x) - 1; x <= e.x + 1; x++) { const k = world.t[y * N + x], d = Math.hypot(x + 0.5 - e.x, y + 0.5 - e.y); if (isResource(k) && d < bd) { bd = d; best = k === GOLD ? 'pick' : k === ELIXIR ? 'crystal' : 'chop'; } } return best; };
 function onSnap(s) {
   const now = performance.now(); world.snap(s, now);
-  for (const e of world.swings) { if (Math.random() < 0.38 && SHOUT[e.k]) { const l = SHOUT[e.k]; heard(l[Math.floor(Math.random() * l.length)], e.x, e.y); } if (MELEE.has(e.k)) heard(e.k, e.x, e.y); else if (e.k === 'worker') heard(working(e), e.x, e.y, 0.7); else if (e.k === 'nurse') heard('heal', e.x, e.y); }
+  for (const e of world.swings) { if (Math.random() < 0.38 && SHOUT[e.k]) { const l = SHOUT[e.k]; heard(l[Math.floor(Math.random() * l.length)], e.x, e.y); } if (MELEE.has(e.k)) heard(BLOW[e.k] || e.k, e.x, e.y); else if (e.k === 'engineer') heard('hammer', e.x, e.y, 0.7); else if (e.k === 'worker') heard(working(e), e.x, e.y, 0.7); else if (e.k === 'nurse') heard('heal', e.x, e.y); }
   for (const e of world.hurts) if (Math.random() < 0.4) heard(HURT[e.k] || 'ouch', e.x, e.y);
   for (const e of world.lit.splice(0)) heard(e.k === 'mage' || e.k === 'warlock' ? 'crystal' : 'torch', e.rx, e.ry);
   strides(now);
@@ -330,9 +331,10 @@ function onSnap(s) {
     else if (v[0] === 'shot') { heard(SHOTS[v[5]] || 'arrow', v[1], v[2]); const land = LANDS[v[5]]; if (land && !v[7]) { const w = world; setTimeout(() => { if (world === w && !game?.still) heard(land, v[3], v[4], v[5] === 3 && !v[6] ? 0.6 : 1); }, v[5] === 4 ? 700 : v[5] < 4 ? 320 : 200); } }
     else if (v[0] === 'die') { const k = KINDS[v[3]], u = UNITS[k]; heard(u ? DIE[k] || 'cry' : 'crumble', v[1], v[2]); }
     else if (v[0] === 'boss') play('boss');
-    else if (v[0] === 'rise') { if (Math.random() < 0.5) heard('rattle', v[1], v[2]); }
+    else if (v[0] === 'trap') heard(v[4] ? ['steelpick', 'latch', 'blast'][v[3]] : 'hammer', v[1], v[2], v[4] ? 1 : 0.7);
+    else if (v[0] === 'rise') { if (v[2] != null && game.rose !== s.n) { game.rose = s.n; say('The Lich King raises your fallen soldiers', true); } if (Math.random() < 0.5) heard('rattle', v[1], v[2]); }
     else if (v[0] === 'snuff') { heard('freeze', v[1], v[2]); say('A wave of cold puts the torches out', true); }
-    else if (v[0] === 'rage') { play('laugh'); play('boss'); say(v[3] > 1 ? 'The Lich King is furious. More of the dead rise.' : 'The Lich King grows angry', true); }
+    else if (v[0] === 'rage') { play('laugh'); play('boss'); say(v[3] > 1 ? 'The Lich King is furious. He calls your fallen faster' : 'The Lich King grows angry', true); }
     else if (v[0] === 'land') { if (LANDS[v[3]]) heard(LANDS[v[3]], v[1], v[2]); }
     else if (v[0] === 'cast') play(CASTS[v[3]]);
   }
@@ -370,6 +372,7 @@ function tap(sx, sy) {
   const [x, y] = world.toWorld(sx, sy); if (x < 0 || y < 0 || x >= N || y >= N) return;
   if (placing) { centre(x, y); return; }
   if (casting) { throwSpell(x, y); return; }
+  if (trapping) { game.cmd({ t: 'trap', k: trapping, x: Math.floor(x), y: Math.floor(y) }); return; }
   if (razing) { mark(x, y); return; }
   if (rallying) { game.cmd({ t: 'rally', id: rallying, x, y }); world.mark(x, y, '#f3e3b0'); rallying = false; says = [];
     if (after) { ask = after; after = ''; pl()[12] = [x, y]; act.flag(); } else say('Rally point set'); return; }
@@ -443,11 +446,12 @@ const act = {
   // Bar: first tap picks them, a second tap goes to them.
   army() { group(army()); }, kind(k) { group(mine(e => e.k === k)); },
   work(k) { workTip = k; }, unwork() { workTip = ''; }, doWork() { if (workTip === 'roof') { const K = roofNow(); if (K) game.cmd({ t: 'guard', id: K.id }); } else game.cmd({ t: 'work', k: workTip }); workTip = ''; },
-  menu(m) { workTip = ''; const was = mode; choose([]); razing = null; placing = null; casting = null; world.aim = null; mode = was === m ? '' : m; }, tab(t) { tab = t; },
+  menu(m) { workTip = ''; const was = mode; choose([]); razing = null; trapping = null; placing = null; casting = null; world.aim = null; mode = was === m ? '' : m; }, tab(t) { tab = t; },
   fetch(w) { arranging.on = arranging.on === w ? null : w; const g = arranging.on && brought(w); if (g && !g.out) { const [a, b] = boxOf(g); world.cam.x = g.x + a / 2; world.cam.y = g.y + b / 2 + 1; } }, turn() { const g = brought('walls'), [w, h] = boxOf(g); putAt(g, g.x + w / 2, g.y + h / 2, g.up ? 0 : 1); },
   placeRest() { const l = waiting(); game.cmd({ t: 'place' }); arranging.on = null; goUp(l); play('built'); if (waiting().length) say('No room for the rest', true); }, unplace() { game.cmd({ t: 'unplace' }); arranging.on = null; }, ready() { waiting().length ? sureSkip() : setOut(); },
-  clear() { choose([]); placing = null; casting = null; world.aim = null; says = []; }, // the X: nothing selected, nothing open
-  raze() { if (razing) { razing = null; return; } choose([]); placing = null; casting = null; world.aim = null; razing = { tiles: new Set(), b: new Set() }; },
+  trap(k) { choose([]); razing = null; placing = null; casting = null; world.aim = null; mode = ''; trapping = k; },
+  clear() { choose([]); trapping = null; placing = null; casting = null; world.aim = null; says = []; }, // the X: nothing selected, nothing open
+  raze() { if (razing) { razing = null; return; } choose([]); trapping = null; placing = null; casting = null; world.aim = null; razing = { tiles: new Set(), b: new Set() }; },
   razeAll() { razeSum(); if (!razing.tiles.size && !razing.b.size) return; game.cmd({ t: 'raze', tiles: [...razing.tiles], b: [...razing.b] }); razing = { tiles: new Set(), b: new Set() }; play('order'); },
   // Attack and Defend each ask where first.
   chief() { const l = mineSel().filter(e => e.cap && !e.due); if (l.length) { game.cmd({ t: 'chief', ids: ids(l) }); play('order'); } },
@@ -467,7 +471,7 @@ const act = {
     const f = pl()[12], how = ask; if (!f) { after = how; return pickRally(); } const us = squad(); if (!us.length) return; ask = '';
     game.cmd({ t: how === 'attack' ? 'amove' : 'move', ids: ids(us), x: f[0], y: f[1] }); world.mark(...f, how === 'attack' ? '#ff5a45' : '#a8e08a'); if (how === 'defend') tut?.did.add('defend'); play('order'); if (how === 'attack') shoutOut(us); say(how === 'attack' ? 'Attacking toward the rally point' : 'Guarding the rally point');
   },
-  spell(k) { ask = ''; razing = null; placing = null; rallying = false; casting = casting === k ? null : k; world.aim = casting ? { k, x: world.cam.x, y: world.cam.y } : null; says = says.filter(m => !m.text.endsWith('drop it')); if (casting) say(`${SPELLS[k].name}: tap where to drop it`); },
+  spell(k) { ask = ''; razing = null; trapping = null; placing = null; rallying = false; casting = casting === k ? null : k; world.aim = casting ? { k, x: world.cam.x, y: world.cam.y } : null; says = says.filter(m => !m.text.endsWith('drop it')); if (casting) say(`${SPELLS[k].name}: tap where to drop it`); },
   collect() {
     const l = mineSel(), c = split(l.length); game.cmd({ t: 'collect', ids: ids(l), gold: c.gold, elixir: c.elixir }); tut?.did.add('collect'); play('order');
     says = []; say(['gold', 'wood', 'elixir'].filter(k => c[k]).map(k => `${c[k]} to ${k}`).join(', '));
@@ -476,7 +480,7 @@ const act = {
   any(k) { // train from whichever building has the shortest line
     const b = [...world.ents.values()].filter(e => usable(e) && e.prog === 100 && BUILDINGS[e.k].trains?.includes(k)).sort((a, c) => a.q.length - c.q.length)[0]; if (b) game.cmd({ t: 'train', id: b.id, k });
   },
-  build: k => startPlacing(k), yes: confirmPlace, no() { after = ''; says = says.filter(m => !m.text.endsWith('place it')); placing = null; rallying = false; casting = null; world.aim = null; },
+  build: k => startPlacing(k), yes: confirmPlace, no() { after = ''; says = says.filter(m => !m.text.endsWith('place it')); if (trapping) { trapping = null; mode = 'build'; tab = 'def'; } placing = null; rallying = false; casting = null; world.aim = null; },
   train: k => game.cmd({ t: 'train', id: [...world.sel][0], k }), research(k) { if (!TECH[k]) return; techTip = k; game.cmd({ t: 'research', id: [...world.sel][0], k }); }, cancel: () => game.cmd({ t: 'cancel', id: [...world.sel][0] }),
   rally() { after = ''; pickRally(); }, demolish() { const e = selected()[0]; if (e.sure > performance.now()) { game.cmd({ t: 'demolish', id: e.id }); choose([]); } else { e.sure = performance.now() + 2500; say(`Tap again to tear it down. You get back ${salvage(e.k, e.prog === 100, e.hp, e.max, world.s.half).map((v, i) => v ? v + ' ' + ['gold', 'wood', 'elixir'][i] : '').filter(Boolean).join(', ')}`, true); } },
   back() { const us = mineSel(), [x, y] = keeps()[0] || [N / 2, N / 2]; game.cmd({ t: 'move', ids: ids(us), x, y: y + 3.4 }); play('order'); }, stop() { game.cmd({ t: 'stop', ids: ids(mineSel()) }); },
@@ -548,7 +552,8 @@ function worksCard(poor) {
 function buildCard(poor) {
   const have = new Set([...world.ents.values()].filter(e => e.prog === 100).map(e => e.k));
   return Object.entries(BUILDINGS).filter(([k, d]) => k !== 'keep' && !shut(k) && !!(d.def || d.tab) === (tab === 'def')).map(([k]) => [k, named(k, 0, 0)]).map(([k, d]) => btn('build', k, d, poor(d) || (d.needs && !have.has(d.needs)))).join('')
-    + (([k, t]) => `<button data-a="tab" data-k="${k}" class="txt tab"><span>${t}</span></button>`)(tab === 'def' ? ['base', 'Back to base'] : ['def', 'Walls, towers']);
+    + (tab === 'def' ? TRAP_KEYS.filter(k => TRAPS[k].cost).map(k => btn('trap', k, TRAPS[k], poor(TRAPS[k]))).join('') : '')
+    + (([k, t]) => `<button data-a="tab" data-k="${k}" class="txt tab"><span>${t}</span></button>`)(tab === 'def' ? ['base', 'Back to base'] : ['def', 'Defenses']);
 }
 let pressed = false, swiped = false; // a finger on the bar, and whether it has moved along it
 // The thin line under the bar shows how far along it is. It is there only while the buttons do not all fit.
@@ -565,7 +570,7 @@ function bar() { // your whole force along the bottom, one button per kind
   if (arranging) return tray();
   const all = mine(e => e.u), idle = all.filter(e => e.k === 'worker' && e.idle).length, a = all.filter(e => e.k !== 'worker'), on = l => l.length && l.length === world.sel.size && l.every(e => world.sel.has(e.id));
   const t = (act, k, label, num, cls) => `<button data-a="${act}" data-k="${k}" class="txt ${cls} ${num !== '' ? 'num' : ''}"><span>${label}</span>${num !== '' ? `<b>${num}</b>` : ''}</button>`;
-  const busy = world.sel.size || mode || placing || razing || rallying || casting;
+  const busy = world.sel.size || mode || trapping || placing || razing || rallying || casting;
   let h = `<button data-a="clear" class="x ${busy ? 'live' : ''}" aria-label="Clear selection and close menus"></button>` + t('menu', 'build', 'Build', '', mode === 'build' ? 'go on' : 'go') + t('menu', 'train', 'Train', '', mode === 'train' ? 'go on' : 'go') + t('menu', 'works', 'Upgrade', '', mode === 'works' ? 'go on' : 'go') + t('raze', '', 'Demolish', '', razing ? 'on' : '') + (idle ? t('idle', '', 'Idle', idle, '') : '') + (a.length ? t('army', '', 'Select all', a.length, on(a) ? 'on' : '') : '');
   for (const k of Object.keys(UNITS)) { const l = all.filter(e => e.k === k); if (l.length) h += `<button data-a="kind" data-k="${k}" class="${l.every(e => world.sel.has(e.id)) ? 'on' : ''}" aria-label="${l.length} ${UNITS[k].name}" style="background-image:url(${icon(k)})"><b>${l.length}</b><span>${UNITS[k].short || UNITS[k].name}</span><u style="width:${Math.ceil(l.reduce((n, e) => n + e.hp, 0) / l.reduce((n, e) => n + e.max, 0) * 20) * 5}%"></u></button>`; }
   if (h !== barKey && !pressed) { barKey = h; const x = $('bar').scrollLeft; $('bar').innerHTML = h; $('bar').scrollLeft = x; rail(); }
@@ -582,6 +587,7 @@ function card() {
   else if (placing) {
     const d = named(placing.k, ...placing.at[0]), c = placing.at.length, over = placing.at.flatMap(([x, y]) => Array.from({ length: d.size ** 2 }, (_, i) => world.t[(y + Math.floor(i / d.size)) * N + x + i % d.size])), ore = over.filter(k => k === GOLD || k === ELIXIR).length;
     who = about(d, c, ore && d.def ? `<i class="warn">Destroys ${ore} ore</i>` : ''); h = txt('no', 'Cancel', 'no') + txt('yes', c > 1 ? `Build ${c}` : 'Build', 'yes'); n = 2; }
+  else if (trapping) { const d = TRAPS[trapping], c = d.cost, n2 = p => Math.ceil(p * HAND); who = `<div class="about"><b>${d.name}</b><div class="cost">${['gold', 'wood'].map((m, i) => c[i] ? `<span><em class="${m}"></em>${c[i]} ${m}</span>` : '').join('')}</div><p>${d.info} Works ${n2(d.uses)} times. An engineer lays better ones for free.</p><p>Tap the ground to lay it.</p></div>`; h = txt('no', 'Done', 'yes'); n = 1; }
   else if (rallying) { who = 'Tap the map to set the rally point'; h = txt('no', 'Cancel', 'no'); n = 1; }
   else if (casting) n = 1; // the spell's own square says what it does and has the X
   else if (mode === 'train') {
@@ -638,7 +644,7 @@ function hudTick(now, dt) {
 const fingers = new Map(); let drag = null, pinch = null, stick = null; const keys = new Set();
 cv.addEventListener('pointerdown', e => {
   if (!game || !world.s || !menu.hidden) return; wake(); cv.setPointerCapture(e.pointerId); const p = at(e);
-  if (e.button === 2) { const [x, y] = world.toWorld(...p); placing || casting ? act.no() : order(x, y, pick(x, y)); return; }
+  if (e.button === 2) { const [x, y] = world.toWorld(...p); placing || casting || trapping ? act.no() : order(x, y, pick(x, y)); return; }
   if (arranging && !fingers.size) arranging.grab = grab(...world.toWorld(...p));
   fingers.set(e.pointerId, p); if (fingers.size === 1) drag = { id: e.pointerId, a: p, b: p, far: false }; else if (fingers.size === 2) { drag = null; const [a, b] = [...fingers.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: world.cam.z, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; }
 });
@@ -652,7 +658,7 @@ cv.addEventListener('pointermove', e => {
 });
 function lift(e) {
   if (!fingers.delete(e.pointerId)) return; if (pinch) { if (!fingers.size) pinch = null; return; }
-  const d = drag; drag = null; if (!d || e.type === 'pointercancel' || !game) return; if (arranging) { const q = arranging.grab?.g; if (d.far) { if (q && !q.unit && arranging.grab.from !== [q.x, q.y].join()) { world.rise(q.ids); play('built'); } return; } if (q && (!arranging.on || arranging.grab.d < 0.1)) arranging.on = q.work; else if (arranging.on) putAt(brought(arranging.on), ...world.toWorld(...d.b)); return; } if (!d.far || casting) return tap(...d.b); if (placing) return;
+  const d = drag; drag = null; if (!d || e.type === 'pointercancel' || !game) return; if (arranging) { const q = arranging.grab?.g; if (d.far) { if (q && !q.unit && arranging.grab.from !== [q.x, q.y].join()) { world.rise(q.ids); play('built'); } return; } if (q && (!arranging.on || arranging.grab.d < 0.1)) arranging.on = q.work; else if (arranging.on) putAt(brought(arranging.on), ...world.toWorld(...d.b)); return; } if (!d.far || casting || trapping) return tap(...d.b); if (placing) return;
   const [x0, y0] = world.toWorld(Math.min(d.a[0], d.b[0]), Math.min(d.a[1], d.b[1])), [x1, y1] = world.toWorld(Math.max(d.a[0], d.b[0]), Math.max(d.a[1], d.b[1]));
   if (razing) { markBox(x0, y0, x1, y1); return; }
   let l = mine(u => u.u && u.rx > x0 && u.rx < x1 && u.ry > y0 && u.ry - 0.5 < y1); if (l.some(u => u.k !== 'worker')) l = l.filter(u => u.k !== 'worker'); if (l.length) { choose(l); answer(l); }
@@ -665,7 +671,7 @@ sk.addEventListener('pointerdown', e => { e.preventDefault(); wake(); sk.setPoin
 for (const t of ['pointerup', 'pointercancel']) sk.addEventListener(t, () => { stick = null; knob.style.transform = ''; });
 const jump = e => { tut?.did.add('jump'); const m = $('mini'), r = m.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height; [world.cam.x, world.cam.y] = turned ? [fy * N, (1 - fx) * N] : [fx * N, fy * N]; };
 $('mini').addEventListener('pointerdown', e => { e.preventDefault(); $('mini').setPointerCapture(e.pointerId); jump(e); }); $('mini').addEventListener('pointermove', e => { if (e.buttons) jump(e); });
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.key.toLowerCase()); if (!game || !world.s) return; if (e.key === 'Escape') { if (!menu.hidden) { if (game.started || game.solo) { menu.hidden = true; game.paused = false; } } else if (placing || rallying || casting) act.no(); else if (razing) razing = null; else if (mode) mode = ''; else if (world.sel.size) choose([]); else paused(); } if (e.key === 'Enter' && placing) confirmPlace(); if (arranging) { if (e.key === 'Enter') act.ready(); return; } if (e.key === ' ' && menu.hidden) { e.preventDefault(); act.army(); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.key.toLowerCase()); if (!game || !world.s) return; if (e.key === 'Escape') { if (!menu.hidden) { if (game.started || game.solo) { menu.hidden = true; game.paused = false; } } else if (placing || rallying || casting || trapping) act.no(); else if (razing) razing = null; else if (mode) mode = ''; else if (world.sel.size) choose([]); else paused(); } if (e.key === 'Enter' && placing) confirmPlace(); if (arranging) { if (e.key === 'Enter') act.ready(); return; } if (e.key === ' ' && menu.hidden) { e.preventDefault(); act.army(); } });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const away = () => { if (!game?.solo || game.done) return; if (!tut) hold(true); if (menu.hidden) paused(); else keepMatch(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) away(); }); addEventListener('pagehide', away);
@@ -681,7 +687,7 @@ function frame(now) {
     let x = stick ? stick[0] : 0, y = stick ? stick[1] : 0; if (keys.has('a') || keys.has('arrowleft')) x--; if (keys.has('d') || keys.has('arrowright')) x++; if (keys.has('w') || keys.has('arrowup')) y--; if (keys.has('s') || keys.has('arrowdown')) y++;
     const v = 560 / world.cam.z * dt; world.cam.x += x * v; world.cam.y += y * v;
   }
-  world.ghost = placing; world.raze = razing; world.draw(g, W, H, dpr, now, dt, drag?.far && !placing && !casting && !arranging ? [...drag.a, ...drag.b] : null);
+  world.ghost = placing; world.raze = razing; world.draw(g, W, H, dpr, now, dt, drag?.far && !placing && !casting && !trapping && !arranging ? [...drag.a, ...drag.b] : null);
   if (world.still && reel.cut > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = `rgba(8,7,10,${reel.cut})`; g.fillRect(0, 0, cv.width, cv.height); }
   if (game && world.s && !world.still && !hud.hidden) hudTick(now, menu.hidden ? dt : 0);
   { const mid = game && world.s && !world.still; airs(!mid || world.s.ph === 'night', !mid || !(game.paused || game.held || world.s.over) || (!menu.hidden && !!menu.querySelector('.slide'))); }

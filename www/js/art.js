@@ -4,7 +4,8 @@ import { homely } from './homely.js';
 import { living, lively, still, record, recording } from './alive.js';
 import { burn, shaft } from './fire.js';
 import { STAGES, taller } from './stages.js';
-import { UNITS, BUILDINGS, SPELLS, rng } from './sim.js';
+import { UNITS, BUILDINGS, SPELLS, TRAPS, rng } from './sim.js';
+import { trapIcon } from './traps.js';
 import { cube, whole, bare, parts, skull, sprite, cache, poly, box, dot, line, rod, shade } from './brush.js';
 import { TEAM, portrait, mine } from './figures.js';
 export { TEAM };
@@ -192,17 +193,17 @@ const frameOf = k => { const s = BUILDINGS[k].size, up = STAGES[k] ? 3.1 : 1.9; 
 const LIFE = new Map(); // what moves on each building, by picture
 const paintAll = (g, k, team, lv, v) => { const c = TEAM[team] || '#a93434'; build(g, k, c, lv, v); if (STAGES[k]) { meadow(g, k, lv); trim(g, k, c, lv, v); } else { PROPS[k]?.(g); meadow(g, k, lv); homely(g, k, c); } };
 // In the look the player chose for the keep, or for walls and towers.
-const coats = new Map(), dressUp = (s, k, team, key) => { const id = skinOf(k, team); if (!id) return s; const q = id + '|' + key; let c = coats.get(q); if (!c) { if (coats.size > 60) coats.delete(coats.keys().next().value); coats.set(q, c = coat(s, id)); } return c; };
+const coats = new Map(), dressUp = (s, k, team, key, lv, v) => { const id = skinOf(k, team); if (!id) return s; const q = id + '|' + key; let c = coats.get(q); if (!c) { if (coats.size > 60) coats.delete(coats.keys().next().value); coats.set(q, c = coat(s, id, k, lv, v)); } return c; };
 export function undress() { coats.clear(); }
-export function buildingSprite(k, team, lv = 0, v = 0) { return dressUp(bare1(k, team, lv, v), k, team, 'b' + tag(k, team, lv, v)); }
-export const skinned = (k, id, lv = 1) => coat(bare1(k, 0, lv, 0), id);
+export function buildingSprite(k, team, lv = 0, v = 0) { return dressUp(bare1(k, team, lv, v), k, team, 'b' + tag(k, team, lv, v), lv, v); }
+export const skinned = (k, id, lv = 1) => coat(bare1(k, 0, lv, 0), id, k, lv, 1);
 function bare1(k, team, lv, v) { return sprite('b' + tag(k, team, lv, v), ...frameOf(k), g => paintAll(g, k, team, lv, v), 0.8); }
 // The same picture without the parts that move, and the list of those.
-export function livePicture(k, team, lv = 0, v = 0) { const key = 'l' + tag(k, team, lv, v), p = sprite(key, ...frameOf(k), g => LIFE.set(key, record(g, () => paintAll(g, k, team, lv, v))), 0.8); return [dressUp(p, k, team, key), LIFE.get(key)]; }
+export function livePicture(k, team, lv = 0, v = 0) { const key = 'l' + tag(k, team, lv, v), p = sprite(key, ...frameOf(k), g => LIFE.set(key, record(g, () => paintAll(g, k, team, lv, v))), 0.8); return [dressUp(p, k, team, key, lv, v), LIFE.get(key)]; }
 // The same building taken apart for the builders: the plain walls and roof, and every object that belongs on them.
 export function kitOf(k, team, lv = 0, v = 0) {
   const c = TEAM[team] || '#a93434', at = frameOf(k);
-  return { walls: dressUp(sprite('w' + tag(k, team, lv, v), ...at, g => { bare(() => build(g, k, c, lv, v)); meadow(g, k, lv); }, 0.8), k, team, 'w' + tag(k, team, lv, v)), bits: parts(...at, g => build(g, k, c, lv, v), g => trim(g, k, c, lv, v)) };
+  return { walls: dressUp(sprite('w' + tag(k, team, lv, v), ...at, g => { bare(() => build(g, k, c, lv, v)); meadow(g, k, lv); }, 0.8), k, team, 'w' + tag(k, team, lv, v), lv, v), bits: parts(...at, g => build(g, k, c, lv, v), g => trim(g, k, c, lv, v)) };
 }
 export function treeSprite(v) { // three pines, a dead tree, a broad oak
   return sprite('tree' + v, 2.4, 2.9, 1.2, 2.4, g => {
@@ -266,9 +267,10 @@ export function decalSprite(v) {
 export function icon(k, lv = 0) { // small picture for a button, as a data URL
   const key = 'i' + k + (lv ? '+' + lv : ''); if (cache.has(key)) return cache.get(key);
   const c = document.createElement('canvas'); c.width = c.height = 192; const g = c.getContext('2d'); g.scale(2, 2);
-  if (UNITS[k]) { const big = { lich: 42, knight: 50, catapult: 60, ballista: 54 }[k] || 72; g.translate(big < 72 ? 42 : 44, 90); g.scale(big, big); g.lineCap = 'round'; const was = mine.picks; mine.picks = lv || was; portrait(g, k, me.team); mine.picks = was; }
+  if (UNITS[k]) { const big = { lich: 42, knight: 50, catapult: 60, ballista: 54, golem: 53, pike: 66 }[k] || 72; g.translate(big < 72 ? 42 : 44, 90); g.scale(big, big); g.lineCap = 'round'; const was = mine.picks; mine.picks = lv || was; portrait(g, k, me.team); mine.picks = was; }
   else if (BUILDINGS[k]) { const s = BUILDINGS[k].size, up = STAGES[k] && lv > 1 ? 0.55 + taller(k, lv) : 0, z = 92 / (s + up + (s === 1 ? 0.95 : 0.75)); g.translate((96 - s * z) / 2, 95 - s * z); g.scale(z, z); g.lineCap = 'round'; build(g, k, TEAM[me.team], lv, 0); if (lv) trim(g, k, TEAM[me.team], lv, 1); }
   else if (SPELLS[k]) { g.scale(96, 96); g.lineCap = 'round'; SPELL_ART[k](g); }
+  else if (TRAPS[k]) { g.scale(96, 96); trapIcon(g, k); }
   else { g.scale(96, 96); g.lineCap = 'round'; TECH_ART[k](g); }
   const url = c.toDataURL(); cache.set(key, url); return url;
 }

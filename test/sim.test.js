@@ -1,7 +1,7 @@
 import { ODDS, PRIZE, nightly, omenFor, worth, MISSIONS } from '../www/js/missions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GUARDS, FIT, Sim, SQUAD, alive, chiefCost, N, UNITS, TECH, BUILDINGS, techStat, BOONS, priceOf, salvage, OMENS, LEVELS, crewed, CREWS, WORKS, WORK_KEYS, WORK_MAX, WORK_TIME } from '../www/js/sim.js';
+import { GUARDS, FIT, Sim, SQUAD, alive, chiefCost, N, UNITS, TECH, BUILDINGS, techStat, BOONS, priceOf, salvage, OMENS, LEVELS, crewed, CREWS, WORKS, WORK_KEYS, WORK_MAX, WORK_TIME, TRAPS } from '../www/js/sim.js';
 import { play } from './bot.js';
 
 test('doing nothing loses the keep', () => { const s = play(1, 1, false); assert.equal(s.over?.won, false); });
@@ -92,9 +92,9 @@ test('the numbers in the Academy panel match what happens in a fight', () => {
 });
 test('monsters have beasts and no siege machines; your siege machines are untouched', () => {
   const seen = new Set(); for (let i = 1; i < 8; i++) for (let n = 0; n < 7; n++) { const s = new Sim(i, 4); s.night = n; s.startNight(); for (const q of s.queue) seen.add(q.k); }
-  assert.deepEqual([...seen].sort(), ['acolyte', 'behemoth', 'bones', 'brute', 'ghoul', 'hound', 'lich', 'rider', 'spear']);
+  assert.deepEqual([...seen].sort(), ['acolyte', 'behemoth', 'bones', 'brute', 'ghoul', 'hound', 'lich', 'rider']);
   const f = UNITS.footman; for (const k of ['hound', 'behemoth']) assert.ok(UNITS[k].hp > f.hp && UNITS[k].cd > f.cd && UNITS[k].dmg > f.dmg);
-  assert.ok(UNITS.catapult.dmg === 42 && UNITS.ballista.dmg === 34 && BUILDINGS.workshop.trains.length === 2);
+  assert.ok(UNITS.catapult.dmg === 42 && UNITS.ballista.dmg === 34 && BUILDINGS.workshop.trains.length === 3);
   const wins = (k, n) => { const s = new Sim(4, 1); s.left = 9999; s.phase = 'night'; for (let i = 0; i < n; i++) s.addUnit('footman', 0, 27 + i, 14); const b = s.addUnit(k, -1, 28, 10); for (let i = 0; i < 1200 && s.ents.has(b.id); i++) s.step(); return !s.ents.has(b.id); };
   assert.ok(wins('hound', 2), 'two footmen beat a hound'); assert.ok(wins('behemoth', 4), 'four footmen beat a behemoth');
 });
@@ -458,11 +458,24 @@ test('squads bought for a run are placed before it starts too, and what is not p
   const t = new Sim(3, 1, 'normal', null, true, { troops: 3 }); t.cmd(0, { t: 'place' }); assert.equal([...t.ents.values()].filter(e => e.k === 'footman' || e.k === 'archer').length, 6);
 });
 
-test('the Lich King raises only skeletons, more of them the angrier he is, and never stops for soldiers', () => {
-  const s = new Sim(7, 1, 'normal', null, true); for (const p of s.players) p.gold = 0; s.phase = 'night'; s.night = 7; s.left = 9999; s.queue = [];
-  const l = s.addUnit('lich', -1, 28, 6), y = l.y, seen = new Set(); s.addUnit('footman', 0, 28, 9); let snuffed = 0;
-  for (let i = 0; i < 700; i++) { if (i === 250) l.hp = l.max * 0.3; s.step(); for (const v of s.events) if (v[0] === 'snuff') snuffed++; s.events = []; for (const e of s.ents.values()) if (e.o === -1) seen.add(e.k); }
-  assert.ok(seen.has('spear') && [...seen].every(k => ['bones', 'lich', 'spear'].includes(k)), [...seen].join()); assert.ok(snuffed > 0, 'his cold wave'); assert.ok(l.y > y + 3, 'kept walking');
+test('the Lich King raises nobody but your own dead, one guard for each body near him, and never stops for soldiers', () => {
+  const run = (dead, at) => { const s = new Sim(7, 1, 'normal', null, true); s.phase = 'night'; s.night = 7; s.left = 9999; s.queue = []; const l = s.addUnit('lich', -1, 28, 6), y = l.y, seen = new Set(); let snuffed = 0, raised = 0, rose = new Set();
+    for (let i = 0; i < 700; i++) { if (i === 30) for (let k = 0; k < dead; k++) s.kill(s.addUnit('worker', 0, 26 + k % 5, at + (k % 3))); if (i === 250) l.hp = l.max * 0.3; s.step(); for (const v of s.events) { if (v[0] === 'snuff') snuffed++; if (v[0] === 'rise') rose.add(v[3]); } s.events = []; for (const e of s.ents.values()) if (e.o === -1) { seen.add(e.k); if (e.risen && !e.counted) { e.counted = 1; raised += alive(e); } } }
+    assert.ok(snuffed > 0, 'his cold wave'); assert.ok(l.y > y + 3, 'kept walking'); assert.equal(raised > 0, rose.size > 0); return [raised, [...seen].sort().join(), s.graves.length]; };
+  assert.deepEqual(run(0, 9), [0, 'lich', 0]); const [few, kinds] = run(3, 9), [many] = run(16, 9); assert.equal(few, 3); assert.equal(kinds, 'lich,spear'); assert.ok(many > few * 3, `${few} then ${many}`); assert.equal(run(6, 40)[0], 0, 'bodies far away stay down');
+});
+test('pikemen stop hounds and riders, golems draw monsters, and training is quicker', () => {
+  const hit = k => { const s = new Sim(3, 1); const a = s.addUnit('pike', 0, 10, 10), e = s.addUnit(k, -1, 11, 10), h = e.hp; s.parry = () => false; s.strike(a, e, UNITS.pike); return [h - e.hp, e.slowT > s.time]; };
+  const [hound, held] = hit('hound'), [brute, free] = hit('brute'); assert.ok(held && !free && hound > brute * 1.5, `${hound} and ${brute}`);
+  const s = new Sim(3, 1), g = s.addUnit('ghoul', -1, 10, 10); s.addUnit('footman', 0, 12, 10); const go = s.addUnit('golem', 0, 10, 13); s.good = [...s.ents.values()].filter(e => e.o >= 0); s.bad = [g]; assert.equal([s.acquire(g, 6, s.good)].flat()[0]?.id, go.id);
+  for (const k of ['footman', 'archer', 'knight', 'mage', 'pike']) assert.ok(UNITS[k].time < 7, k);
+});
+test('an engineer mends and lays traps for nothing; laying one yourself costs, is weaker and wears out sooner', () => {
+  const s = new Sim(5, 1, 'normal'), K = s.keep, p = s.players[0], e = s.addUnit('engineer', 0, K.x + 2, K.y + 5); s.left = 90; K.hp -= 200; const h = K.hp, w = p.wood, go = t => { for (let i = 0; i < t * 20; i++) s.step(); };
+  for (const x of s.ents.values()) if (x.k === 'worker') s.ents.delete(x.id); go(6); assert.ok(K.hp > h + 60, 'mends'); K.hp = K.max; go(50); const mine = s.traps.filter(t => t.by === e.id); assert.ok(mine.length > 2 && new Set(mine.map(t => t.k)).size > 1, `${mine.length} traps`); assert.ok(p.wood >= w, 'free');
+  p.gold = p.wood = 100; s.cmd(0, { t: 'trap', k: 'spikes', x: K.x - 4, y: K.y + 1 }); const t = s.traps.at(-1), best = mine.find(t => t.k === 'spikes'); assert.equal(p.wood, 75); assert.ok(!t.by && t.n < TRAPS.spikes.uses && t.pow < 1 && best.pow === 1 && best.n === TRAPS.spikes.uses);
+  const n = s.traps.length; for (const c of [{ k: 'pot', x: K.x - 5, y: K.y }, { k: 'spikes', x: K.x, y: K.y }, { k: 'spikes', x: K.x - 4, y: K.y + 1 }, { k: '__proto__', x: 5, y: 5 }, { k: 'spikes', x: 1.5, y: 5 }, { k: 'spikes', x: -9, y: 5 }]) s.cmd(0, { t: 'trap', ...c }); assert.equal(s.traps.length, n, 'nonsense is refused'); assert.equal(p.wood, 75);
+  go(3); const f = s.addUnit('brute', -1, K.x - 3.5, K.y + 1.5), was = f.hp; s.bad = [f]; s.springTraps(); assert.ok(f.hp < was && t.n === 2, 'springs'); assert.ok(s.snapshot().tr.length === s.traps.length);
 });
 test('the night can only be ended early once every monster is dead', () => {
   const s = new Sim(3, 1); s.phase = 'night'; s.night = 1; s.left = 40; s.queue = []; const g = s.addUnit('ghoul', -1, 28, 4);
