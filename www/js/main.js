@@ -16,7 +16,7 @@ const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"
 const store = { get(k, d) { try { return localStorage.getItem('nw-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nw-' + k, v); } catch { /* private mode */ } }, drop(k) { try { localStorage.removeItem('nw-' + k); } catch { /* private mode */ } } };
 const stage = $('stage'), cv = $('world'), g = cv.getContext('2d'), menu = $('menu'), hud = $('hud'), mini = $('mini').getContext('2d');
 const touch = matchMedia('(pointer: coarse)').matches;
-let W = 0, H = 0, dpr = 1, turned = false, game = null, world = null, cardKey = '', placing = null, rallying = false, ask = '', after = '', razing = null, level = store.get('level', store.get('campaign', '') ? 'normal' : 'beginner');
+let W = 0, H = 0, dpr = 1, turned = false, game = null, world = null, cardKey = '', placing = null, rallying = false, ask = '', after = '', razing = null, arranging = null, level = store.get('level', store.get('campaign', '') ? 'normal' : 'beginner');
 for (const k of Object.keys(sound)) { const v = parseFloat(store.get('vol-' + k, '1')); setLevel(k, v >= 0 && v <= 1 ? v : 1); } if (store.get('sound', '1') === '0' && !store.get('vol-all', '')) setLevel('all', 0); road.load(store); closet.load(store);
 
 // Phones report their new size late, and sometimes in steps, when they are turned. So the game
@@ -52,7 +52,7 @@ setInterval(() => { if (game && !game.still) keepMatch(); }, 15000);
 function comeBack() {
   const d = kept(); let gm = null; try { gm = d && LocalGame.load(d); } catch { /* from a version too different to read */ }
   if (!gm) { store.drop('match'); home(); show('<h2>Sorry</h2><p>That game could not be opened. Your silver and progress are safe.</p><button class="big go" data-a="home">Main menu</button>'); return; }
-  if (gm.mission) road.choose(gm.mission.i); begin(gm, 0); if (d.cam) [world.cam.x, world.cam.y, world.cam.z] = d.cam;
+  if (gm.mission) road.choose(gm.mission.i); begin(gm, 0); if (d.cam) [world.cam.x, world.cam.y, world.cam.z] = d.cam; arrange();
 }
 let onward = null; // what to start once the saved match may go
 function fresh(go) { const d = kept(); if (!d) return go(); onward = go; show(`<h2>Start a new game?</h2><p>You have a saved game: ${esc(d.about)}. A new game takes its place.</p><button class="big go" data-a="comeBack">Return to the keep</button><button class="big" data-a="replace">Start a new game</button><button class="big" data-a="home">Main menu</button>`); }
@@ -142,7 +142,7 @@ const split = n => { const a = Math.round(cuts[0] * n), b = Math.max(a, Math.rou
 let offline = false, casting = null, mode = '', tab = 'base', barKey = '', powKey = '';
 function begin(gm, my) {
   game = gm; const keep = world; world = new World(gm.map, my); if (keep && !keep.still && keep.seed === world.seed) world.cam = keep.cam;
-  me.team = my; redeal(); resetIcons(); placing = null; razing = null; rallying = false; casting = null; mode = ''; tab = 'base'; tut = null; cardKey = barKey = powKey = ''; offline = false; says = []; seenHints = 0; menu.hidden = true; hud.hidden = false; hud.classList.remove('night');
+  me.team = my; redeal(); resetIcons(); placing = null; razing = null; arranging = null; hud.classList.remove('arrange'); rallying = false; casting = null; mode = ''; tab = 'base'; tut = null; cardKey = barKey = powKey = ''; offline = false; says = []; seenHints = 0; menu.hidden = true; hud.hidden = false; hud.classList.remove('night');
   world.cam.z = Math.max(28, Math.min(46, H / 11)); { const h = home0(); if (h) { world.cam.x = h[0]; world.cam.y = h[1] + 1; } }
 }
 const keeps = () => [...world.ents.values()].filter(e => e.k === 'keep').map(e => [e.x + 2, e.y + 2]), home0 = () => game.sim ? [game.sim.keep.x + 2, game.sim.keep.y + 2] : [N / 2, N / 2];
@@ -163,6 +163,18 @@ $('dusk').addEventListener('click', () => {
   sureTill = 0; if (tut) tut.did.add('dusk'); else game?.cmd({ t: 'dusk' });
 });
 // Under the clock: stop time, or run it faster. Orders can be given while it stands still.
+// The preparation stage: before time starts, everything you brought along lies in the tray at the bottom.
+// Tap a card and then the ground, or drag the thing itself. A campaign mission remembers where you put it.
+function arrange() { const s = game?.sim; if (!s?.gifted?.length || s.time > 0) return; hold(true); game.stale = true; arranging = { grab: null, on: null }; hud.classList.add('arrange'); goUp(s.gifted); world.cam.z = Math.max(22, Math.min(30, H / 15)); }
+const goUp = l => l.filter(g => !g.unit).forEach((g, i) => world.rise(g.ids, 0.15 + i * 0.25)); // brick by brick, with no builders
+const brought = w => game.sim.gifted.find(g => g.work === w), boxOf = (g, up = g.up) => { const s = g.unit ? 1 : BUILDINGS[g.kind].size; return up ? [s, s * g.n] : [s * g.n, s]; };
+function grab(x, y) { let best = null, bd = 1.2; for (const g of game.sim.gifted) { const [w, h] = boxOf(g), d = Math.hypot(Math.max(g.x - x, 0, x - g.x - w), Math.max(g.y - 1 - y, 0, y - g.y - h)) - (g.unit ? 0.3 : 0); if (d < bd) { bd = d; best = g; } } return best && { g: best, d: bd, from: [best.x, best.y].join(), dx: x - best.x, dy: y - best.y }; }
+const shift = (g, x, y, up) => { const was = [g.x, g.y, g.up].join(); if (was === [x, y, up].join()) return true; game.cmd({ t: 'shift', w: g.work, x, y, up }); return [g.x, g.y, g.up].join() !== was && !play('tap'); };
+function putAt(g, x, y, up = g.up) { // its middle goes here, or as close as there is room
+  const [w, h] = boxOf(g, up), X = Math.round(x - w / 2), Y = Math.round(y - h / 2), near = []; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) near.push([i, j]); near.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  if (!near.some(([i, j]) => shift(g, X + i, Y + j, up))) { say(g.kind === 'auto' ? 'Goes on gold, trees or elixir' : 'No room there', true); play('no'); return; }
+  if (!g.unit) { world.rise(g.ids); play('built'); }
+}
 function hold(on) { if (!game?.solo) return; game.held = on; if (on) for (const e of world.ents.values()) e.moving = false; }
 $('halt').addEventListener('click', () => { wake(); play('tap'); hold(!game.held); if (game.held) keepMatch(); });
 $('rate').addEventListener('click', () => { wake(); play('tap'); game.speed = SPEEDS[(SPEEDS.indexOf(game.speed) + 1) % SPEEDS.length]; if (game.held) hold(false); });
@@ -209,7 +221,7 @@ function results(o) {
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled || dragged) return; wake(); play('tap'); if (closet.act[b.dataset.a]) { closet.act[b.dataset.a](b.dataset); return wardrobe(); }
   ({ home, free, campaign, shop, boons: () => { resetIcons(); road.leaf(0); boons(); }, raise: () => { if (road.raise(b.dataset.k)) play('built'); boons(); }, leaf: () => { road.leaf(+b.dataset.i); $('kit').scrollTop = 0; menu.querySelector('[data-a=embark]') ? prepare() : boons(); }, higher: () => { road.plan(b.dataset.k, 1); prepare(); }, lower: () => { road.plan(b.dataset.k, -1); prepare(); }, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
-    march: () => fresh(() => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons, built: { ...road.save.built } }), 0); }), gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.leaf(0); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => fresh(() => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); }), comeBack, replace: () => { store.drop('match'); const go = onward; onward = null; go?.(); },
+    march: () => fresh(() => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons, built: { ...road.save.built }, spot: Math.random() * 1e9 | 0, spots: road.save.spots[m.i] }), 0); arrange(); }), gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.leaf(0); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => fresh(() => { const kit = road.payKit(); if (kit) { begin(new LocalGame(level, undefined, null, true, kit), 0); arrange(); } else prepare(); }), comeBack, replace: () => { store.drop('match'); const go = onward; onward = null; go?.(); },
     sounds, unpause: () => (game ? paused() : home()),
     host: () => connect({ j: 'create' }), join: () => { const c = $('cd').value.trim().toUpperCase(); c.length === 4 ? connect({ j: 'join', code: c }) : $('cd').focus(); }, begin: () => game.send({ j: 'start' }) })[b.dataset.a]();
 });
@@ -224,7 +236,7 @@ const boss = () => game?.mission ? game.mission.boss : 'lich';
 const shut = k => !!game?.mission && (game.mission.locked.includes(k) || game.mission.locked.includes(BUILDINGS[k].needs));
 const fronts = s => s.sides.length > 4 ? 'every side' : 'the ' + (s.sides.length === 1 ? SIDES[s.sides[0]] : s.sides.map(d => SIDES[d].split('-').map(w => w[0].toUpperCase()).join('')).join(', '));
 function hint() { // one nudge at a time for a first game
-  const s = world.s; if (tut || placing || casting || s.n > 2 || s.ph === 'night') return '';
+  const s = world.s; if (tut || arranging || placing || casting || s.n > 2 || s.ph === 'night') return '';
   const has = k => mine(e => e.k === k).length;
   if (has('worker') < 7) return mode === 'train' ? 'Tap Collector a few times' : 'Tap Train for more collectors';
   if (!has('hovel')) return 'Tap Build and place a hovel for more room';
@@ -386,6 +398,8 @@ const act = {
   army() { group(army()); }, kind(k) { group(mine(e => e.k === k)); },
   work(k) { workTip = k; }, unwork() { workTip = ''; }, doWork() { if (workTip === 'roof') { const K = roofNow(); if (K) game.cmd({ t: 'guard', id: K.id }); } else game.cmd({ t: 'work', k: workTip }); workTip = ''; },
   menu(m) { workTip = ''; const was = mode; choose([]); razing = null; placing = null; casting = null; world.aim = null; mode = was === m ? '' : m; }, tab(t) { tab = t; },
+  fetch(w) { arranging.on = arranging.on === w ? null : w; const g = arranging.on && brought(w); if (g) { const [a, b] = boxOf(g); world.cam.x = g.x + a / 2; world.cam.y = g.y + b / 2 + 1; } }, turn() { const g = brought('walls'), [w, h] = boxOf(g); putAt(g, g.x + w / 2, g.y + h / 2, g.up ? 0 : 1); },
+  scatter() { game.cmd({ t: 'scatter' }); goUp(game.sim.gifted); play('built'); }, ready() { if (game.mission) road.settled(game.mission.i, game.sim.gifted); arranging = null; hud.classList.remove('arrange'); world.sel = new Set(); cardKey = barKey = '-'; play('built'); hold(false); },
   clear() { choose([]); placing = null; casting = null; world.aim = null; says = []; }, // the X: nothing selected, nothing open
   raze() { if (razing) { razing = null; return; } choose([]); placing = null; casting = null; world.aim = null; razing = { tiles: new Set(), b: new Set() }; },
   razeAll() { razeSum(); if (!razing.tiles.size && !razing.b.size) return; game.cmd({ t: 'raze', tiles: [...razing.tiles], b: [...razing.b] }); razing = { tiles: new Set(), b: new Set() }; play('order'); },
@@ -496,7 +510,13 @@ function rail() {
   const b = $('bar'), el = $('rail'), over = b.scrollWidth - b.clientWidth, on = over > 4; el.hidden = !on; hud.classList.toggle('long', on); if (!on) return;
   const at = Math.max(0, Math.min(1, b.scrollLeft / over)); el.style.setProperty('--w', Math.max(0.16, b.clientWidth / b.scrollWidth)); el.style.setProperty('--at', at);
 }
+const trayName = g => g.kind === 'wall' ? 'Walls and gate' : g.kind === 'auto' ? 'Auto collector' : g.unit ? `${UNITS[g.kind].name}s` : named(g.kind, g.x, g.y).name;
+function tray() { // in the preparation stage: everything you brought along
+  const h = game.sim.gifted.map(g => `<button data-a="fetch" data-k="${g.work}" class="tray ${arranging.on === g.work ? 'on' : ''}" aria-label="${trayName(g)}" style="background-image:url(${icon(g.kind, WORK_KEYS.includes(g.work) && g.work !== 'picks' ? world.s.wk[WORK_KEYS.indexOf(g.work)][0] : 0)})"><span>${g.kind === 'wall' ? 'Walls' : g.kind === 'tower' ? 'Tower' : g.unit ? UNITS[g.kind].short || UNITS[g.kind].name + 's' : BUILDINGS[g.kind].short || BUILDINGS[g.kind].name}</span></button>`).join('');
+  if (h !== barKey && !pressed) { barKey = h; const x = $('bar').scrollLeft; $('bar').innerHTML = h; $('bar').scrollLeft = x; rail(); }
+}
 function bar() { // your whole force along the bottom, one button per kind
+  if (arranging) return tray();
   const all = mine(e => e.u), idle = all.filter(e => e.k === 'worker' && e.idle).length, a = all.filter(e => e.k !== 'worker'), on = l => l.length && l.length === world.sel.size && l.every(e => world.sel.has(e.id));
   const t = (act, k, label, num, cls) => `<button data-a="${act}" data-k="${k}" class="txt ${cls} ${num !== '' ? 'num' : ''}"><span>${label}</span>${num !== '' ? `<b>${num}</b>` : ''}</button>`;
   const busy = world.sel.size || mode || placing || razing || rallying || casting;
@@ -511,7 +531,8 @@ function powers() {
 }
 function card() {
   const p = pl(), poor = d => p[0] < d.cost[0] || p[1] < d.cost[1] || p[10] < (d.cost[2] || 0), sel = selected(), one = sel[0]; let h = '', who = '', n = 4;
-  if (razing) { const r = razeSum(); who = `<b>Demolish</b> ${r.n ? 'You get back' : 'Tap things, or drag over trees and ore'}${r.n ? r.got.some(Boolean) ? costs(r.got, '+') : ' nothing' : ''}`; h = txt('raze', r.n ? 'Cancel' : 'Done') + (r.n ? txt('razeAll', `Destroy ${r.n}`, 'no') : ''); n = r.n ? 2 : 1; }
+  if (arranging) { const g = arranging.on && brought(arranging.on); world.sel = new Set(g ? g.ids : []); who = `<b>Preparation</b> ${g ? `Tap where the ${trayName(g).toLowerCase()} should go.` : 'Tap one below, then tap where it goes. Or drag it.'}`; h = (g?.kind === 'wall' ? txt('turn', 'Turn') : '') + txt('scatter', 'Shuffle') + txt('ready', 'Start', 'yes'); n = g?.kind === 'wall' ? 3 : 2; }
+  else if (razing) { const r = razeSum(); who = `<b>Demolish</b> ${r.n ? 'You get back' : 'Tap things, or drag over trees and ore'}${r.n ? r.got.some(Boolean) ? costs(r.got, '+') : ' nothing' : ''}`; h = txt('raze', r.n ? 'Cancel' : 'Done') + (r.n ? txt('razeAll', `Destroy ${r.n}`, 'no') : ''); n = r.n ? 2 : 1; }
   else if (placing) {
     const d = named(placing.k, ...placing.at[0]), c = placing.at.length, over = placing.at.flatMap(([x, y]) => Array.from({ length: d.size ** 2 }, (_, i) => world.t[(y + Math.floor(i / d.size)) * N + x + i % d.size])), ore = over.filter(k => k === GOLD || k === ELIXIR).length;
     who = about(d, c, ore && d.def ? `<i class="warn">Destroys ${ore} ore</i>` : ''); h = txt('no', 'Cancel', 'no') + txt('yes', c > 1 ? `Build ${c}` : 'Build', 'yes'); n = 2; }
@@ -572,6 +593,7 @@ const fingers = new Map(); let drag = null, pinch = null, stick = null; const ke
 cv.addEventListener('pointerdown', e => {
   if (!game || !world.s || !menu.hidden) return; wake(); cv.setPointerCapture(e.pointerId); const p = at(e);
   if (e.button === 2) { const [x, y] = world.toWorld(...p); placing || casting ? act.no() : order(x, y, pick(x, y)); return; }
+  if (arranging && !fingers.size) arranging.grab = grab(...world.toWorld(...p));
   fingers.set(e.pointerId, p); if (fingers.size === 1) drag = { id: e.pointerId, a: p, b: p, far: false }; else if (fingers.size === 2) { drag = null; const [a, b] = [...fingers.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: world.cam.z, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; }
 });
 cv.addEventListener('pointermove', e => {
@@ -579,11 +601,12 @@ cv.addEventListener('pointermove', e => {
   if (!fingers.has(e.pointerId)) return; const p = at(e); fingers.set(e.pointerId, p);
   if (pinch && fingers.size >= 2) { const [a, b] = [...fingers.values()], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; world.cam.z = Math.max(22, Math.min(80, pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d)); world.cam.x -= (m[0] - pinch.m[0]) / world.cam.z; world.cam.y -= (m[1] - pinch.m[1]) / world.cam.z; pinch.m = m; return; }
   if (!drag || drag.id !== e.pointerId) return; drag.b = p; if (casting) { [world.aim.x, world.aim.y] = world.toWorld(...p); } if (Math.hypot(p[0] - drag.a[0], p[1] - drag.a[1]) > 12) drag.far = true;
+  if (arranging) { const q = arranging.grab; if (!drag.far) return; if (q) { const [x, y] = world.toWorld(...p); arranging.on = q.g.work; shift(q.g, Math.round(x - q.dx), Math.round(y - q.dy), q.g.up); } else { const o = drag.last || drag.a; world.cam.x -= (p[0] - o[0]) / world.cam.z; world.cam.y -= (p[1] - o[1]) / world.cam.z; } drag.last = p; return; }
   if (placing && drag.far) { const w = world.toWorld(...p); if (lineable(placing.k)) dragLine(...world.toWorld(...drag.a), ...w); else centre(...w); }
 });
 function lift(e) {
   if (!fingers.delete(e.pointerId)) return; if (pinch) { if (!fingers.size) pinch = null; return; }
-  const d = drag; drag = null; if (!d || e.type === 'pointercancel' || !game) return; if (!d.far || casting) return tap(...d.b); if (placing) return;
+  const d = drag; drag = null; if (!d || e.type === 'pointercancel' || !game) return; if (arranging) { const q = arranging.grab?.g; if (d.far) { if (q && !q.unit && arranging.grab.from !== [q.x, q.y].join()) { world.rise(q.ids); play('built'); } return; } if (q && (!arranging.on || arranging.grab.d < 0.1)) arranging.on = q.work; else if (arranging.on) putAt(brought(arranging.on), ...world.toWorld(...d.b)); return; } if (!d.far || casting) return tap(...d.b); if (placing) return;
   const [x0, y0] = world.toWorld(Math.min(d.a[0], d.b[0]), Math.min(d.a[1], d.b[1])), [x1, y1] = world.toWorld(Math.max(d.a[0], d.b[0]), Math.max(d.a[1], d.b[1]));
   if (razing) { markBox(x0, y0, x1, y1); return; }
   let l = mine(u => u.u && u.rx > x0 && u.rx < x1 && u.ry > y0 && u.ry - 0.5 < y1); if (l.some(u => u.k !== 'worker')) l = l.filter(u => u.k !== 'worker'); if (l.length) { choose(l); answer(l); }
@@ -596,7 +619,7 @@ sk.addEventListener('pointerdown', e => { e.preventDefault(); wake(); sk.setPoin
 for (const t of ['pointerup', 'pointercancel']) sk.addEventListener(t, () => { stick = null; knob.style.transform = ''; });
 const jump = e => { tut?.did.add('jump'); const m = $('mini'), r = m.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height; [world.cam.x, world.cam.y] = turned ? [fy * N, (1 - fx) * N] : [fx * N, fy * N]; };
 $('mini').addEventListener('pointerdown', e => { e.preventDefault(); $('mini').setPointerCapture(e.pointerId); jump(e); }); $('mini').addEventListener('pointermove', e => { if (e.buttons) jump(e); });
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.key.toLowerCase()); if (!game || !world.s) return; if (e.key === 'Escape') { if (!menu.hidden) { if (game.started || game.solo) { menu.hidden = true; game.paused = false; } } else if (placing || rallying || casting) act.no(); else if (razing) razing = null; else if (mode) mode = ''; else if (world.sel.size) choose([]); else paused(); } if (e.key === 'Enter' && placing) confirmPlace(); if (e.key === ' ' && menu.hidden) { e.preventDefault(); act.army(); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.key.toLowerCase()); if (!game || !world.s) return; if (e.key === 'Escape') { if (!menu.hidden) { if (game.started || game.solo) { menu.hidden = true; game.paused = false; } } else if (placing || rallying || casting) act.no(); else if (razing) razing = null; else if (mode) mode = ''; else if (world.sel.size) choose([]); else paused(); } if (e.key === 'Enter' && placing) confirmPlace(); if (arranging) { if (e.key === 'Enter') act.ready(); return; } if (e.key === ' ' && menu.hidden) { e.preventDefault(); act.army(); } });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const away = () => { if (!game?.solo || game.done) return; if (!tut) hold(true); if (menu.hidden) paused(); else keepMatch(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) away(); }); addEventListener('pagehide', away);
@@ -611,7 +634,7 @@ function frame(now) {
     let x = stick ? stick[0] : 0, y = stick ? stick[1] : 0; if (keys.has('a') || keys.has('arrowleft')) x--; if (keys.has('d') || keys.has('arrowright')) x++; if (keys.has('w') || keys.has('arrowup')) y--; if (keys.has('s') || keys.has('arrowdown')) y++;
     const v = 560 / world.cam.z * dt; world.cam.x += x * v; world.cam.y += y * v;
   }
-  world.ghost = placing; world.raze = razing; world.draw(g, W, H, dpr, now, dt, drag?.far && !placing && !casting ? [...drag.a, ...drag.b] : null);
+  world.ghost = placing; world.raze = razing; world.draw(g, W, H, dpr, now, dt, drag?.far && !placing && !casting && !arranging ? [...drag.a, ...drag.b] : null);
   if (world.still && reel.cut > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = `rgba(8,7,10,${reel.cut})`; g.fillRect(0, 0, cv.width, cv.height); }
   if (game && world.s && !world.still && !hud.hidden) hudTick(now, menu.hidden ? dt : 0);
   { const mid = game && world.s && !world.still; airs(!mid || world.s.ph === 'night', !mid || !(game.paused || game.held || world.s.over) || (!menu.hidden && !!menu.querySelector('.slide'))); }

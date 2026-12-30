@@ -40,7 +40,7 @@ export function raising(g, e, sp, now, kit) {
   let w = e.site; if (!w || w.sp !== sp) { const c = document.createElement('canvas'); c.width = sp.c.width; c.height = sp.c.height; w = e.site = { sp, c, n: 0, at: e.prog / 100, t: now, g: c.getContext('2d') }; const S = c.width / sp.w; w.g.scale(S, S); w.g.translate(sp.ax, sp.ay); }
   // Progress arrives in steps of a hundredth: glide between them. Everything is in place just before the building opens.
   const dt = Math.min(0.1, (now - w.t) / 1000); w.t = now; w.at += Math.max(0, e.prog / 100 - w.at) * Math.min(1, dt * 7);
-  const air = Math.max(1, Math.min(14, U * FLY / BUILDINGS[e.k].time)), far = air * 1.7, f = Math.min(U, w.at / 0.95 * (U + far) - far);
+  const air = Math.max(1, Math.min(e.quick ? 40 : 14, U * FLY / (e.quick || BUILDINGS[e.k].time))), far = air * 1.7, f = Math.min(U, w.at / 0.95 * (U + far) - far);
   while (w.n < n && L[w.n].u <= f) { lay(w.g, L[w.n], L[w.n].x, L[w.n].y); w.n++; }
   const s = e.s, l = e.x + 0.07, r = e.x + s - 0.07, foot = e.y + s - 0.06, topRow = L.slice(0, w.n + 1).findLast(b => !b.whole), level = Math.min(foot - 0.25, e.y + topRow.y + topRow.h), up = level - 0.42;
   g.fillStyle = 'rgba(24,17,14,.5)'; g.beginPath(); g.roundRect(e.x + 0.02, e.y + s * 0.3, s - 0.04, s * 0.7 + 0.04, 0.16); g.fill(); g.fillStyle = '#4b3a2c'; g.beginPath(); g.roundRect(e.x + 0.07, e.y + s * 0.3 + 0.05, s - 0.14, s * 0.7 - 0.07, 0.13); g.fill(); // dug earth

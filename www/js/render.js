@@ -326,11 +326,14 @@ export class World {
     if (e.fl & 8) { const t = (now / 800 + e.ph) % 1, y = e.ry - 1 - t * 0.4; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(e.rx - 0.11, y - 0.035, 0.22, 0.07); g.fillRect(e.rx - 0.035, y - 0.11, 0.07, 0.22); g.globalAlpha = 1; }
   }
   // While an upgrade is on its way, paint its new look, so nothing stutters when it is done.
+  rise(ids, wait = 0) { this.going ||= new Map(); for (const id of ids) this.going.set(id, performance.now() + wait * 1000); }
   ahead(s) { if (!s.wk) return; this.soon ||= {}; for (const k in SHOWN) { const [lv, busy] = s.wk[SHOWN[k]]; if (!busy || k === 'auto' || this.soon[k] > lv) continue; this.soon[k] = lv + 1; warm(this.my, Array.from({ length: k === 'wall' ? 4 : 1 }, (_, v) => () => livePicture(k, this.my, lv + 1, v))); } }
   look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o, this.fort('auto')) : buildingSprite(e.k, e.o, this.fort(e.k), kindOfWall(e)); }
   // How far the base-wide upgrade that shows on this building has come.
   fort(k) { const i = SHOWN[k]; return i == null ? 0 : this.s?.wk?.[i][0] || 0; }
   building(g, e) {
+    // A free building set down in the preparation stage builds itself in a moment. It is only a show: the building is done already.
+    const show = this.going?.get(e.id); if (show != null) { const p = (performance.now() - show) / 1000 / RISE * 100; if (e.showing !== show) { e.showing = show; e.site = null; } if (p >= 100 || e.prog < 100) { this.going.delete(e.id); e.site = null; } else { const kind = this.t[e.y * N + e.x], real = e.prog; e.prog = Math.max(0, p); e.quick = RISE; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o, this.fort('auto')) : kitOf(e.k, e.o, this.fort(e.k), kindOfWall(e))); e.prog = real; e.quick = 0; return; } }
     if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o, this.fort('auto')) : kitOf(e.k, e.o, this.fort(e.k), kindOfWall(e))); return; }
     if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
@@ -555,6 +558,7 @@ let dim = null; // one soft patch of shade, stretched to fit
 function gloom() { if (dim) return dim; const c = dim = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), v = g.createRadialGradient(48, 48, 6, 48, 48, 48); v.addColorStop(0, 'rgba(8,4,16,.62)'); v.addColorStop(0.55, 'rgba(8,4,16,.4)'); v.addColorStop(1, 'rgba(8,4,16,0)'); g.fillStyle = v; g.fillRect(0, 0, 96, 96); return c; }
 const SHOWN = { keep: 0, wall: 1, gate: 1, tower: 2, spire: 2, auto: 3, hut: 4, barracks: 5, hovel: 6 }; // which upgrade shows on which building
 const kindOfWall = e => (e.x * 7 + e.y * 13 + ((e.x * e.y) >> 1)) % 4;
+const RISE = 1.8; // seconds
 const torch = e => e.k === 'wall' && e.prog === 100 && (e.x + e.y) % 3 === 0;
 // Glowing spots on each monster: [x, y, size, colour, is it an eye].
 const RED = '255,62,42', ORANGE = '255,110,50', TEAL = '80,250,205';

@@ -186,3 +186,5 @@ label{font-size:16px;color:var(--dim)}.pair{display:flex;gap:8px}.pair>*{flex:1;
 /* the two pages of upgrades */
 .tabs{display:flex;flex:none}.tabs .flat{padding:0 12px;color:#b9ad95}.tabs .flat+.flat{border-left:0}.tabs .on{background:var(--blood);color:#f3e3b0;border-color:#c08d2c}#stage.mid .full header small,.full.mid header small{display:none}
 #kit .place img{width:64px;height:64px}#kit .place h3{align-self:stretch}#kit .place b small{display:block;margin:2px 0 0;font:400 14px/1.1 inherit;font-family:inherit;color:#dcd1ba}
+/* placing the free buildings before a match */
+#hud.arrange :is(#pace,#dusk,#powers,#clock){display:none!important}#bar .tray{border-color:#c08d2c}

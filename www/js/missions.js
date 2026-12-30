@@ -43,7 +43,7 @@ export const MISSIONS = [
     text: 'Little room by the keep, so build in the clearings around it. Two ways in.' },
   { name: 'Green fire', nights: LONG, peak: 5, from: 1, hard: 0.95, silver: 340, foe: 'acolyte', map: 'valley', passes: [1, 4, 6], sides: [[1], [4, 6], [1, 4, 6]], pool: [['ghoul', 4], ['bones', 1], ['acolyte', 2]],
     text: 'Three mountain passes. Acolytes throw grave fire that no shield can stop.' },
-  { name: 'The long march', nights: LONG, peak: 6, from: 1, hard: 0.6, silver: 360, foe: 'hound', map: 'open', keeps: [[15, 28], [41, 28]], start: { gold: 400, wood: 320 }, sides: [[6], [2], [2, 6], [0, 4], [2, 6], [0, 2, 4, 6]],
+  { name: 'The long march', nights: LONG, peak: 6, from: 1, hard: 0.52, silver: 360, foe: 'hound', map: 'open', keeps: [[15, 28], [41, 28]], start: { gold: 400, wood: 320 }, sides: [[6], [2], [2, 6], [0, 4], [2, 6], [0, 2, 4, 6]],
     text: 'Two keeps, far apart. Lose either one and you lose, so split your army.' },
   { name: 'Bonefields', nights: LONG, peak: 6, from: 1, hard: 1.1, boss: 'behemoth', silver: 400, foe: 'behemoth', map: 'bare', shift: [-11, 11], keeps: [[17, 39]], start: { gold: 300, wood: 400 }, sides: [[0], [2], [0, 2], [1], [0, 1, 2]], pool: [['ghoul', 4], ['bones', 2], ['hound', 2], ['brute', 1, 3], ['behemoth', 1, 4]],
     text: 'Your keep is in a corner of bare land with little wood. Herds of beasts roam here.' },

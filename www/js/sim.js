@@ -120,6 +120,7 @@ export const WORKS = {
   beds:   { silver: 25, name: 'Bunk beds', short: 'Beds', icon: 'hovel', costs: steps(25, 45), add: 2, stat: 'room in every hovel', info: 'More troops fit in each hovel.' },
 }, WORK_KEYS = Object.keys(WORKS);
 // Bought with silver before a game: every building of that kind goes up at this level from the start. `lasting` is the campaign's price.
+export const wallRun = level => 5 + 2 * level; // the gate and its walls together
 export const headStart = (k, level, lasting) => Math.round(WORKS[k].silver * (1 + level / 2) * (lasting ? 4 / 3 : 1) / 5) * 5;
 const SOLID = { keep: 'keep', wall: 'walls', gate: 'walls', tower: 'towers', spire: 'towers' }; // the upgrade that makes each building tougher
 export const ROOF = [[1.5, 0.02], [2.5, 0.02], [0.68, 0.94], [3.32, 0.94]], FIT = 8; // posts, in tiles from the keep's corner; seconds to fit an upgrade
@@ -316,16 +317,17 @@ export class Sim {
     this.keeps = (mission?.keeps || [[N / 2, N / 2]]).map(([x, y]) => this.addBuilding('keep', -2, x - 2, y - 2, true)); this.keep = this.keeps[0];
     this.players.forEach((_, p) => {
       for (let i = 0; i < 4 + 2 * boon.workers; i++) {
-        const k = this.keeps[i % this.keeps.length], u = this.addUnit('worker', p, k.x - 0.6 + i % SPAN * 1.5 + p * 0.3, k.y + 4.6 + p * 0.5 + Math.floor(i / SPAN) * 0.8);
+        const k = this.keep, u = this.addUnit('worker', p, k.x - 0.6 + i % SPAN * 1.5 + p * 0.3, k.y + 4.6 + p * 0.5 + Math.floor(i / SPAN) * 0.8);
         const spot = this.nearTile(u.x, u.y, i % 2 ? TREE : GOLD, 20);
         if (spot >= 0) u.ord = { t: 'gather', i: spot, k: this.t[spot] };
       }
     });
-    for (let i = 0; i < boon.troops; i++) { const k = this.keeps[i % this.keeps.length]; this.addUnit('footman', 0, k.x + 1 + i, k.y - 1.2); this.addUnit('archer', 0, k.x + 1 + i, k.y - 2.4); }
+    const guard = []; for (let i = 0; i < boon.troops; i++) { const k = this.keep; guard.push(['footman' + i, this.addUnit('footman', 0, k.x + 1 + i, k.y - 1.2)], ['archer' + i, this.addUnit('archer', 0, k.x + 1 + i, k.y - 2.4)]); }
     // Buildings that already stand when the mission starts, then the stores it gives you.
     if (this.soft) for (const p of this.players) { p.gold += GENTLE.stores; p.wood += GENTLE.stores; }
     const own = { ...this.players[0] };
     for (const [k, x, y, hp = 1] of mission?.posts || []) { const b = this.addBuilding(k, 0, x, y, true); b.hp = Math.round(b.max * hp); }
+    this.founded(rng(Math.imul((boons?.spot ?? seed) + 1, 0x9e3779b1)), boons?.spots, guard);
     if (mission) for (const [k, n] of [['gold', 220], ['wood', 180], ['elixir', 0]]) this.players[0][k] = own[k] + (mission.start?.[k] ?? n) - n;
     this.tileChanges = []; this.pickSides(); this.countSupply();
   }
@@ -333,6 +335,50 @@ export class Sim {
   addUnit(k, o, x, y) {
     const d = UNITS[k], u = { id: this.nextId++, k, o, x, y, hp: d.hp, max: d.hp, ord: { t: 'idle' }, path: null, cd: 0, load: 0, loadK: 0, ct: 0, think: this.rand() * 0.5, still: 0, act: 0, u: 1 };
     this.ents.set(u.id, u); return u;
+  }
+  // The first level bought for a kind of building also means one of them stands from the start: somewhere by the main keep,
+  // clear of its door, of the roads and of each other, or where the player put it (`spots`: work -> [x, y, turned]).
+  // Walls come as a gate with the same number of pieces on either side, more of them at each level. `gifted` lists them; until time starts they can still be moved.
+  // Squads that come along can be moved too (`unit`).
+  founded(dice, spots, guard) {
+    this.gifted = [];
+    for (const [work, kind] of [['drill', 'barracks'], ['beds', 'hovel'], ['hut', 'hut'], ['walls', 'wall'], ['towers', 'tower'], ['picks', 'auto']]) {
+      if (!this.works[work]) continue; const b = { work, kind, n: kind === 'wall' ? wallRun(this.works.walls) : 1, up: 0, ids: [], under: [], x: 0, y: 0 }, own = spots?.[work];
+      if (own && this.fits(b, own[0], own[1], own[2] ? 1 : 0)) this.putDown(b, own[0], own[1], own[2] ? 1 : 0); else { let at = this.nook(b, dice); while (!at && b.n > 3) { b.n -= 2; at = this.nook(b, dice); } if (!at) continue; this.putDown(b, ...at, 0); } // a shorter wall, if the land has no room
+      this.gifted.push(b);
+    }
+    for (const [work, u] of guard) { const g = { work, kind: u.k, unit: 1, n: 1, up: 0, ids: [u.id], under: [], x: Math.floor(u.x), y: Math.floor(u.y) }, own = spots?.[work]; g.first = [g.x, g.y]; if (own && this.fits(g, own[0], own[1], 0)) this.putDown(g, own[0], own[1], 0); this.gifted.push(g); }
+  }
+  fits(b, x, y, up) { // room for all of it, off the ore, and nobody standing there
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return false; const taken = (i, j) => this.at[j * N + i];
+    if (b.unit) return x > 0 && y > 0 && x < N - 1 && y < N - 1 && !taken(x, y) && [GROUND, ROAD].includes(this.t[y * N + x]) && !this.gifted.some(g => g.unit && g !== b && g.x === x && g.y === y);
+    const s = BUILDINGS[b.kind].size, w = up ? s : s * b.n, h = up ? s * b.n : s;
+    if (b.kind === 'auto') return canPlace('auto', x, y, this.t, taken) && !crowded('auto', x, y, this.t, this.ents.values());
+    if (x < 2 || y < 2 || x + w > N - 2 || y + h > N - 2) return false;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (taken(i, j) || ![GROUND, ROAD, TREE].includes(this.t[j * N + i])) return false;
+    for (const u of this.ents.values()) if (u.u && u.x > x - 0.3 && u.x < x + w + 0.3 && u.y > y - 0.3 && u.y < y + h + 0.3) return false; return true;
+  }
+  nook(b, dice) {
+    const K = this.keep, cx = K.x + 2, cy = K.y + 2, l = [], pick = () => l[Math.floor(dice() * l.length)], s = BUILDINGS[b.kind].size, w = s * b.n, h = s;
+    if (b.kind === 'auto') { for (const reach of [10, 16, 24]) { for (let y = 1; y < N; y++) for (let x = 1; x < N; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= reach && this.fits(b, x, y, 0)) l.push([x, y]); if (l.length) return pick(); } return null; }
+    const clear = (x, y, woods) => { // open ground (in deep woods, where trees can be felled), with a free tile all round
+      if (x - 1 < K.x + 9 && x + w + 1 > K.x - 2 && y - 1 < K.y + 8 && y + h + 1 > K.y - 3) return false; // where your people start
+      for (let j = y - 1; j <= y + h; j++) for (let i = x - 1; i <= x + w; i++) { if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2 || this.at[j * N + i]) return false; if (i >= x && j >= y && i < x + w && j < y + h && this.t[j * N + i] !== GROUND && !(woods && this.t[j * N + i] === TREE)) return false; }
+      return true;
+    };
+    for (const [reach, woods] of [[11], [11, 1], [15, 1]]) { for (let y = Math.floor(cy - reach); y <= cy + reach; y++) for (let x = Math.floor(cx - reach); x <= cx + reach; x++) if (Math.hypot(x + w / 2 - cx, y + h / 2 - cy) <= reach && clear(x, y, woods)) l.push([x, y]); if (l.length) return pick(); }
+    return null;
+  }
+  pickUp(b) { if (b.unit) return; for (const id of b.ids) { const e = this.ents.get(id); for (let j = e.y; j < e.y + e.s; j++) for (let i = e.x; i < e.x + e.s; i++) this.at[j * N + i] = 0; } for (const [i, k, n] of b.under) { this.t[i] = k; this.amt[i] = n; this.tileChanges.push([i, k]); } b.under = []; this.dirty = true; }
+  putDown(b, x, y, up) { // trees make way without paying, and come back if it is moved again
+    if (b.unit) { const u = this.ents.get(b.ids[0]); b.x = x; b.y = y; u.x = x + 0.5; u.y = y + 0.5; return; }
+    const s = BUILDINGS[b.kind].size; b.x = x; b.y = y; b.up = up;
+    for (let n = 0; n < b.n; n++) {
+      const X = x + (up ? 0 : n * s), Y = y + (up ? n * s : 0);
+      if (b.kind !== 'auto') for (let j = Y; j < Y + s; j++) for (let i = X; i < X + s; i++) { const q = j * N + i; if (this.t[q] === TREE) { b.under.push([q, TREE, this.amt[q]]); this.t[q] = GROUND; this.amt[q] = 0; this.tileChanges.push([q, GROUND]); } }
+      const e = this.ents.get(b.ids[n]); if (!e) { b.ids.push(this.addBuilding(b.kind === 'wall' && n === (b.n - 1) / 2 ? 'gate' : b.kind, 0, X, Y, true).id); continue; }
+      e.x = X; e.y = Y; for (let j = Y; j < Y + s; j++) for (let i = X; i < X + s; i++) this.at[j * N + i] = e.id;
+    } this.dirty = true;
   }
   addBuilding(k, o, x, y, done) {
     for (let j = y; j < y + BUILDINGS[k].size; j++) for (let i = x; i < x + BUILDINGS[k].size; i++) if (!BUILDINGS[k].auto) this.breakTile(j * N + i, o);
@@ -1019,6 +1065,11 @@ export class Sim {
         if (!num(c.x) || !num(c.y)) return;
         mine.forEach((u, i) => { const r = 0.92 * Math.sqrt(i), a = i * 2.4; give(u, { t: c.t, x: Math.max(0.5, Math.min(N - 0.5, c.x + Math.cos(a) * r)), y: Math.max(0.5, Math.min(N - 0.5, c.y + Math.sin(a) * r)) }); });
         return;
+      case 'shift': { // moving a free building, before time starts
+        const g = this.time === 0 && this.gifted.find(q => q.work === c.w); if (!g || !Number.isInteger(c.x) || !Number.isInteger(c.y)) return; const old = [g.x, g.y, g.up];
+        this.pickUp(g); const ok = this.fits(g, c.x, c.y, c.up ? 1 : 0); this.putDown(g, ...(ok ? [c.x, c.y, c.up ? 1 : 0] : old)); if (ok) g.own = true; return;
+      }
+      case 'scatter': if (this.time === 0) { for (const g of this.gifted) { this.pickUp(g); g.own = false; } for (const g of this.gifted) { const old = [g.x, g.y, g.up], at = g.unit ? this.fits(g, ...g.first, 0) ? g.first : null : this.nook(g, Math.random); this.putDown(g, ...(at ? [...at, 0] : old)); } } return;
       case 'stop': mine.forEach(u => give(u, { t: 'idle' })); return;
       case 'attack': if (b && b.o === FOE) mine.forEach(u => give(u, UNITS[u.k].heal ? { t: 'amove', x: b.x, y: b.y } : { t: 'attack', id: b.id })); return;
       case 'gather': {

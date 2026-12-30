@@ -360,7 +360,7 @@ test('campaign: later missions bring their giants, and lasting upgrades add to w
   const { MISSIONS, LASTING } = await import('../www/js/missions.js'); assert.deepEqual(Object.keys(LASTING).sort(), Object.keys(BOONS).sort()); for (const k in LASTING) assert.ok(LASTING[k] > BOONS[k].cost);
   const last = MISSIONS.length - 1, s = new Sim(4000 + last * 97, 1, 'normal', MISSIONS[last]); s.night = MISSIONS[last].nights - 1; s.phase = 'day'; s.left = 0.01; s.step(); assert.deepEqual(s.queue.filter(q => q.chief).map(q => q.k).sort(), ['behemoth', 'behemoth', 'lich']);
   const i = MISSIONS.findIndex(m => m.keeps?.length === 3), t = new Sim(4000 + i * 97, 1, 'normal', MISSIONS[i], false, { stores: 1, troops: 3, keep: 1 }); assert.equal(t.players[0].gold, MISSIONS[i].start.gold + 80); assert.ok(t.keeps.length === 3 && t.keeps.every(k => k.max > 1000));
-  for (const k of t.keeps) assert.ok([...t.ents.values()].some(e => e.k === 'footman' && Math.hypot(e.x - k.x - 2, e.y - k.y - 2) < 5), 'a squad at each keep');
+  for (const e of t.ents.values()) if (e.u) assert.ok(Math.hypot(e.x - t.keep.x - 2, e.y - t.keep.y - 2) < 8, 'everyone starts by the main keep');
 });
 
 test('skipping the day starts the night at once, but only when playing alone', () => {
@@ -420,6 +420,38 @@ test('building levels bought with silver: everything goes up at that level, and 
   const a = new Sim(12, 1, 'normal', null, true), b = new Sim(12, 1, 'normal', null, true, { built: { keep: 2, walls: 1, beds: 9, junk: 3 } });
   assert.equal(b.works.beds, WORK_MAX, 'never above the most'); assert.equal(b.works.junk, undefined); assert.equal(b.keep.max, Math.round(a.keep.max * 1.5));
   assert.equal(b.addBuilding('wall', 0, 10, 10, true).max, Math.round(a.addBuilding('wall', 0, 10, 10, true).max * 1.35));
-  for (const s of [a, b]) { s.addBuilding('hovel', 0, 12, 12, true); s.countSupply(); } assert.equal(b.players[0].cap - a.players[0].cap, WORKS.beds.add * WORK_MAX);
+  for (const s of [a, b]) { s.addBuilding('hovel', 0, 12, 12, true); s.countSupply(); } assert.equal(b.players[0].cap - a.players[0].cap, BUILDINGS.hovel.supply + 2 * WORKS.beds.add * WORK_MAX, 'one hovel stood already');
   const P = b.players[0]; P.gold = P.wood = 900; b.cmd(0, { t: 'work', k: 'beds' }); assert.equal(P.gold, 900, 'nothing left to buy');
+});
+
+test('the first level of a building puts one by the main keep, somewhere new each time, on every campaign map', async () => {
+  const { MISSIONS } = await import('../www/js/missions.js'), all = { drill: 1, beds: 2, hut: 1, walls: 1, towers: 1, picks: 1, keep: 1 }, seen = new Set();
+  const list = (s, k) => [...s.ents.values()].filter(e => e.k === k), extra = ['barracks', 'hovel', 'hut', 'gate', 'tower', 'auto'];
+  MISSIONS.forEach((m, i) => { for (let spot = 1; spot <= 6; spot++) {
+    const a = new Sim(4000 + i * 97, 1, 'normal', m, false, {}), b = new Sim(4000 + i * 97, 1, 'normal', m, false, { built: all, spot });
+    for (const k of extra) { assert.equal(list(b, k).length, list(a, k).length + 1, `${m.name}: ${k}`); const e = list(b, k).pop(); assert.ok(e.done && e.hp === e.max && Math.hypot(e.x - b.keep.x - 2, e.y - b.keep.y - 2) < 18, `${m.name}: ${k} is close`); if (!i && k === 'barracks') seen.add(e.x + ',' + e.y); }
+    const w = list(b, 'wall').length - list(a, 'wall').length; assert.ok(w === 6, `${m.name}: ${w} walls`); assert.deepEqual([b.players[0].gold, b.players[0].wood], [a.players[0].gold, a.players[0].wood]);
+    for (const u of b.ents.values()) if (u.u) assert.ok(!b.at[Math.floor(u.y) * N + Math.floor(u.x)], 'nobody starts inside a wall');
+  } });
+  assert.ok(seen.size > 2, 'not always the same spot'); const s = new Sim(3, 1, 'normal', null, true, { built: { beds: 1 } }); assert.equal(list(s, 'hovel').length, 1); assert.equal(list(s, 'barracks').length, 0);
+});
+
+test('free buildings can be moved before time starts, turned, and are remembered; never afterwards, and never for profit', () => {
+  const s = new Sim(3, 1, 'normal', null, true, { built: { beds: 1, walls: 1, hut: 1 }, spot: 5 }), P = s.players[0], g = k => s.gifted.find(q => q.work === k), rich = [P.gold, P.wood, P.elixir], trees = () => [...s.t].filter(k => k === 1).length, n = trees() + s.gifted.reduce((a, q) => a + q.under.length, 0);
+  let tree = -1; for (let i = 0; i < N * N; i++) if (s.t[i] === 1 && s.fits(g('hut'), i % N, Math.floor(i / N), 0)) { tree = i; break; } const X = tree % N, Y = Math.floor(tree / N);
+  s.cmd(0, { t: 'shift', w: 'hut', x: X, y: Y }); assert.deepEqual([g('hut').x, g('hut').y], [X, Y]); assert.ok(g('hut').under.length > 0); assert.equal(s.at[tree], g('hut').ids[0]); assert.deepEqual([P.gold, P.wood, P.elixir], rich);
+  const w = g('walls'), old = [w.x, w.y]; s.cmd(0, { t: 'shift', w: 'walls', x: s.keep.x, y: s.keep.y }); assert.deepEqual([w.x, w.y], old, 'not onto the keep'); s.cmd(0, { t: 'shift', w: 'walls', x: 1.5, y: 'a' }); assert.deepEqual([w.x, w.y], old);
+  let spot = null; for (let y = 3; y < 50 && !spot; y++) for (let x = 3; x < 50 && !spot; x++) if (s.fits(w, x, y, 1)) spot = [x, y]; s.cmd(0, { t: 'shift', w: 'walls', x: spot[0], y: spot[1], up: 1 }); assert.deepEqual(w.ids.map(i => s.ents.get(i).y - spot[1]), [0, 1, 2, 3, 4, 5, 6]); assert.equal(s.ents.get(w.ids[3]).k, 'gate');
+  for (const [lv, n] of [[1, 7], [2, 9], [3, 11]]) assert.equal(new Sim(3, 1, 'normal', null, true, { built: { walls: lv } }).gifted[0].ids.length, n, 'longer at each level');
+  for (const q of s.gifted) for (const id of q.ids) { const e = s.ents.get(id); assert.equal(s.at[e.y * N + e.x], id); } assert.equal([...s.at].filter(Boolean).length, [...s.ents.values()].filter(e => !e.u).reduce((a, e) => a + e.s ** 2, 0), 'nothing left behind');
+  const spots = Object.fromEntries(s.gifted.map(q => [q.work, [q.x, q.y, q.up]])), again = new Sim(3, 1, 'normal', null, true, { built: { beds: 1, walls: 1, hut: 1 }, spot: 99, spots }); assert.deepEqual(again.gifted.map(q => [q.x, q.y, q.up]), s.gifted.map(q => [q.x, q.y, q.up]));
+  s.cmd(0, { t: 'scatter' }); assert.equal(trees() + s.gifted.reduce((a, q) => a + q.under.length, 0), n, 'the trees come back'); assert.ok(s.gifted.every(q => !q.own));
+  s.step(); const at = [g('beds').x, g('beds').y]; s.cmd(0, { t: 'shift', w: 'beds', x: X, y: Y }); assert.deepEqual([g('beds').x, g('beds').y], at); for (let i = 0; i < 40; i++) s.step(); s.snapshot();
+  assert.doesNotThrow(() => new Sim(3, 1, 'normal', null, true, { built: { beds: 1 }, spots: { beds: [-5, 900, 7], hut: 'x' } }));
+});
+
+test('squads bought for a run can be placed before it starts too', () => {
+  const s = new Sim(3, 1, 'normal', null, true, { troops: 2, built: { beds: 1 } }); assert.deepEqual(s.gifted.map(g => g.work), ['beds', 'footman0', 'archer0', 'footman1', 'archer1']);
+  const g = s.gifted[1], u = s.ents.get(g.ids[0]); s.cmd(0, { t: 'shift', w: 'footman0', x: s.keep.x + 1, y: s.keep.y + 1 }); assert.ok(u.y < s.keep.y, 'not inside the keep');
+  s.cmd(0, { t: 'shift', w: 'footman0', x: s.keep.x + 1, y: s.keep.y + 6 }); assert.deepEqual([u.x, u.y], [s.keep.x + 1.5, s.keep.y + 6.5]); s.cmd(0, { t: 'scatter' }); assert.ok(u.y < s.keep.y); for (let i = 0; i < 20; i++) s.step(); s.snapshot();
 });
