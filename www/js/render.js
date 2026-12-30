@@ -17,7 +17,7 @@ import { taller } from './stages.js';
 import { rooftop, lookout, loose } from './rooftop.js';
 import { FORGE } from './art.js';
 import { spellShot, spellBurst } from './gear.js';
-import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, armSprite, handSprite, wheelSprite, shieldSprite, ammoSprite } from './figures.js';
+import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bowAt, PLACE, legs, warm, bodySprite, spineSprite, sigil, frontSprite, wreckSprite, crewSprite, haste, steedSprite, heapSprite, armSprite, handSprite, wheelSprite, shieldSprite, ammoSprite } from './figures.js';
 
 export class World {
   constructor(map, my) {
@@ -82,7 +82,7 @@ export class World {
     if (hp[0] < e.own) e.sting = now; e.own = hp[0];
     for (const m of e.men) { const h = hp[m.i], on = h > 0; if (m.on && !on) { this.drop(m, now, e); m.rx = null; } if (!m.on && on) m.since = now; if (on && h < m.hp) m.sting = now; m.hp = h; m.max = 1; m.on = on; e.up += on; }
   }
-  drop(m, now, of) { if (m.rx == null) return; const fell = this.fell ||= {}; fell[m.k] = (fell[m.k] ?? -1) + 1; this.falling.push({ nth: fell[m.k], k: m.k, o: m.o, id: m.id, ph: m.ph, rx: m.rx, ry: m.ry, vis: (of || m).vis, fell: now + (of ? m.i * 45 : 0), away: Math.sin(m.ph * 5) > 0 ? 1 : -1, sc: of ? small(m.k) : size(m.k) }); }
+  drop(m, now, of) { if (m.rx == null) return; const fell = this.fell ||= {}; fell[m.k] = (fell[m.k] ?? -1) + 1; this.falling.push({ nth: fell[m.k], k: m.k, o: m.o, id: m.id, ph: m.ph, rx: m.rx, ry: m.ry, vis: (of || m).vis, fell: now + (of ? m.i * 45 : 0), away: Math.sin(m.ph * 5) > 0 ? 1 : -1, sc: of ? small(m.k) : size(m.k), man: !!of }); }
   // The troops go ahead and the commander follows. The commander fights from just behind them, and steps up as the last one left.
   march(e, now, dt) {
     const hoof = FIG[e.k].hoof ? 1.45 : 1, push = e.swing && now - e.swing < 900 && UNITS[e.k].range < 2 ? 0.2 : 0;
@@ -119,23 +119,42 @@ export class World {
   }
   frame(m, pose, lit, lead, bad) {
     const key = n => `fr${dress(m.k, m.o, m.id)}|${n}${lit}${lead ? 'A' : ''}${bad || ''}`, have = cache.get(key(pose)), like = m.k + m.o + !!lead; if (have) return have; if (cache.size > 2600) { let n = 900; for (const c of cache.keys()) { if (c.startsWith('fr')) { cache.delete(c); if (!--n) break; } } } // phones are short of memory: let the oldest go
-    if (this.spare <= 0 && this.any[like]) return cache.get(key(0)) || this.any[like]; this.spare--;
-    const f = FIG[m.k], h = f.hoof ? 1 : 0; return this.any[like] = sprite(key(pose), f.big ? 4.4 : h ? 3.4 : UNITS[m.k].boss ? 3.4 : 2.2, f.big ? 3.4 : h || UNITS[m.k].boss ? 2.7 : 2, f.big ? 2.1 : h || UNITS[m.k].boss ? 1.5 : 1, f.big ? 2.7 : h || UNITS[m.k].boss ? 2.2 : 1.6, g => World.prototype.unit.call(lit ? { dark: 1 } : null, g, { ...still(m, pose, f, f.hoof ? 75 : 95), lead, bad }, 1e5), 0, true, 84);
+    if ((this.spare <= 0 || performance.now() > haste.until) && this.any[like]) return cache.get(key(0)) || this.any[like]; this.spare--;
+    const f = FIG[m.k], h = f.hoof ? 1 : 0; const till = haste.until; haste.until = Infinity; try { return this.any[like] = sprite(key(pose), f.big ? 4.4 : h ? 3.4 : UNITS[m.k].boss ? 3.4 : 2.2, f.big ? 3.4 : h || UNITS[m.k].boss ? 2.7 : 2, f.big ? 2.1 : h || UNITS[m.k].boss ? 1.5 : 1, f.big ? 2.7 : h || UNITS[m.k].boss ? 2.2 : 1.6, g => World.prototype.unit.call(lit ? { dark: 1 } : null, g, { ...still(m, pose, f, f.hoof ? 75 : 95), lead, bad }, 1e5), 0, true, 84); } finally { haste.until = till; } // a picture that is kept is made of the right parts
+  }
+  // Dust kicked up by running feet, hooves and wheels. It hangs behind them for a moment.
+  kick(e, now, dt) {
+    const f = FIG[e.k], n = (e.men ? e.up + 1 : 1), l = this.dusts ||= []; e.dust = (e.dust || 0) + dt * UNITS[e.k].speed * e.rush * Math.min(2.6, 0.9 + n * 0.35); if (e.dust < 0.3) return; e.dust = 0; if (l.length > this.murk()) l.shift();
+    const on = e.men?.filter(m => m.on && m.rx != null), m = on?.length && Math.random() < 0.8 ? on[Math.floor(Math.random() * on.length)] : e, vx = e.x - e.px, vy = e.y - e.py, L = Math.hypot(vx, vy) || 1, big = f.big || e.k === 'behemoth' || f.wide ? 2.2 : f.hoof || e.k === 'hound' ? 1.8 : 1.3;
+    l.push({ x: m.rx - vx / L * 0.22 * big + (Math.random() - 0.5) * 0.2, y: m.ry - vy / L * 0.16 + (Math.random() - 0.5) * 0.08, dx: -vx / L * 0.4, t0: now, d: 1100 + Math.random() * 700, big, a: (e.vis ?? 1) * (0.72 + Math.random() * 0.25) });
+  }
+  murk() { return this.pace > 0.042 ? 90 : 280; } // a phone that is struggling gets less dust
+  // A fight churns up thick clouds that hang over it. Some of it is behind the fighters and some, thinner, in front.
+  brawl(e, now, dt) {
+    const f = FIG[e.k], n = e.men ? e.up + 1 : 1, l = this.dusts ||= []; e.churn = (e.churn || 0) + dt * (3 + Math.min(6, n) * 0.8); if (e.churn < 1) return; e.churn = 0; if (l.length > this.murk()) return;
+    const on = e.men?.filter(m => m.on && m.rx != null), m = on?.length ? on[Math.floor(Math.random() * on.length)] : e, a = Math.random() * 6.283, front = Math.random() < 0.45, big = (f.big || f.wide || e.k === 'behemoth' ? 2.6 : f.hoof || e.k === 'hound' ? 2.1 : 1.7) * (0.8 + Math.random() * 0.5);
+    l.push({ x: m.rx + (Math.random() - 0.5) * 0.9, y: m.ry + (front ? 0.18 : -0.05) + (Math.random() - 0.5) * 0.3, dx: Math.cos(a) * 0.6, t0: now, d: 1300 + Math.random() * 1100, big, front, a: (e.vis ?? 1) * (front ? 0.5 : 1) });
+  }
+  dusty(g, now, front = false) {
+    if (!this.dusts?.length) return; if (!front) this.dusts = this.dusts.filter(q => now - q.t0 < q.d); const s = sprite('dustcloud', 2, 1.2, 1, 0.6, c => { for (const [x, y, r, k] of [[-0.45, 0.12, 0.32, 0.5], [0.42, 0.14, 0.34, 0.5], [-0.12, -0.08, 0.38, 0.55], [0.2, -0.14, 0.3, 0.5], [0, 0.18, 0.36, 0.55]]) { const f = c.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(232,216,186,${k})`); f.addColorStop(0.5, `rgba(222,204,172,${k * 0.6})`); f.addColorStop(1, 'rgba(214,194,160,0)'); c.fillStyle = f; c.fillRect(x - r, y - r, r * 2, r * 2); } }, 0, true, 64).c;
+    for (const q of this.dusts) { if (!!q.front !== front) continue; const p = (now - q.t0) / q.d, R = q.big * (0.2 + p * 0.4), x = q.x + q.dx * p; g.globalAlpha = q.a * Math.min(1, p * 7) * (1 - p); g.drawImage(s, x - R * 1.25, q.y - R * 0.75 - p * 0.2 * q.big, R * 2.5, R * 1.5); } g.globalAlpha = 1;
   }
   // The dead. Each one topples over, and is then painted into the ground for the rest of the match, so
   // a thousand of them cost nothing to draw. They are only a picture: nobody walks around them.
   topple(g, now) {
+    let one = 0; // painting them down takes a moment, so one at a time
     this.falling = this.falling.filter(e => {
-      const p = Math.max(0, (now - e.fell) / 340); if (p >= 1) { this.bury(e); return false; }
-      if ((e.vis ?? 1) < 0.15 || UNITS[e.k].cost?.[1] >= 60) return true; g.save(); g.globalAlpha = Math.min(1, e.vis ?? 1); g.translate(e.rx, e.ry); g.scale(e.away * e.sc, e.sc); g.rotate(-1.5 * p * p); for (const f of [bodySprite, shieldSprite, armSprite]) { const s = f(e.k, e.o, e.id); if (s) put(g, s, 0, 0); } g.restore(); return true;
+      const p = Math.max(0, Math.min(1, (now - e.fell) / 340)); if (p >= 1 && !one++) { this.bury(e); return false; }
+      if ((e.vis ?? 1) < 0.15) return true; if (FIG[e.k].wreck) { this.bury(e); return false; } // a machine breaks down where it stands
+      g.save(); g.globalAlpha = Math.min(1, e.vis ?? 1); g.translate(e.rx, e.ry); g.scale(e.away * e.sc, e.sc); g.rotate(-1.5 * p * p); for (const f of [bodySprite, shieldSprite, armSprite]) { const s = f(e.k, e.o, e.id); if (s) put(g, s, 0, 0); } g.restore(); return true;
     });
   }
   bury(e) {
     const i = Math.floor(e.ry) * N + Math.floor(e.rx); if (!(i >= 0 && i < N * N) || (e.stuck ? this.at[i] : this.gore[i] > 5)) return; const full = (e.stuck ? 0 : ++this.gore[i]) > 4, reach = 1.7; // a heap of this many is plenty for one spot
-    // They are painted on sharp sheets of 8 by 8 tiles, made where the fighting is; past 20 sheets, straight onto the ground.
+    // They are painted on sharp sheets of 8 by 8 tiles, made where the fighting is; past 16 sheets, straight onto the ground.
     for (let b = Math.floor((e.ry - reach) / 8); b <= Math.floor((e.ry + reach) / 8); b++) for (let a = Math.floor((e.rx - reach) / 8); a <= Math.floor((e.rx + reach) / 8); a++) {
-      if (a < 0 || b < 0 || a > 6 || b > 6) continue; const key = b * 7 + a; let sheet = this.field.get(key); if (!sheet && this.field.size < 20) { sheet = document.createElement('canvas'); sheet.width = sheet.height = 640; this.field.set(key, sheet); }
-      if (sheet) this.lay(sheet.getContext('2d'), 80, a * 8, b * 8, e, full); else { const g = this.ground.getContext('2d'); g.save(); g.beginPath(); g.rect(a * 384, b * 384, 384, 384); g.clip(); this.lay(g, this.ground.width / N, 0, 0, e, full); g.restore(); }
+      if (a < 0 || b < 0 || a > 6 || b > 6) continue; const key = b * 7 + a; let sheet = this.field.get(key); if (!sheet && this.field.size < 16) { sheet = document.createElement('canvas'); sheet.width = sheet.height = 8 * SHARP; this.field.set(key, sheet); }
+      if (sheet) this.lay(sheet.getContext('2d'), SHARP, a * 8, b * 8, e, full); else { const g = this.ground.getContext('2d'); g.save(); g.beginPath(); g.rect(a * 384, b * 384, 384, 384); g.clip(); this.lay(g, this.ground.width / N, 0, 0, e, full); g.restore(); }
     }
   }
   lay(g, P, ox, oy, e, full) {
@@ -157,26 +176,30 @@ export class World {
       g.globalAlpha = 0.3; g.fillStyle = '#c23a34'; if (e.o >= 0) { g.beginPath(); g.ellipse(-0.06, -0.02, 0.12, 0.035, 0.3, 0, 7); g.fill(); }
     }
     g.globalAlpha = 1; if (full) { g.restore(); this.miniBase = null; return; }
-    const lay = (sprite, x, y, turn, sc = 1, flat = 0.82, dim = 0.36) => { // a piece of the figure, dulled, flat on the ground
-      if (!sprite) return; const cv = this.slab ||= document.createElement('canvas'); cv.width = sprite.c.width; cv.height = sprite.c.height; const h = cv.getContext('2d'); h.drawImage(sprite.c, 0, 0); h.globalCompositeOperation = 'source-atop'; h.fillStyle = `rgba(26,18,20,${dim})`; h.fillRect(0, 0, cv.width, cv.height);
-      g.save(); g.translate(x, y); g.scale(sc, sc * flat); g.rotate(turn); g.drawImage(cv, -sprite.ax, -sprite.ay, sprite.w, sprite.h); g.restore();
-    };
-    const w = e.away, body = bodySprite(e.k, e.o, e.id), arm = armSprite(e.k, e.o, e.id), sh = shieldSprite(e.k, e.o, e.id), way = r();
-    if (machine) { // a wreck: the frame on its side, planks and a loose wheel
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(0, 0, 0.75, 0.24, 0, 0, 7); g.fill(); if (pose === 1) { lay(body, -0.12 * w, -0.02, -0.72 * w, 0.95, 0.8, 0.45); lay(wheelSprite(f.wheels[0][2]), 0.75 * w, 0.2, 0.4, 1.05, 0.5, 0.35); } else if (pose === 2) { lay(body, 0, -0.5, 3.0 * w, 0.95, 0.72, 0.45); lay(wheelSprite(f.wheels[0][2]), -0.8 * w, 0.12, 1, 1.05, 0.5, 0.35); } else lay(body, 0.1 * w, 0.05, 0.42 * w, 0.95, 0.75, 0.45); for (let j = 0; j < 6; j++) { const a = r() * 3, x = (r() - 0.5) * 1.5, y = (r() - 0.3) * 0.6; for (const [c, t] of [['#1c120e', 0.11], ['#6b4a30', 0.065]]) { g.strokeStyle = c; g.lineWidth = t; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 0.36, y + Math.sin(a) * 0.18); g.stroke(); } }
-    } else if (e.k === 'bones') { remains(g, r, pose); lay(arm, w * 0.25, 0.3, -1.3 * w); }
-    else {
-      const { d, deadHorse } = remainsOf(e.k, e.o, e.id), way2 = r() * 6.283; // they lie whichever way they fell
+    // Everything about the dead is first painted on a sheet of its own, then set down once, a little dulled, with a soft shadow round it.
+    const w = e.away, size2 = Math.ceil(P * 5.2), cv = this.slab ||= document.createElement('canvas'); if (cv.width !== size2) cv.width = cv.height = size2; const home = g; g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size2, size2); g.setTransform(P * e.sc, 0, 0, P * e.sc, size2 / 2, size2 / 2); g.lineCap = g.lineJoin = 'round'; g.imageSmoothingQuality = 'high';
+    const settle = (dim, shadow = 0.6) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(30,20,22,${dim})`; g.fillRect(0, 0, size2, size2); g.globalCompositeOperation = 'source-over'; const t = home.getTransform(); home.save(); home.setTransform(1, 0, 0, 1, 0, 0); home.shadowColor = `rgba(8,4,6,${shadow})`; home.shadowBlur = P * 0.07; home.shadowOffsetX = P * 0.02; home.shadowOffsetY = P * 0.035; home.drawImage(cv, t.e - size2 / 2, t.f - size2 / 2); home.restore(); g = home; };
+    const lay = (sprite, x, y, turn, sc = 1, flat = 0.82) => { if (!sprite) return; g.save(); g.translate(x, y); g.scale(sc, sc * flat); g.rotate(turn); g.drawImage(sprite.c, -sprite.ax, -sprite.ay, sprite.w, sprite.h); g.restore(); };
+    const chief = e.o >= 0 && SQUAD[e.k] && !e.man, body = f.wreck ? null : bodySprite(e.k, e.o, e.id, 3, chief), arm = armSprite(e.k, e.o, e.id), sh = shieldSprite(e.k, e.o, e.id, 2), way = r();
+    if (machine) { // still standing where it broke down
+      g.scale(pose === 1 ? -w : w, 1); const planks = (n, x0, y0) => { for (let j = 0; j < n; j++) { const a = r() * 3, x = x0 + (r() - 0.5) * 1.2, y = y0 + (r() - 0.5) * 0.4; for (const [c, t] of [['#1c120e', 0.11], ['#7a573a', 0.065], ['#a37c55', 0.02]]) { g.strokeStyle = c; g.lineWidth = t; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 0.36, y + Math.sin(a) * 0.18); g.stroke(); } } };
+      planks(pose ? 5 : 0, 0, 0.05); lay(wreckSprite(e.k, e.o, e.id), 0, 0.1, [0, 0.17, -0.14][pose], 1, 1); planks(pose * 2, pose === 1 ? 0.5 : -0.4, 0.3);
+      for (const q of [0, 1]) { const v = (e.id + q * 2 + (e.id >> 2)) % 4, dolls = { body: crewSprite(e.o, 'stand', v) }; g.save(); g.translate(q ? -0.62 : -1.05, q ? 0.5 : 0.02); g.scale(0.8, 0.72); g.rotate(r() * 6.283); person(g, r, dolls, { leg: '#3a2a20', skin: '#b98258' }, [0, -0.5], (turn + q) % 3); g.restore(); } // and its crew
+      settle(0.1, 0.75);
+    } else {
+      const d = remainsOf(e.k, e.o, e.id).d || {}, way2 = r() * 6.283; // they lie whichever way they fell
       const at = (x, y, sc, draw, a = way2) => { g.save(); g.translate(x, y); g.scale(w * sc, sc * 0.88); g.rotate(a); draw(); g.restore(); };
-      const flat = pose === 1, lie = flat ? (r() - 0.5) * 0.4 : way2, steed = legs => at(0, 0, 1, () => hulk(g, r, { flat, legs, mid: [0, -0.55], body: () => deadHorse(g), eyes: [[0.6, -0.87, 0.034]], lid: '#8a8070', dry: e.k === 'rider' }), lie);
-      const relic = e.o >= 0 && !f.big && !f.hoof && way > 0.78; // most leave a body; some only what they carried
+      const flat = pose === 1, lie = flat ? (r() - 0.5) * 0.4 : way2, steed = legs => at(0, 0, 1, () => hulk(g, r, { flat, legs, mid: [0, -0.55], body: () => put(g, steedSprite(e.k, e.o, e.id), 0, 0), eyes: [[0.6, -0.87, 0.034]], lid: '#8a8070', dry: 1 }), lie);
+      const relic = e.o >= 0 && !f.big && !f.hoof && !chief && way > 0.82; // most leave a body; some only what they carried
+      const doll = { leg: f.leg || d.leg, skin: d.skin, sleeve: e.k === 'bones' || e.k === 'lich' ? 0 : d.bare ? d.skin : d.metal || shade(d.coat || '#777777', 0.75), robe: d.robe, bare: d.bare, wide: d.wide }, free = e.k !== 'bones' && (['ghoul', 'lich', 'archer'].includes(e.k) || r() < 0.55); // whether the weapon is still in the hand
       if (!relic) {
         if (e.k === 'knight') steed([[-0.36, -0.22, 0.2, 0.34], -0.36, 0.085, '#3f322b', '#1a1412', 0.36]);
         else if (e.k === 'rider') steed([[-0.36, -0.22, 0.2, 0.34], -0.36, 0.06, '#a89f86', '#4a4438', 0.36]);
-        if (f.hoof === 1 || f.hoof === 2) at(-w * 0.12, 0.42, 0.92, () => person(g, r, d, pose), r() * 6.283);
-        else if (e.k === 'hound') at(0, 0, 1, () => hulk(g, r, { flat, legs: [[-0.46, -0.3, 0.2, 0.36], -0.34, 0.1, '#5a5060', '#e6dec6', 0.36], mid: [0, -0.55], body: () => put(g, bodySprite('hound', e.o, e.id, 1), 0, 0), head: () => put(g, armSprite('hound', e.o, e.id), 0, 0), neck: [0.36, -0.62], eyes: [[0.65, -0.74, 0.036]], lid: '#857a88', tongue: [0.76, -0.48] }), lie);
-        else if (e.k === 'behemoth') at(0, 0, 1, () => hulk(g, r, { flat, legs: [[-0.7, -0.46, 0.3, 0.54], -0.5, 0.22, '#5c5452', '#d9d0b8', 0.52], mid: [0, -0.8], body: () => put(g, bodySprite('behemoth', e.o, e.id, 1), 0, 0), head: () => put(g, armSprite('behemoth', e.o, e.id), 0, 0), neck: [0.46, -0.9], eyes: [[0.855, -0.93, 0.062]], lid: '#8a7a5c', tongue: [0.86, -0.52] }), lie);
-        else at(0, 0, e.k === 'lich' ? 2.1 : f.wide ? 1.75 : 1.06, () => person(g, r, d, pose));
+        if (f.hoof === 1 || f.hoof === 2) at(-w * 0.12, 0.44, 0.95, () => person(g, r, { body: top(body, 0.6), clip: [-0.34, 0.2] }, { ...doll, hip: 0.02, neckAt: 0.62 }, [0, -0.36], pose), r() * 6.283); // the rider, thrown clear
+        else if (e.k === 'hound') at(0, 0, 1, () => hulk(g, r, { flat, legs: [[-0.46, -0.3, 0.2, 0.36], -0.34, 0.1, '#5a5060', '#e6dec6', 0.36], mid: [0, -0.55], body: () => put(g, body, 0, 0), head: () => put(g, arm, 0, 0), neck: [0.36, -0.62], eyes: [[0.65, -0.74, 0.036]], lid: '#857a88', tongue: [0.76, -0.48] }), lie);
+        else if (e.k === 'behemoth') at(0, 0, 1, () => hulk(g, r, { flat, legs: [[-0.7, -0.46, 0.3, 0.54], -0.5, 0.22, '#5c5452', '#d9d0b8', 0.52], mid: [0, -0.8], body: () => put(g, body, 0, 0), head: () => put(g, arm, 0, 0), neck: [0.46, -0.9], eyes: [[0.855, -0.93, 0.062]], lid: '#8a7a5c', tongue: [0.86, -0.52] }), lie);
+        else if (e.k === 'bones') { const q = heapSprite((e.id + turn) % 5); at(0, 0.06, 1, () => put(g, q, 0, 0), (r() - 0.5) * 0.5); } // a skeleton falls apart into a heap
+        else at(0, 0, 1.04, () => person(g, r, { body, arm: free ? arm : null }, doll, f.at, pose));
       }
       // what is still sticking out of them: often for monsters, seldom for your own
       const q = rng(e.id * 977 + 13 + turn * 7919), foe = e.o < 0, great = f.big || f.wide || e.k === 'lich' || e.k === 'behemoth';
@@ -186,8 +209,9 @@ export class World {
         for (const [x, y] of P) { const v = q(); lodged(g, q, !foe || v < 0.5 ? 'arrow' : v < 0.68 ? 'spear' : v < 0.8 ? 'javelin' : v < 0.9 ? 'axe' : great ? 'bolt' : 'fork', x, y, (q() - 0.5) * 1.5, d?.dry, !foe); }
       }
       // what they let go of
-      if (e.o >= 0 && (relic || (d.metal || e.k === 'mage' || e.k === 'recruit') && r() < 0.6)) helmet(g, relic ? -w * 0.1 : -w * Math.cos(way2) * 0.76, relic ? 0.05 : -Math.sin(way2) * 0.66, e.k, w); // by the head, where it rolled
-      if (sh) lay(sh, w * (0.35 + r() * 0.2), 0.3, (0.4 + r()) * w); if (arm && !['ghoul', 'hound', 'behemoth'].includes(e.k)) lay(arm, w * (0.15 + r() * 0.35), 0.38, (f.hoof ? 0.2 : 0.8 + r() * 0.9) * -w, 1, 0.82, 0.25);
+      if (relic) helmet(g, -w * 0.1, 0.05, e.k, w);
+      if (sh) lay(sh, w * (0.42 + r() * 0.2), 0.42, (0.4 + r()) * w); if (arm && (relic || !free || f.hoof) && !['ghoul', 'hound', 'behemoth'].includes(e.k)) lay(arm, w * (0.15 + r() * 0.35), 0.42, (f.hoof ? 0.2 : 0.8 + r() * 0.9) * -w);
+      settle(0.2, relic ? 0 : 0.6); // small things on the ground throw no shadow
     }
     g.restore();
   }
@@ -218,6 +242,8 @@ export class World {
     for (const e of this.ents.values()) {
       if (e.u) { const f = Math.min(1.15, (now - e.t0) / 100); e.rx = e.px + (e.x - e.px) * f; e.ry = e.py + (e.y - e.py) * f; if (FIG[e.k].wheels) { const dx = e.rx - (e.lx ?? e.rx), dy = e.ry - (e.ly ?? e.ry), d = Math.hypot(dx, dy); e.roll = (e.roll || 0) + (d < 1 ? d : 0) * (dx * e.face < -Math.abs(dy) ? -1 : 1) / size(e.k); } e.lx = e.rx; e.ly = e.ry; // wheels turn as far as the ground they cover
         const go = Math.min(1.2, Math.hypot(e.x - e.px, e.y - e.py) * 10 / UNITS[e.k].speed); e.rush = (e.rush || 0) + ((e.moving ? go : 0) - (e.rush || 0)) * Math.min(1, dt * 7); e.gait = (e.gait ?? now / 95) + dt * 1000 / (FIG[e.k].hoof ? 75 : e.k === 'ghoul' ? 70 : 95) * (0.4 + 0.6 * e.rush); // legs keep time with the ground, and a runner leans into it
+        if (e.rush > 0.45 && e.k !== 'worker' && !e.door && (e.vis ?? 1) > 0.3 && !(e.ice > 0.3)) this.kick(e, now, dt);
+        if (e.k !== 'worker' && (now - (e.swing || -9e9) < 900 && UNITS[e.k].range < 2 || now - (e.sting ?? e.hurt) < 500) && (e.vis ?? 1) > 0.3 && !(e.ice > 0.3)) this.brawl(e, now, dt);
         if (e.door) { const p = (now - e.door.t0) / 620; if (p >= 1) e.door = null; else { const q = p * p * (3 - 2 * p); e.rx = e.door.x + (e.rx - e.door.x) * q; e.ry = e.door.y + (e.ry - e.door.y) * q; e.moving = true; } } }
       if (e.men) this.march(e, now, dt);
       const s = e.u ? 0 : e.s; if ((e.u ? e.rx : e.x + s) < x0 || (e.u ? e.rx : e.x) > x1 || (e.u ? e.ry : e.y + s) < y0 || (e.u ? e.ry : e.y) > y1 + 2) continue;
@@ -251,8 +277,8 @@ export class World {
     for (const { e } of list) if (e?.u) for (let j = 0; j < 3; j++) for (let i = -1; i < 2; i++) hides.add((Math.floor(e.ry) + j) * N + Math.floor(e.rx) + i);
     if (this.ghost) for (const [x, y] of this.ghost.at) for (let j = 0; j < BUILDINGS[this.ghost.k].size + 2; j++) for (let i = 0; i < BUILDINGS[this.ghost.k].size; i++) hides.add((y + j) * N + x + i);
     list.sort((a, b) => a.y - b.y);
-    this.spare = 3; this.chips = 4; this.crowd = list.reduce((n, o) => n + !!o.e?.men, 0) > 36; for (const o of list) o.m ? this.man(g, o.m, o.of, now) : o.e ? (o.e.u ? this.figure(g, o.e, now) : this.building(g, o.e)) : o.tree !== false && hides.has(o.tree) ? (g.globalAlpha = 0.4, put(g, o.sp, o.x, o.y, o.sc), g.globalAlpha = 1) : put(g, o.sp, o.x, o.y, o.sc);
-    this.effects(g, now);
+    this.pace = (this.pace || 0.017) * 0.97 + Math.min(0.2, (now - (this.lastDraw || now)) / 1000) * 0.03; this.lastDraw = now; this.dusty(g, now); haste.until = performance.now() + 9; this.spare = 3; this.chips = 4; this.crowd = list.reduce((n, o) => n + !!o.e?.men, 0) > 36; for (const o of list) o.m ? this.man(g, o.m, o.of, now) : o.e ? (o.e.u ? this.figure(g, o.e, now) : this.building(g, o.e)) : o.tree !== false && hides.has(o.tree) ? (g.globalAlpha = 0.4, put(g, o.sp, o.x, o.y, o.sc), g.globalAlpha = 1) : put(g, o.sp, o.x, o.y, o.sc);
+    haste.until = Infinity; this.dusty(g, now, true); this.effects(g, now);
     for (const z of this.frozen) { const k = Math.min(1, (now - z.t0) / 500, Math.max(0, z.left / 0.8), Math.max(0, 1 - (now - z.end - 200) / 300)); if (k > 0) snow(g, z.x, z.y, z.rad, k, now); }
     this.lights(g, w, h, Z, ox, oy, dpr);
     this.glints(g, list, Z, ox, oy, now);
@@ -276,8 +302,15 @@ export class World {
     if (this.aim) { const d = SPELLS[this.aim.k], ally = d.side === 'ally'; g.fillStyle = ally ? 'rgba(130,230,140,.18)' : 'rgba(255,90,60,.2)'; g.strokeStyle = ally ? '#a8f0a0' : '#ff8a6a'; g.lineWidth = 0.08; g.setLineDash([0.4, 0.25]); g.beginPath(); g.arc(this.aim.x, this.aim.y, d.r, 0, 7); g.fill(); g.stroke(); g.setLineDash([]); }
     if (boxSel) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = 'rgba(243,227,176,.12)'; g.strokeStyle = '#f3e3b0'; g.lineWidth = 1.5; const [a, b, x, y] = boxSel; g.fillRect(a, b, x - a, y - b); g.strokeRect(a, b, x - a, y - b); }
   }
+  // Two people work every siege machine: they push it along, and lift in the next shot after it fires. They are only part of the picture.
+  crew(g, e, now, near) {
+    const seen = (e.vis ?? 1) * (e.door ? Math.min(1, (now - e.door.t0) / 150) : 1); if (seen < 0.03) return; const q = near ? 1 : 0, v = (e.id + q * 2 + (e.id >> 2)) % 4, since = e.swing ? (now - e.swing) / 1000 : 9, load = near && since > 0.8 && since < 2.4, pose = e.moving ? 'push' : load ? 'load' : 'stand', walk = e.moving ? Math.sin((e.gait || now / 95) + q * 2.4) : 0;
+    g.save(); g.globalAlpha = seen; g.translate(e.rx + e.face * (near ? -0.66 : -0.92), e.ry + (near ? 0.2 : -0.16)); g.scale(e.face * MAN, MAN); g.lineCap = g.lineJoin = 'round'; g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(0, 0, 0.26, 0.12, 0, 0, 7); g.fill();
+    legs(g, 'worker', walk); g.translate(0, -Math.abs(walk) * 0.04 - (load ? Math.sin((since - 0.8) / 1.6 * 3.14) * 0.1 : e.moving ? 0 : Math.sin(now / 600 + e.ph + q) * 0.01)); if (e.moving) g.rotate(0.2); put(g, crewSprite(e.o, pose, v), 0, 0); g.restore(); g.globalAlpha = 1;
+  }
   figure(g, e, now) {
     if (e.cap) return; // no commander any more
+    if (FIG[e.k].wheels && !e.solo) { e.solo = 1; this.crew(g, e, now); this.figure(g, e, now); this.crew(g, e, now, true); e.solo = 0; return; }
     if (e.men && !e.solo) { // drawn at the leader's own spot, with the leader's own wounds
       const { rx, ry, parry, hurt, hp, max } = e; e.rx += e.bx || 0; e.ry += e.by || 0; e.solo = 1; e.hurt = e.sting; e.hp = e.own; e.max = 1; if (e.pby) e.parry = 0; this.figure(g, e, now); Object.assign(e, { rx, ry, parry, hurt, hp, max, solo: 0 }); return; }
     const s = size(e.k), b = alpha(e.k) ? 1.14 : 1; g.save(); g.translate(e.rx, e.ry); g.scale(s * b, s); g.translate(-e.rx, -e.ry); (this.crowd && e.men || e.ice > 0.03 && (e.men || e.o < 0)) && !(now - e.parry < 400) ? this.leader(g, e, now) : this.unit(g, e, now); g.restore(); }
@@ -293,11 +326,10 @@ export class World {
     const chief = team >= 0 && SQUAD[e.k] && !e.man; if (chief) banner(g, e.k, team, e.id, now);
     legs(g, e.k, walk); g.translate(push, -breath - lift);
     const bad = e.man || e.lead ? e.bad || 0 : harm(e); if (bad > 1 && !f.big) g.rotate(0.07); // the badly hurt stoop
-    if ((e.lead || this && !e.man) && SPIKES[e.k]) spines(g, SPIKES[e.k]); // the alpha of a pack. Drawn with the body, so the spines never part from it
+    if ((e.lead || this && !e.man) && SPIKES[e.k]) spines(g, e.k); const boss = team < 0 && (e.lead || this && !e.man) && sigil(e.k, 'behind'); if (boss) put(g, boss, 0, 0); // the alpha of a pack. Drawn with the body, so the spines never part from it
     const wave = glee ? handSprite(e.k, team, e.id) : null, beat = glee ? Math.cos((e.gait ?? now / 95) + e.ph) : 0, up2 = (x, y, turn2) => { g.save(); g.translate(x, y); g.rotate(turn2); put(g, wave, 0, 0); g.restore(); }; if (wave) { up2(-0.13, -0.5, -0.32 + walk * 0.32); up2(0.13, -0.48, 0.62 + beat * 0.24); } // ghouls run with both arms in the air, for the joy of it
-    const torso = bodySprite(e.k, team, e.id, bad, chief && !e.plain); const pin = () => { if (chief && !e.plain) put(g, badge(e.k), ...badgeAt(e.k)); }; put(g, torso, 0, 0);
+    const torso = bodySprite(e.k, team, e.id, bad, chief && !e.plain); const pin = () => { if (chief && !e.plain) put(g, badge(e.k), ...badgeAt(e.k)); }; put(g, torso, 0, 0); if (boss) put(g, sigil(e.k, 'over'), 0, 0);
     const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) put(g, sh, 0, 0); if (!up) pin();
-    if (e.roll) for (const [x, y, r] of f.wheels) { g.save(); g.translate(x, y); g.rotate(e.roll / r); put(g, wheelSprite(r), 0, 0); g.restore(); }
     const [ax, ay] = f.at; g.save(); g.translate(ax, ay); g.rotate(turn + (f.wheels ? Math.sin((e.roll || 0) * 5) * 0.012 : e.moving ? walk * 0.05 : 0)); g.translate(-ax, -ay);
     if (how === 'thrust' || how === 'lance') g.translate(m[3] || 0, 0); else if (how === 'bolt') g.translate(m[3] || 0, 0);
     if (f.bow) { // the string, and the next arrow once it is drawn
@@ -308,6 +340,8 @@ export class World {
     if (e.k === 'mage' || e.k === 'warlock') { const [x, y] = f.tip, R = 0.27 + Math.sin(now / 300 + e.ph) * 0.025; g.globalAlpha = 0.5 * seen; g.drawImage(blob(glow(e.k, team, e.id)), x - R, y - R, R * 2, R * 2); g.globalAlpha = seen; } // the crystal always glows a little
     if (f.tip && a < 0.7) { const [x, y] = f.tip, q = Math.sin(a / 0.7 * 3.14); g.globalAlpha = q; const R = 0.24 + q * 0.3; g.drawImage(blob(glow(e.k, team, e.id)), x - R, y - R, R * 2, R * 2); g.globalAlpha = seen; }
     g.restore();
+    const near = f.front && frontSprite(e.k, team, e.id, bad); if (near) put(g, near, 0, 0);
+    if (e.roll) for (const [x, y, r] of f.wheels) { g.save(); g.translate(x, y); g.rotate(e.roll / r); put(g, wheelSprite(r), 0, 0); g.restore(); }
     if (a < 0.5 && (how === 'swing' || how === 'claw' || how === 'bite')) { // the sweep of the blow
       const q = Math.max(0, (a - 0.2) / 0.3), r = how === 'swing' ? f.wide ? 1.05 : f.hoof ? 0.85 : 0.62 : 0.42; if (q > 0) { g.strokeStyle = `rgba(255,246,222,${0.7 * (1 - q)})`; g.lineWidth = r * 0.16; g.beginPath(); g.arc(ax, ay, r, -1.3, -1.3 + Math.min(1, q * 1.7) * 2); g.stroke(); }
     }
@@ -494,13 +528,8 @@ export class World {
 const put = (g, s, x, y, sc = 1) => g.drawImage(s.c, x - s.ax * sc, y - s.ay * sc, s.w * sc, s.h * sc);
 const GLOW = { 1: '180,90,255', 2: '80,240,200', 3: '130,215,255', 4: '190,160,120', 5: '255,130,50', 6: '120,230,130', 7: '200,215,235' };
 // A skull and a few scattered bones.
-function remains(g, r, pose) { // scattered, a heap, or lying in one piece with the ribs up
-  const sc = pose === 1 ? 0.5 : 1;
-  const bone = (x, y, a, l) => { const dx = Math.cos(a) * l, dy = Math.sin(a) * l * 0.6; for (const [c, w, k] of [['#4a4133', 0.064, 0.041], ['#cfc6ac', 0.05, 0.034]]) { g.strokeStyle = g.fillStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy); g.stroke(); for (const s of [-1, 1]) { g.beginPath(); g.arc(x + s * dx, y + s * dy, k, 0, 7); g.fill(); } } };
-  if (pose === 2) { bone(0.02, 0, 0.1, 0.3); for (let i = 0; i < 5; i++) for (const [c, w] of [['#4a4133', 0.05], ['#cfc6ac', 0.034]]) { const x = -0.2 + i * 0.075, h = 0.14 - Math.abs(i - 1.6) * 0.018; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x, -h); g.quadraticCurveTo(x + 0.08, 0, x, h * 0.9); g.stroke(); } bone(0.42, 0.1, 0.35, 0.13); bone(0.43, -0.1, -0.5, 0.13); bone(-0.12, 0.24, 1, 0.12); bone(-0.1, -0.24, -0.7, 0.12); g.save(); g.translate(-0.4, -0.03); g.rotate(-1.1); skull(g, '#d5ccb2', 0, 0, 0.115, 0, 0.1); g.restore(); return; }
-  for (let j = 0; j < (pose === 1 ? 9 : 5); j++) bone((r() - 0.5) * 0.7 * sc, (r() - 0.4) * 0.42 * sc, r() * 3.14, (0.09 + r() * 0.06) * sc);
-  g.save(); g.translate((r() - 0.5) * 0.3 * sc, pose === 1 ? -0.14 : -0.06); g.rotate((r() - 0.5) * 1.6); skull(g, '#d5ccb2', 0, 0, 0.115, 0, r() * 0.3); g.restore();
-}
+// The part of a picture above a height: the rider without the horse.
+const top = (s, y) => ({ ...s, ay: s.ay - y, low: 0 });
 // What was on their head, lying where it rolled.
 const shadeOf = c => shade(c, 0.6);
 function helmet(g, x, y, k, w) {
@@ -515,15 +544,13 @@ const LAMP = { keep: '255,160,80', hovel: '255,170,90', store: '255,165,80', bar
 const spellLight = e => e.k === 'mage' ? (glow('mage', e.o, e.id) === FIG.mage.glow ? '90,165,255' : glow('mage', e.o, e.id)) : e.k === 'warlock' ? glow('warlock', e.o, e.id) : '';
 // Everyone is a little smaller than drawn. A commander is as tall as the squad and stands out by the banner and a thin gold edge.
 const bounce = k => k === 'ghoul' ? 0.11 : 0.05;
-const MAN = 0.68, alpha = k => !!(SQUAD[k] && UNITS[k].foe), small = k => k === 'ghoul' ? 0.57 : MAN, size = k => SQUAD[k] ? UNITS[k].foe ? ALPHA[k] || 1 : MAN : 0.85;
+const SHARP = 104, MAN = 0.68, alpha = k => !!(SQUAD[k] && UNITS[k].foe), small = k => k === 'ghoul' ? 0.57 : MAN, size = k => SQUAD[k] ? UNITS[k].foe ? ALPHA[k] || 1 : MAN : 0.85;
 const ALPHA = { ghoul: 0.82, rider: 0.92, hound: 0.98 }, SPIKES = { // where each spine grows from the back, top to bottom: x, y, angle. They get longer on the way down.
   ghoul: { from: 0.1, to: 0.34, at: [[-0.05, -0.62, -1.95], [-0.13, -0.59, -2.2], [-0.19, -0.52, -2.5], [-0.215, -0.44, -2.8], [-0.2, -0.35, -3.02], [-0.17, -0.26, -3.2]] },
   bones: { from: 0.09, to: 0.28, at: [[-0.05, -0.6, -2.1], [-0.08, -0.53, -2.35], [-0.09, -0.46, -2.6], [-0.09, -0.39, -2.85], [-0.07, -0.31, -3.05]] },
-  acolyte: { from: 0.1, to: 0.32, at: [[-0.1, -0.64, -2.1], [-0.16, -0.57, -2.35], [-0.18, -0.48, -2.6], [-0.17, -0.38, -2.85], [-0.18, -0.28, -3.05]] },
-  rider: { from: 0.1, to: 0.32, at: [[-0.13, -1.06, -2.1], [-0.17, -0.97, -2.35], [-0.19, -0.88, -2.6], [-0.22, -0.78, -2.8], [-0.25, -0.68, -3.0]] },
   hound: { from: 0.18, to: 0.36, at: [[0.16, -0.78, -1.75], [0.02, -0.71, -1.85], [-0.13, -0.68, -1.95], [-0.28, -0.67, -2.05], [-0.43, -0.64, -2.2]] },
 };
-const spines = (g, { from, to, at }) => { for (const [c, w] of [['#120c10', 0.022], ['#d9cfae', 0], ['rgba(110,84,70,.5)', -1]]) { g.fillStyle = c; at.forEach(([x, y, a], i) => { const L = from + (to - from) * i / (at.length - 1), d = 0.026 + L * 0.085, C = Math.cos(a), S = Math.sin(a); g.beginPath(); if (w < 0) { g.moveTo(x, y); g.lineTo(x + C * L, y + S * L); g.lineTo(x + S * d, y - C * d); } else { g.moveTo(x - S * (d + w), y + C * (d + w)); g.lineTo(x + C * (L + w * 2.4), y + S * (L + w * 2.4)); g.lineTo(x + S * (d + w), y - C * (d + w)); } g.fill(); }); } };
+const spines = (g, k) => put(g, spineSprite(k, SPIKES[k]), 0, 0);
 const still = (m, pose, f, beat) => ({ id: m.id, k: m.k, o: m.o, u: true, man: true, rx: 0, ry: 0, face: 1, hp: 1, max: 1, fl: 0, hurt: -9e9, torch: 1, moving: pose > 0 && pose < 8, ph: pose > 0 && pose < 8 ? (pose - 0.5) / 6 * 6.2832 - 1e5 / beat : -1e5 / beat, swing: pose >= 8 ? 1e5 - (pose - 7.5) / 7 * f.t * 1000 : 0 });
 // A ballista bolt lying along x, from its buried or leading end at 0 back to the feathers.
 const bolt = (g, L, sunk) => { for (const [c, w] of [['#1a1210', 0.11], ['#8a6a42', 0.06], ['#b8935e', 0.02]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(sunk ? 0 : 0.1, 0); g.lineTo(L, 0); g.stroke(); } g.lineWidth = 0.02; g.strokeStyle = '#1a1210'; for (const s of [-1, 1]) { g.fillStyle = '#a8322c'; g.beginPath(); g.moveTo(L * 0.72, 0); g.lineTo(L * 0.8, s * 0.1); g.lineTo(L + 0.04, s * 0.1); g.lineTo(L * 0.96, 0); g.closePath(); g.fill(); g.stroke(); } if (!sunk) { g.fillStyle = '#c3c8ce'; g.beginPath(); g.moveTo(-0.08, 0); g.lineTo(0.14, -0.075); g.lineTo(0.1, 0); g.lineTo(0.14, 0.075); g.closePath(); g.fill(); g.stroke(); } };
