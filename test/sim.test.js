@@ -415,3 +415,11 @@ test('a saved match goes on exactly as if it had never stopped', async () => {
     assert.ok(Math.abs(a.players[0].gold - b.players[0].gold) < 150 && a.night === b.night && a.phase === b.phase && Math.abs(a.ents.size - b.ents.size) < 12, `${a.players[0].gold} ${b.players[0].gold} ${a.ents.size} ${b.ents.size}`);
   }
 });
+
+test('building levels bought with silver: everything goes up at that level, and the match carries on from there', () => {
+  const a = new Sim(12, 1, 'normal', null, true), b = new Sim(12, 1, 'normal', null, true, { built: { keep: 2, walls: 1, beds: 9, junk: 3 } });
+  assert.equal(b.works.beds, WORK_MAX, 'never above the most'); assert.equal(b.works.junk, undefined); assert.equal(b.keep.max, Math.round(a.keep.max * 1.5));
+  assert.equal(b.addBuilding('wall', 0, 10, 10, true).max, Math.round(a.addBuilding('wall', 0, 10, 10, true).max * 1.35));
+  for (const s of [a, b]) { s.addBuilding('hovel', 0, 12, 12, true); s.countSupply(); } assert.equal(b.players[0].cap - a.players[0].cap, WORKS.beds.add * WORK_MAX);
+  const P = b.players[0]; P.gold = P.wood = 900; b.cmd(0, { t: 'work', k: 'beds' }); assert.equal(P.gold, 900, 'nothing left to buy');
+});

@@ -208,8 +208,8 @@ function results(o) {
 }
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled || dragged) return; wake(); play('tap'); if (closet.act[b.dataset.a]) { closet.act[b.dataset.a](b.dataset); return wardrobe(); }
-  ({ home, free, campaign, shop, boons, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
-    march: () => fresh(() => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons }), 0); }), gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => fresh(() => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); }), comeBack, replace: () => { store.drop('match'); const go = onward; onward = null; go?.(); },
+  ({ home, free, campaign, shop, boons: () => { resetIcons(); road.leaf(0); boons(); }, raise: () => { if (road.raise(b.dataset.k)) play('built'); boons(); }, leaf: () => { road.leaf(+b.dataset.i); $('kit').scrollTop = 0; menu.querySelector('[data-a=embark]') ? prepare() : boons(); }, higher: () => { road.plan(b.dataset.k, 1); prepare(); }, lower: () => { road.plan(b.dataset.k, -1); prepare(); }, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
+    march: () => fresh(() => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons, built: { ...road.save.built } }), 0); }), gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.leaf(0); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => fresh(() => { const kit = road.payKit(); if (kit) begin(new LocalGame(level, undefined, null, true, kit), 0); else prepare(); }), comeBack, replace: () => { store.drop('match'); const go = onward; onward = null; go?.(); },
     sounds, unpause: () => (game ? paused() : home()),
     host: () => connect({ j: 'create' }), join: () => { const c = $('cd').value.trim().toUpperCase(); c.length === 4 ? connect({ j: 'join', code: c }) : $('cd').focus(); }, begin: () => game.send({ j: 'start' }) })[b.dataset.a]();
 });
@@ -422,13 +422,16 @@ const act = {
   back() { const us = mineSel(), [x, y] = keeps()[0] || [N / 2, N / 2]; game.cmd({ t: 'move', ids: ids(us), x, y: y + 3.4 }); play('order'); }, stop() { game.cmd({ t: 'stop', ids: ids(mineSel()) }); },
 };
 function group(l) { if (!l.length) return; const same = l.length === world.sel.size && l.every(e => world.sel.has(e.id)); choose(l); if (same) look(l); else answer(l); }
-{ const el = $('rail'), b = $('bar'); let grip = null; // where on the handle the finger is
-  const box = q => toStage(q.getBoundingClientRect()), drag = e => { const r = box(el), w = el.firstChild.offsetWidth; b.scrollLeft = (at(e)[0] - r[0] - grip) / (r[2] - w) * (b.scrollWidth - b.clientWidth); };
-  el.addEventListener('pointerdown', e => { e.preventDefault(); wake(); const h = box(el.firstChild), x = at(e)[0] - h[0]; grip = x >= 0 && x <= h[2] ? x : h[2] / 2; try { el.setPointerCapture(e.pointerId); } catch { /* lifted already */ } drag(e); });
-  el.addEventListener('pointermove', e => { if (grip !== null) drag(e); }); for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { grip = null; });
-  el.addEventListener('keydown', e => { const d = { ArrowRight: 60, ArrowLeft: -60 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); b.scrollLeft += d; } });
-  b.addEventListener('scroll', rail, { passive: true }); new ResizeObserver(rail).observe(b); }
-$('bar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wake(); play('tap'); act[b.dataset.a](b.dataset.k); }); // click, so the bar can still be swiped
+// The bar is swiped with a finger anywhere along it, and glides on when let go. Our own code moves it, because
+// a phone does not scroll the right way when the game is turned on its side.
+{ const b = $('bar'); let from = null, x = 0, speed = 0, last = 0, glide = 0; const go = v => { x = Math.max(0, Math.min(b.scrollWidth - b.clientWidth, v)); b.scrollLeft = x; };
+  b.addEventListener('pointerdown', e => { if (e.button || from) return; cancelAnimationFrame(glide); from = { id: e.pointerId, at: at(e)[0], x: b.scrollLeft }; speed = 0; last = performance.now(); pressed = true; swiped = false; });
+  addEventListener('pointermove', e => { if (e.pointerId !== from?.id) return; const d = at(e)[0] - from.at; if (!swiped) { if (Math.abs(d) < 8 || b.scrollWidth - b.clientWidth < 5) return; swiped = true; from.at += Math.sign(d) * 8; x = b.scrollLeft; try { b.setPointerCapture(e.pointerId); } catch { /* finger already lifted */ } }
+    const was = x, now = performance.now(); go(from.x - (at(e)[0] - from.at)); speed = speed * 0.6 + (x - was) / Math.max(4, now - last) * 0.4; last = now; });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId !== from?.id) return; from = null; setTimeout(() => { pressed = false; }); if (!swiped || performance.now() - last > 80) return; let t0 = performance.now();
+    const step = now => { const dt = Math.min(40, now - t0); t0 = now; go(x + speed * dt); speed *= Math.exp(-dt / 260); if (Math.abs(speed) > 0.02 && !from) glide = requestAnimationFrame(step); }; glide = requestAnimationFrame(step); });
+  b.addEventListener('wheel', e => { b.scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); }, { passive: false }); b.addEventListener('scroll', rail, { passive: true }); new ResizeObserver(rail).observe(b); }
+$('bar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || swiped && e.detail) return; wake(); play('tap'); act[b.dataset.a](b.dataset.k); }); // a swipe is not a tap
 for (const box of [$('card'), $('powers'), $('who')]) {
   box.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); wake(); play('tap'); act[b.dataset.a](b.dataset.k); });
   box.addEventListener('click', e => { if (e.detail === 0) { const b = e.target.closest('button'); if (b) act[b.dataset.a](b.dataset.k); } }); // keyboard
@@ -487,10 +490,11 @@ function buildCard(poor) {
   return Object.entries(BUILDINGS).filter(([k, d]) => k !== 'keep' && !shut(k) && !!(d.def || d.tab) === (tab === 'def')).map(([k]) => [k, named(k, 0, 0)]).map(([k, d]) => btn('build', k, d, poor(d) || (d.needs && !have.has(d.needs)))).join('')
     + (([k, t]) => `<button data-a="tab" data-k="${k}" class="txt tab"><span>${t}</span></button>`)(tab === 'def' ? ['base', 'Back to base'] : ['def', 'Walls, towers']);
 }
-// The slider over the bar. It is there only while the buttons do not all fit.
+let pressed = false, swiped = false; // a finger on the bar, and whether it has moved along it
+// The thin line under the bar shows how far along it is. It is there only while the buttons do not all fit.
 function rail() {
   const b = $('bar'), el = $('rail'), over = b.scrollWidth - b.clientWidth, on = over > 4; el.hidden = !on; hud.classList.toggle('long', on); if (!on) return;
-  const at = Math.max(0, Math.min(1, b.scrollLeft / over)); el.style.setProperty('--w', Math.max(0.16, b.clientWidth / b.scrollWidth)); el.style.setProperty('--at', at); el.setAttribute('aria-valuenow', Math.round(at * 100));
+  const at = Math.max(0, Math.min(1, b.scrollLeft / over)); el.style.setProperty('--w', Math.max(0.16, b.clientWidth / b.scrollWidth)); el.style.setProperty('--at', at);
 }
 function bar() { // your whole force along the bottom, one button per kind
   const all = mine(e => e.u), idle = all.filter(e => e.k === 'worker' && e.idle).length, a = all.filter(e => e.k !== 'worker'), on = l => l.length && l.length === world.sel.size && l.every(e => world.sel.has(e.id));
@@ -498,7 +502,7 @@ function bar() { // your whole force along the bottom, one button per kind
   const busy = world.sel.size || mode || placing || razing || rallying || casting;
   let h = `<button data-a="clear" class="x ${busy ? 'live' : ''}" aria-label="Clear selection and close menus"></button>` + t('menu', 'build', 'Build', '', mode === 'build' ? 'go on' : 'go') + t('menu', 'train', 'Train', '', mode === 'train' ? 'go on' : 'go') + t('menu', 'works', 'Upgrade', '', mode === 'works' ? 'go on' : 'go') + t('raze', '', 'Demolish', '', razing ? 'on' : '') + (idle ? t('idle', '', 'Idle', idle, '') : '') + (a.length ? t('army', '', 'Select all', a.length, on(a) ? 'on' : '') : '');
   for (const k of Object.keys(UNITS)) { const l = all.filter(e => e.k === k); if (l.length) h += `<button data-a="kind" data-k="${k}" class="${l.every(e => world.sel.has(e.id)) ? 'on' : ''}" aria-label="${l.length} ${UNITS[k].name}" style="background-image:url(${icon(k)})"><b>${l.length}</b><span>${UNITS[k].short || UNITS[k].name}</span><u style="width:${Math.ceil(l.reduce((n, e) => n + e.hp, 0) / l.reduce((n, e) => n + e.max, 0) * 20) * 5}%"></u></button>`; }
-  if (h !== barKey) { barKey = h; const x = $('bar').scrollLeft; $('bar').innerHTML = h; $('bar').scrollLeft = x; rail(); }
+  if (h !== barKey && !pressed) { barKey = h; const x = $('bar').scrollLeft; $('bar').innerHTML = h; $('bar').scrollLeft = x; rail(); }
 }
 function powers() {
   const p = pl(); $('manaBox').hidden = !p[7]; set('mana', String(p[6]));
@@ -557,7 +561,7 @@ function hudTick(now, dt) {
   { const can = !night && !!game.solo && !s.over; $('dusk').hidden = !can; $('clock').classList.toggle('can', can); $('dusk').classList.toggle('sure', sure()); set('duskT', sure() ? 'Sure?' : 'Skip'); }
   { const on = !!game.solo && !tut && !s.over; $('pace').hidden = !on; if (on) { $('pace').classList.toggle('held', game.held); set('haltT', game.held ? 'Unpause' : ''); $('halt').setAttribute('aria-label', game.held ? 'Unpause' : 'Pause'); set('rate', game.speed + 'x'); $('rate').classList.toggle('on', game.speed > 1); } }
   set('phase', night ? s.of ? `Night ${s.n} of ${s.of}` : `Night ${s.n}` : s.n ? `Day ${s.n + 1}` : 'Day 1'); $('sun').style.width = Math.min(100, s.left / (night ? NIGHT : s.day || DAY) * 100) + '%';
-  set('threat', offline ? 'Reconnecting' : night ? (s.left ? `Dawn in ${s.left}s` : `Slay the ${boss() === 'lich' ? game.mission?.guard ? 'Lich King and his giants' : 'Lich King' : game.mission?.guard ? 'behemoths' : 'behemoth'}`) : `Nightfall in ${s.left}s, from ${fronts(s)}`);
+  set('threat', offline ? 'Reconnecting' : night ? (s.left ? `Dawn in ${s.left}s` : `Slay the ${boss() === 'lich' ? game.mission?.guard ? 'Lich King and his giants' : 'Lich King' : game.mission?.guard ? 'behemoths' : 'behemoth'}`) : `Night in ${s.left}s, ${fronts(s).replace(/^the /, '')}`);
   set('gold', String(p[0])); set('wood', String(p[1])); set('elixir', String(p[10])); set('men', `${p[2]}/${p[3]}`);
   says = says.filter(x => x.until > now); const h = says.length ? '' : hint(), html = says.map(x => `<p class="${x.bad ? 'bad' : ''}">${esc(x.text)}</p>`).join('') + (h ? `<p class="hint">${h}</p>` : ''); if ($('says').innerHTML !== html) $('says').innerHTML = html;
   mini.clearRect(0, 0, 280, 280); world.mini(mini, 280, now); card(); bar(); powers();

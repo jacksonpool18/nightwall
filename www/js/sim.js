@@ -111,14 +111,16 @@ export const nextCrew = (k, level = 0) => (k === 'keep' ? GUARDS : CREWS[k] || [
 export const WORK_MAX = 3, WORK_TIME = 10;
 const steps = (g, w, e = 0) => [1, 1.5, 2].map(m => [g, w, e].map(v => Math.round(v * m / 5) * 5));
 export const WORKS = {
-  keep:   { name: 'Stronger keep', short: 'Keep', icon: 'keep', costs: steps(50, 50), gain: 0.25, stat: 'keep health', info: 'Thicker stone for your keep.' },
-  walls:  { name: 'Stronger walls', short: 'Walls', icon: 'wall', costs: steps(30, 50), gain: 0.35, stat: 'wall and gate health', info: 'Iron bands, then spikes, steel plates and gold trim, on every wall and gate.' },
-  towers: { name: 'Stronger towers', short: 'Towers', icon: 'tower', costs: steps(50, 40), gain: 0.2, stat: 'tower damage and health', info: 'For every archer and mage tower.' },
-  picks:  { name: 'Sharper picks', short: 'Picks', icon: 'worker', costs: steps(35, 35), gain: 0.2, stat: 'gathering speed', info: 'Collectors and auto collectors work faster.', last: 'Auto collectors never run out from now on, but work at half speed. Collectors:' },
-  hut:    { name: 'Master builders', short: 'Builders', icon: 'hut', costs: steps(25, 40), gain: 0.5, stat: 'repair speed', info: 'Builder huts mend faster. Needs a builder hut.' },
-  drill:  { name: 'Drill yard', short: 'Training', icon: 'barracks', costs: steps(40, 30), gain: 0.2, stat: 'training speed', info: 'Everyone trains faster.' },
-  beds:   { name: 'Bunk beds', short: 'Beds', icon: 'hovel', costs: steps(25, 45), add: 2, stat: 'room in every hovel', info: 'More troops fit in each hovel.' },
+  keep:   { silver: 30, name: 'Stronger keep', short: 'Keep', icon: 'keep', costs: steps(50, 50), gain: 0.25, stat: 'keep health', info: 'Thicker stone for your keep.' },
+  walls:  { silver: 30, name: 'Stronger walls', short: 'Walls', icon: 'wall', costs: steps(30, 50), gain: 0.35, stat: 'wall and gate health', info: 'Iron bands, then spikes, steel plates and gold trim, on every wall and gate.' },
+  towers: { silver: 35, name: 'Stronger towers', short: 'Towers', icon: 'tower', costs: steps(50, 40), gain: 0.2, stat: 'tower damage and health', info: 'For every archer and mage tower.' },
+  picks:  { silver: 30, name: 'Sharper picks', short: 'Picks', icon: 'worker', costs: steps(35, 35), gain: 0.2, stat: 'gathering speed', info: 'Collectors and auto collectors work faster.', last: 'Auto collectors never run out from now on, but work at half speed. Collectors:' },
+  hut:    { silver: 15, name: 'Master builders', short: 'Builders', icon: 'hut', costs: steps(25, 40), gain: 0.5, stat: 'repair speed', info: 'Builder huts mend faster. Needs a builder hut.' },
+  drill:  { silver: 25, name: 'Drill yard', short: 'Training', icon: 'barracks', costs: steps(40, 30), gain: 0.2, stat: 'training speed', info: 'Everyone trains faster.' },
+  beds:   { silver: 25, name: 'Bunk beds', short: 'Beds', icon: 'hovel', costs: steps(25, 45), add: 2, stat: 'room in every hovel', info: 'More troops fit in each hovel.' },
 }, WORK_KEYS = Object.keys(WORKS);
+// Bought with silver before a game: every building of that kind goes up at this level from the start. `lasting` is the campaign's price.
+export const headStart = (k, level, lasting) => Math.round(WORKS[k].silver * (1 + level / 2) * (lasting ? 4 / 3 : 1) / 5) * 5;
 const SOLID = { keep: 'keep', wall: 'walls', gate: 'walls', tower: 'towers', spire: 'towers' }; // the upgrade that makes each building tougher
 export const ROOF = [[1.5, 0.02], [2.5, 0.02], [0.68, 0.94], [3.32, 0.94]], FIT = 8; // posts, in tiles from the keep's corner; seconds to fit an upgrade
 export const GUARDS = [
@@ -301,7 +303,7 @@ export class Sim {
   // `endless` (free play): no last night. The Lich King comes every seventh night, and it goes on until the keep falls.
   constructor(seed, playerCount, level = 'normal', mission = null, endless = false, boons = null) {
     const boon = this.boons = Object.fromEntries(Object.keys(BOONS).map(k => [k, Math.max(0, Math.min(BOONS[k].max, Math.floor(boons?.[k]) || 0))]));
-    this.endless = endless; this.might = 1; this.soft = level === 'beginner'; this.day = DAY * (this.soft ? GENTLE.day : 1); this.gifts = Object.fromEntries(Object.keys(GIFTS).map(k => [k, 0])); this.owed = 0; this.works = Object.fromEntries(WORK_KEYS.map(k => [k, 0])); this.jobs = {}; this.omen = mission?.omen || null;
+    this.endless = endless; this.might = 1; this.soft = level === 'beginner'; this.day = DAY * (this.soft ? GENTLE.day : 1); this.gifts = Object.fromEntries(Object.keys(GIFTS).map(k => [k, 0])); this.owed = 0; this.works = Object.fromEntries(WORK_KEYS.map(k => [k, Math.max(0, Math.min(WORK_MAX, Math.floor(boons?.built?.[k]) || 0))])); this.jobs = {}; this.omen = mission?.omen || null;
     this.hard = mission?.hard ? mission.hard * (this.soft ? GENTLE.foes : 1) : LEVELS[level] || 1; this.nights = mission?.nights || NIGHTS; this.from = mission?.from || 0; this.boss = mission ? mission.boss : 'lich'; this.locked = new Set(mission?.locked);
     this.seed = seed; this.rand = rng(seed ^ 0x5bd1e995);
     const m = makeMap(seed); if (mission?.map) shapeMap(m, mission, seed); this.t = m.t; this.amt = m.amt; this.plan = mission; if (endless || mission) this.veins = [...m.t].flatMap((k, i) => isResource(k) ? [[i, k, m.amt[i]]] : []);

@@ -1,5 +1,5 @@
 // The campaign: the missions along the Grave Road, silver, and the buildings it unlocks.
-import { BUILDINGS, UNITS, BOONS, GIFTS, NIGHTS, rng } from './sim.js';
+import { BUILDINGS, UNITS, BOONS, GIFTS, NIGHTS, WORKS, WORK_KEYS, WORK_MAX, headStart, rng } from './sim.js';
 import { World } from './render.js';
 import { buildingSprite, treeSprite, rockSprite, decalSprite, DECALS, icon } from './art.js';
 
@@ -7,11 +7,11 @@ import { ODDS, PRIZE, SHOP, MISSIONS, REPLAY, LASTING, SHUFFLE, nightly, worth, 
 export { ODDS, PRIZE, SHOP, MISSIONS, LASTING };
 
 // --- what the player has earned, kept on this device ---------------------------
-export const save = { silver: 0, done: 0, owned: [], best: {}, tally: Object.fromEntries(Object.keys(PRIZE).map(l => [l, [0, 0]])), boons: {}, gentle: false };
+export const save = { silver: 0, done: 0, owned: [], best: {}, tally: Object.fromEntries(Object.keys(PRIZE).map(l => [l, [0, 0]])), boons: {}, built: {}, gentle: false };
 let keepIt = () => {};
 export function load(store) {
   keepIt = () => store.set('campaign', JSON.stringify(save));
-  try { const s = JSON.parse(store.get('campaign', '{}')); save.silver = Math.max(0, Math.floor(+s.silver) || 0); save.gentle = s.gentle === true; save.done = Math.max(0, Math.min(MISSIONS.length, Math.floor(+s.done) || 0)); save.owned = Object.keys(SHOP).filter(k => s.owned?.includes?.(k)); for (const k in BOONS) save.boons[k] = Math.max(0, Math.min(BOONS[k].max, Math.floor(+s.boons?.[k]) || 0)); for (const l in PRIZE) { const [n, w] = Array.isArray(s.tally?.[l]) ? s.tally[l].map(v => Math.max(0, Math.floor(+v) || 0)) : [0, 0]; save.tally[l] = [n || 0, Math.min(n || 0, w || 0)]; } for (const l in PRIZE) save.best[l] = Math.max(0, Math.floor(+s.best?.[l]) || 0); } catch { /* start afresh */ }
+  try { const s = JSON.parse(store.get('campaign', '{}')); save.silver = Math.max(0, Math.floor(+s.silver) || 0); save.gentle = s.gentle === true; save.done = Math.max(0, Math.min(MISSIONS.length, Math.floor(+s.done) || 0)); save.owned = Object.keys(SHOP).filter(k => s.owned?.includes?.(k)); for (const k in BOONS) save.boons[k] = Math.max(0, Math.min(BOONS[k].max, Math.floor(+s.boons?.[k]) || 0)); for (const k of WORK_KEYS) save.built[k] = Math.max(0, Math.min(WORK_MAX, Math.floor(+s.built?.[k]) || 0)); for (const l in PRIZE) { const [n, w] = Array.isArray(s.tally?.[l]) ? s.tally[l].map(v => Math.max(0, Math.floor(+v) || 0)) : [0, 0]; save.tally[l] = [n || 0, Math.min(n || 0, w || 0)]; } for (const l in PRIZE) save.best[l] = Math.max(0, Math.floor(+s.best?.[l]) || 0); } catch { /* start afresh */ }
 }
 export const mission = i => ({ ...MISSIONS[i], i, omen: omenFor(i), locked: Object.keys(SHOP).filter(k => !save.owned.includes(k)) });
 export const prize = i => i < save.done ? Math.round(worth(i) * REPLAY) : worth(i);
@@ -29,7 +29,8 @@ export function spend(n) { if (save.silver < n) return false; save.silver -= n; 
 export function refund(n) { save.silver += n; keepIt(); }
 export function buy(k) { if (!(k in SHOP) || save.owned.includes(k) || save.silver < SHOP[k]) return false; save.silver -= SHOP[k]; save.owned.push(k); keepIt(); return true; }
 export function train(k) { const v = save.boons[k] || 0; if (!(k in LASTING) || v >= BOONS[k].max || !spend(LASTING[k])) return false; save.boons[k] = v + 1; keepIt(); return true; }
-export const canTrain = () => Object.keys(LASTING).some(k => (save.boons[k] || 0) < BOONS[k].max && save.silver >= LASTING[k]);
+export function raise(k) { const v = save.built[k] || 0; if (!WORKS[k] || v >= WORK_MAX || !spend(headStart(k, v, true))) return false; save.built[k] = v + 1; keepIt(); return true; }
+export const canTrain = () => WORK_KEYS.some(k => (save.built[k] || 0) < WORK_MAX && save.silver >= headStart(k, save.built[k] || 0, true)) || Object.keys(LASTING).some(k => (save.boons[k] || 0) < BOONS[k].max && save.silver >= LASTING[k]);
 export const canBuy = () => Object.keys(SHOP).some(k => !save.owned.includes(k) && save.silver >= SHOP[k]);
 
 // --- screens -------------------------------------------------------------------
@@ -69,19 +70,28 @@ export function paintRoad(cv, H, dpr) {
   const fog = g.createLinearGradient(pts[Math.min(save.done + 1, MISSIONS.length)][0] + 40, 0, pts[Math.min(save.done + 1, MISSIONS.length)][0] + 420, 0); if (save.done < MISSIONS.length - 1) { fog.addColorStop(0, 'rgba(14,12,22,0)'); fog.addColorStop(1, 'rgba(14,12,22,.5)'); g.fillStyle = fog; g.fillRect(0, 0, W, H); }
 }
 // What to take into a free play run. Nothing is paid until the run begins. It always opens empty, so nobody spends silver by accident.
-export const kit = {};
-const price = () => Object.keys(BOONS).reduce((n, k) => n + BOONS[k].cost * (kit[k] || 0), 0);
-export function emptyKit() { for (const k in BOONS) kit[k] = 0; }
+export const kit = {}, yard = {}; // supplies, and the level each kind of building goes up at
+let page = 0;
+export function leaf(i) { page = i; }
+const tabs = () => `<div class="tabs" role="tablist">${['Supplies', 'Buildings'].map((n, i) => `<button class="flat ${page === i ? 'on' : ''}" role="tab" aria-selected="${page === i}" data-a="leaf" data-i="${i}">${n}</button>`).join('')}</div>`;
+const pips = (v, n) => `<span aria-label="${v} of ${n}">${Array.from({ length: n }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span>`;
+const PLACES = { keep: 'Keep', walls: 'Walls and gates', towers: 'Archer and mage towers', picks: 'Auto collectors', hut: 'Builder huts', drill: 'Barracks', beds: 'Hovels' };
+// One kind of building: how it looks at the level chosen, and what that level gives.
+const place = (k, v, foot) => { const d = WORKS[k], n = Math.max(1, v), gain = d.add ? `+${d.add * n}` : `+${Math.round(d.gain * n * 100)}%`;
+  return `<div class="place ${v ? 'own' : ''}"><h3><img src="${icon(d.icon === 'worker' ? 'auto' : d.icon, v)}" alt=""><b>${PLACES[k]}<small>${v ? `Level ${v}` : 'Plain'}</small></b></h3><p>${v ? '' : 'Level 1: '}${gain} ${d.stat}${k === 'picks' && v === WORK_MAX ? '. Auto collectors never run out, but work at half speed' : ''}</p><div class="count">${foot}</div></div>`; };
+const price = () => Object.keys(BOONS).reduce((n, k) => n + BOONS[k].cost * (kit[k] || 0), 0) + WORK_KEYS.reduce((n, k) => { for (let i = 0; i < (yard[k] || 0); i++) n += headStart(k, i); return n; }, 0);
+export function emptyKit() { for (const k in BOONS) kit[k] = 0; for (const k of WORK_KEYS) yard[k] = 0; }
+export function plan(k, by) { const v = yard[k] || 0; if (!WORKS[k] || v + by < 0 || v + by > WORK_MAX || by > 0 && price() + headStart(k, v) > save.silver) return false; yard[k] = v + by; return true; }
 export function pack(k, by) { const v = (kit[k] || 0) + by; if (!BOONS[k] || v < 0 || v > BOONS[k].max || by > 0 && price() + BOONS[k].cost > save.silver) return false; kit[k] = v; return true; }
-export function payKit() { const n = price(); if (n && !spend(n)) return null; return { ...kit }; }
+export function payKit() { const n = price(); if (n && !spend(n)) return null; return { ...kit, built: { ...yard } }; }
 export function prepare() {
-  const n = price(), left = save.silver - n, any = Object.values(kit).some(Boolean);
-  return `<header><button class="flat" data-a="free">Back</button><h2>Prepare <small>These upgrades last for one run</small></h2><span class="silver" title="Silver left"><em></em>${left}</span></header><div class="scroll" id="kit"><div class="goods">${Object.entries(BOONS).map(([k, d]) => {
+  const n = price(), left = save.silver - n, any = n > 0;
+  return `<header><button class="flat" data-a="free">Back</button><h2>Prepare <small>Lasts for one run</small></h2>${tabs()}<span class="silver" title="Silver left"><em></em>${left}</span></header><div class="scroll" id="kit"><div class="goods">${page ? WORK_KEYS.map(k => { const v = yard[k] || 0, cost = v < WORK_MAX ? headStart(k, v) : 0; return place(k, v, `<button data-a="lower" data-k="${k}" aria-label="Lower: ${PLACES[k]}" ${v ? '' : 'disabled'}>-</button><div>${pips(v, WORK_MAX)}<span class="silver ${cost > left ? 'dear' : ''}">${cost ? `<em></em>${cost}` : 'Full'}</span></div><button data-a="higher" data-k="${k}" aria-label="Raise: ${PLACES[k]}" ${!cost || cost > left ? 'disabled' : ''}>+</button>`); }).join('') : Object.entries(BOONS).map(([k, d]) => {
     const v = kit[k] || 0; return `<div class="${v ? 'own' : ''}"><h3><img src="${icon(d.icon)}" alt=""><b>${d.name}</b></h3><p>${d.each}</p><div class="count"><button data-a="less" data-k="${k}" aria-label="Less: ${d.name}" ${v ? '' : 'disabled'}>-</button><div><span aria-label="${v} of ${d.max}">${Array.from({ length: d.max }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span><span class="silver ${v < d.max && d.cost > left ? 'dear' : ''}"><em></em>${d.cost}</span></div><button data-a="more" data-k="${k}" aria-label="More: ${d.name}" ${v >= d.max || d.cost > left ? 'disabled' : ''}>+</button></div></div>`; }).join('')}</div></div><footer>${any ? '<button class="big" data-a="empty">Clear</button>' : ''}<button class="big go" data-a="embark">${n ? `Start for&nbsp;<span class="silver"><em></em>${n}</span>` : 'Start without upgrades'}</button></footer>`;
 }
 // The lasting upgrades, bought one level at a time. They count in every mission from then on.
 export function boons() {
-  return `<header><button class="flat" data-a="campaign">Back</button><h2>Upgrades <small>Yours for the whole campaign</small></h2>${purse()}</header><div class="scroll" id="kit"><div class="goods">${Object.entries(BOONS).map(([k, d]) => {
+  return `<header><button class="flat" data-a="campaign">Back</button><h2>Upgrades <small>For the whole campaign</small></h2>${tabs()}${purse()}</header><div class="scroll" id="kit"><div class="goods">${page ? WORK_KEYS.map(k => { const v = save.built[k] || 0, cost = v < WORK_MAX ? headStart(k, v, true) : 0; return place(k, v, pips(v, WORK_MAX) + (cost ? `<button class="wide" data-a="raise" data-k="${k}" aria-label="Raise ${PLACES[k]} to level ${v + 1}" ${cost > save.silver ? 'disabled' : ''}><span class="silver"><em></em>${cost}</span></button>` : '<em class="full-up">Full</em>')); }).join('') : Object.entries(BOONS).map(([k, d]) => {
     const v = save.boons[k] || 0, cost = LASTING[k], full = v >= d.max, poor = cost > save.silver;
     return `<div class="${v ? 'own' : ''}"><h3><img src="${icon(d.icon)}" alt=""><b>${d.name}</b></h3><p>${d.each}${k === 'potions' || k === 'bombs' ? ', every mission' : ''}</p><div class="count"><span aria-label="${v} of ${d.max}">${Array.from({ length: d.max }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span>${full ? '<em class="full-up">Full</em>' : `<button class="wide" data-a="train" data-k="${k}" aria-label="Buy ${d.name}" ${poor ? 'disabled' : ''}><span class="silver"><em></em>${cost}</span></button>`}</div></div>`; }).join('')}</div></div>`;
 }

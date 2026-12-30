@@ -82,7 +82,7 @@ export class World {
     if (hp[0] < e.own) e.sting = now; e.own = hp[0];
     for (const m of e.men) { const h = hp[m.i], on = h > 0; if (m.on && !on) { this.drop(m, now, e); m.rx = null; } if (!m.on && on) m.since = now; if (on && h < m.hp) m.sting = now; m.hp = h; m.max = 1; m.on = on; e.up += on; }
   }
-  drop(m, now, of) { if (m.rx == null) return; this.falling.push({ k: m.k, o: m.o, id: m.id, ph: m.ph, rx: m.rx, ry: m.ry, vis: (of || m).vis, fell: now + (of ? m.i * 45 : 0), away: Math.sin(m.ph * 5) > 0 ? 1 : -1, sc: of ? small(m.k) : size(m.k) }); }
+  drop(m, now, of) { if (m.rx == null) return; const fell = this.fell ||= {}; fell[m.k] = (fell[m.k] ?? -1) + 1; this.falling.push({ nth: fell[m.k], k: m.k, o: m.o, id: m.id, ph: m.ph, rx: m.rx, ry: m.ry, vis: (of || m).vis, fell: now + (of ? m.i * 45 : 0), away: Math.sin(m.ph * 5) > 0 ? 1 : -1, sc: of ? small(m.k) : size(m.k) }); }
   // The troops go ahead and the commander follows. The commander fights from just behind them, and steps up as the last one left.
   march(e, now, dt) {
     const hoof = FIG[e.k].hoof ? 1.45 : 1, push = e.swing && now - e.swing < 900 && UNITS[e.k].range < 2 ? 0.2 : 0;
@@ -147,7 +147,7 @@ export class World {
         for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#5a4833' : '#4a3a2a'; g.beginPath(); g.ellipse(-0.27 + i * 0.067, 0.1 + r() * 0.04, 0.05, 0.028, 0, 0, 7); g.fill(); }
       } else { for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = r() * 0.16; g.fillStyle = i % 2 ? '#4a3a2a' : '#5a4833'; g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.6, 0.045, 0.028, a, 0, 7); g.fill(); } g.rotate(Math.atan2(-0.55 + Math.sin(e.a) * 0.3, -Math.cos(e.a))); bolt(g, 0.72, true); }
       g.restore(); return; }
-    const f = FIG[e.k], r = rng(e.id * 131 + 7), machine = e.k === 'catapult' || e.k === 'ballista', bony = e.k === 'bones' || e.k === 'lich' || e.k === 'rider', size = f.big ? 1.7 : f.hoof || f.wide ? 1.3 : 1;
+    const turn = e.nth || 0, pose = turn % 3, f = FIG[e.k], r = rng(e.id * 131 + 7 + turn * 7919), machine = e.k === 'catapult' || e.k === 'ballista', bony = e.k === 'bones' || e.k === 'lich' || e.k === 'rider', size = f.big ? 1.7 : f.hoof || f.wide ? 1.3 : 1;
     g.save(); g.setTransform(P * e.sc, 0, 0, P * e.sc, (e.rx - ox) * P, (e.ry - oy) * P); g.lineCap = g.lineJoin = 'round';
     if (!machine) { // blood: a pool, then drops thrown the way they fell
       const c = e.o >= 0 ? '#701516' : { ghoul: '#33381c', acolyte: '#1f3a34', bones: '#4a4438', lich: '#16463d', rider: '#4a4438' }[e.k] || '#430f16', n = bony ? 7 : 16; g.fillStyle = c;
@@ -163,23 +163,23 @@ export class World {
     };
     const w = e.away, body = bodySprite(e.k, e.o, e.id), arm = armSprite(e.k, e.o, e.id), sh = shieldSprite(e.k, e.o, e.id), way = r();
     if (machine) { // a wreck: the frame on its side, planks and a loose wheel
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(0, 0, 0.75, 0.24, 0, 0, 7); g.fill(); lay(body, 0.1 * w, 0.05, 0.42 * w, 0.95, 0.75, 0.45); for (let j = 0; j < 6; j++) { const a = r() * 3, x = (r() - 0.5) * 1.5, y = (r() - 0.3) * 0.6; for (const [c, t] of [['#1c120e', 0.11], ['#6b4a30', 0.065]]) { g.strokeStyle = c; g.lineWidth = t; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 0.36, y + Math.sin(a) * 0.18); g.stroke(); } }
-    } else if (e.k === 'bones') { remains(g, r); lay(arm, w * 0.25, 0.3, -1.3 * w); }
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(0, 0, 0.75, 0.24, 0, 0, 7); g.fill(); if (pose === 1) { lay(body, -0.12 * w, -0.02, -0.72 * w, 0.95, 0.8, 0.45); lay(wheelSprite(f.wheels[0][2]), 0.75 * w, 0.2, 0.4, 1.05, 0.5, 0.35); } else if (pose === 2) { lay(body, 0, -0.5, 3.0 * w, 0.95, 0.72, 0.45); lay(wheelSprite(f.wheels[0][2]), -0.8 * w, 0.12, 1, 1.05, 0.5, 0.35); } else lay(body, 0.1 * w, 0.05, 0.42 * w, 0.95, 0.75, 0.45); for (let j = 0; j < 6; j++) { const a = r() * 3, x = (r() - 0.5) * 1.5, y = (r() - 0.3) * 0.6; for (const [c, t] of [['#1c120e', 0.11], ['#6b4a30', 0.065]]) { g.strokeStyle = c; g.lineWidth = t; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 0.36, y + Math.sin(a) * 0.18); g.stroke(); } }
+    } else if (e.k === 'bones') { remains(g, r, pose); lay(arm, w * 0.25, 0.3, -1.3 * w); }
     else {
       const { d, deadHorse } = remainsOf(e.k, e.o, e.id), way2 = r() * 6.283; // they lie whichever way they fell
       const at = (x, y, sc, draw, a = way2) => { g.save(); g.translate(x, y); g.scale(w * sc, sc * 0.88); g.rotate(a); draw(); g.restore(); };
-      const steed = legs => at(0, 0, 1, () => hulk(g, r, { legs, mid: [0, -0.55], body: () => deadHorse(g), eyes: [[0.6, -0.87, 0.034]], lid: '#8a8070', dry: e.k === 'rider' }));
+      const flat = pose === 1, lie = flat ? (r() - 0.5) * 0.4 : way2, steed = legs => at(0, 0, 1, () => hulk(g, r, { flat, legs, mid: [0, -0.55], body: () => deadHorse(g), eyes: [[0.6, -0.87, 0.034]], lid: '#8a8070', dry: e.k === 'rider' }), lie);
       const relic = e.o >= 0 && !f.big && !f.hoof && way > 0.78; // most leave a body; some only what they carried
       if (!relic) {
         if (e.k === 'knight') steed([[-0.36, -0.22, 0.2, 0.34], -0.36, 0.085, '#3f322b', '#1a1412', 0.36]);
         else if (e.k === 'rider') steed([[-0.36, -0.22, 0.2, 0.34], -0.36, 0.06, '#a89f86', '#4a4438', 0.36]);
-        if (f.hoof === 1 || f.hoof === 2) at(-w * 0.12, 0.42, 0.92, () => person(g, r, d), r() * 6.283);
-        else if (e.k === 'hound') at(0, 0, 1, () => hulk(g, r, { legs: [[-0.46, -0.3, 0.2, 0.36], -0.34, 0.1, '#5a5060', '#e6dec6', 0.36], mid: [0, -0.55], body: () => put(g, bodySprite('hound', e.o, e.id, 1), 0, 0), head: () => put(g, armSprite('hound', e.o, e.id), 0, 0), neck: [0.36, -0.62], eyes: [[0.65, -0.74, 0.036]], lid: '#857a88', tongue: [0.76, -0.48] }));
-        else if (e.k === 'behemoth') at(0, 0, 1, () => hulk(g, r, { legs: [[-0.7, -0.46, 0.3, 0.54], -0.5, 0.22, '#5c5452', '#d9d0b8', 0.52], mid: [0, -0.8], body: () => put(g, bodySprite('behemoth', e.o, e.id, 1), 0, 0), head: () => put(g, armSprite('behemoth', e.o, e.id), 0, 0), neck: [0.46, -0.9], eyes: [[0.855, -0.93, 0.062]], lid: '#8a7a5c', tongue: [0.86, -0.52] }));
-        else at(0, 0, e.k === 'lich' ? 2.1 : f.wide ? 1.75 : 1.06, () => person(g, r, d));
+        if (f.hoof === 1 || f.hoof === 2) at(-w * 0.12, 0.42, 0.92, () => person(g, r, d, pose), r() * 6.283);
+        else if (e.k === 'hound') at(0, 0, 1, () => hulk(g, r, { flat, legs: [[-0.46, -0.3, 0.2, 0.36], -0.34, 0.1, '#5a5060', '#e6dec6', 0.36], mid: [0, -0.55], body: () => put(g, bodySprite('hound', e.o, e.id, 1), 0, 0), head: () => put(g, armSprite('hound', e.o, e.id), 0, 0), neck: [0.36, -0.62], eyes: [[0.65, -0.74, 0.036]], lid: '#857a88', tongue: [0.76, -0.48] }), lie);
+        else if (e.k === 'behemoth') at(0, 0, 1, () => hulk(g, r, { flat, legs: [[-0.7, -0.46, 0.3, 0.54], -0.5, 0.22, '#5c5452', '#d9d0b8', 0.52], mid: [0, -0.8], body: () => put(g, bodySprite('behemoth', e.o, e.id, 1), 0, 0), head: () => put(g, armSprite('behemoth', e.o, e.id), 0, 0), neck: [0.46, -0.9], eyes: [[0.855, -0.93, 0.062]], lid: '#8a7a5c', tongue: [0.86, -0.52] }), lie);
+        else at(0, 0, e.k === 'lich' ? 2.1 : f.wide ? 1.75 : 1.06, () => person(g, r, d, pose));
       }
       // what is still sticking out of them: often for monsters, seldom for your own
-      const q = rng(e.id * 977 + 13), foe = e.o < 0, great = f.big || f.wide || e.k === 'lich' || e.k === 'behemoth';
+      const q = rng(e.id * 977 + 13 + turn * 7919), foe = e.o < 0, great = f.big || f.wide || e.k === 'lich' || e.k === 'behemoth';
       if (!relic && q() < (foe ? great ? 0.9 : f.hoof || e.k === 'hound' ? 0.65 : 0.42 : 0.14)) {
         const n = !foe ? 1 : great ? 3 + Math.floor(q() * 3) : 1 + Math.floor(q() * (f.hoof || e.k === 'hound' ? 3 : 2)), reach = great ? 0.42 : f.hoof || e.k === 'hound' ? 0.26 : 0.13, P = [];
         for (let i = 0; i < n; i++) P.push([(q() - 0.5) * 2 * reach, (q() - 0.5) * reach]); P.sort((a, b) => a[1] - b[1]);
@@ -491,10 +491,12 @@ export class World {
 const put = (g, s, x, y, sc = 1) => g.drawImage(s.c, x - s.ax * sc, y - s.ay * sc, s.w * sc, s.h * sc);
 const GLOW = { 1: '180,90,255', 2: '80,240,200', 3: '130,215,255', 4: '190,160,120', 5: '255,130,50', 6: '120,230,130', 7: '200,215,235' };
 // A skull and a few scattered bones.
-function remains(g, r, sc = 1) {
+function remains(g, r, pose) { // scattered, a heap, or lying in one piece with the ribs up
+  const sc = pose === 1 ? 0.5 : 1;
   const bone = (x, y, a, l) => { const dx = Math.cos(a) * l, dy = Math.sin(a) * l * 0.6; for (const [c, w, k] of [['#4a4133', 0.064, 0.041], ['#cfc6ac', 0.05, 0.034]]) { g.strokeStyle = g.fillStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy); g.stroke(); for (const s of [-1, 1]) { g.beginPath(); g.arc(x + s * dx, y + s * dy, k, 0, 7); g.fill(); } } };
-  for (let j = 0; j < 5; j++) bone((r() - 0.5) * 0.7 * sc, (r() - 0.4) * 0.42 * sc, r() * 3.14, (0.09 + r() * 0.06) * sc);
-  g.save(); g.translate((r() - 0.5) * 0.3, -0.06); g.rotate((r() - 0.5) * 1.6); skull(g, '#d5ccb2', 0, 0, 0.115, 0, r() * 0.3); g.restore();
+  if (pose === 2) { bone(0.02, 0, 0.1, 0.3); for (let i = 0; i < 5; i++) for (const [c, w] of [['#4a4133', 0.05], ['#cfc6ac', 0.034]]) { const x = -0.2 + i * 0.075, h = 0.14 - Math.abs(i - 1.6) * 0.018; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x, -h); g.quadraticCurveTo(x + 0.08, 0, x, h * 0.9); g.stroke(); } bone(0.42, 0.1, 0.35, 0.13); bone(0.43, -0.1, -0.5, 0.13); bone(-0.12, 0.24, 1, 0.12); bone(-0.1, -0.24, -0.7, 0.12); g.save(); g.translate(-0.4, -0.03); g.rotate(-1.1); skull(g, '#d5ccb2', 0, 0, 0.115, 0, 0.1); g.restore(); return; }
+  for (let j = 0; j < (pose === 1 ? 9 : 5); j++) bone((r() - 0.5) * 0.7 * sc, (r() - 0.4) * 0.42 * sc, r() * 3.14, (0.09 + r() * 0.06) * sc);
+  g.save(); g.translate((r() - 0.5) * 0.3 * sc, pose === 1 ? -0.14 : -0.06); g.rotate((r() - 0.5) * 1.6); skull(g, '#d5ccb2', 0, 0, 0.115, 0, r() * 0.3); g.restore();
 }
 // What was on their head, lying where it rolled.
 const shadeOf = c => shade(c, 0.6);
