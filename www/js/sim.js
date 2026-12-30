@@ -322,12 +322,11 @@ export class Sim {
         if (spot >= 0) u.ord = { t: 'gather', i: spot, k: this.t[spot] };
       }
     });
-    const guard = []; for (let i = 0; i < boon.troops; i++) { const k = this.keep; guard.push(['footman' + i, this.addUnit('footman', 0, k.x + 1 + i, k.y - 1.2)], ['archer' + i, this.addUnit('archer', 0, k.x + 1 + i, k.y - 2.4)]); }
     // Buildings that already stand when the mission starts, then the stores it gives you.
     if (this.soft) for (const p of this.players) { p.gold += GENTLE.stores; p.wood += GENTLE.stores; }
     const own = { ...this.players[0] };
     for (const [k, x, y, hp = 1] of mission?.posts || []) { const b = this.addBuilding(k, 0, x, y, true); b.hp = Math.round(b.max * hp); }
-    this.founded(rng(Math.imul((boons?.spot ?? seed) + 1, 0x9e3779b1)), boons?.spots, guard);
+    this.founded(boons?.spot ?? seed, boons?.spots, boon.troops);
     if (mission) for (const [k, n] of [['gold', 220], ['wood', 180], ['elixir', 0]]) this.players[0][k] = own[k] + (mission.start?.[k] ?? n) - n;
     this.tileChanges = []; this.pickSides(); this.countSupply();
   }
@@ -340,18 +339,23 @@ export class Sim {
   // clear of its door, of the roads and of each other, or where the player put it (`spots`: work -> [x, y, turned]).
   // Walls come as a gate with the same number of pieces on either side, more of them at each level. `gifted` lists them; until time starts they can still be moved.
   // Squads that come along can be moved too (`unit`).
-  founded(dice, spots, guard) {
-    this.gifted = [];
-    for (const [work, kind] of [['drill', 'barracks'], ['beds', 'hovel'], ['hut', 'hut'], ['walls', 'wall'], ['towers', 'tower'], ['picks', 'auto']]) {
-      if (!this.works[work]) continue; const b = { work, kind, n: kind === 'wall' ? wallRun(this.works.walls) : 1, up: 0, ids: [], under: [], x: 0, y: 0 }, own = spots?.[work];
-      if (own && this.fits(b, own[0], own[1], own[2] ? 1 : 0)) this.putDown(b, own[0], own[1], own[2] ? 1 : 0); else { let at = this.nook(b, dice); while (!at && b.n > 3) { b.n -= 2; at = this.nook(b, dice); } if (!at) continue; this.putDown(b, ...at, 0); } // a shorter wall, if the land has no room
-      this.gifted.push(b);
+  // None of it stands yet (`out`): you place it before time starts, and what is not placed by then stays behind.
+  founded(spot, spots, troops) {
+    this.spot = spot; this.gifted = [];
+    const add = (work, kind, n, unit) => { const last = spots?.[work]; this.gifted.push({ work, kind, unit, n, full: n, up: 0, ids: [], under: [], x: 0, y: 0, out: true, last: Array.isArray(last) ? last : null }); };
+    for (const [work, kind] of [['drill', 'barracks'], ['beds', 'hovel'], ['hut', 'hut'], ['walls', 'wall'], ['towers', 'tower'], ['picks', 'auto']]) if (this.works[work]) add(work, kind, kind === 'wall' ? wallRun(this.works.walls) : 1, 0);
+    for (let i = 0; i < troops; i++) { add('footman' + i, 'footman', 1, 1); add('archer' + i, 'archer', 1, 1); }
+  }
+  placeRest() { // everything still waiting: where it stood last time, or else somewhere near the main keep
+    const dice = rng(Math.imul(++this.spot, 0x9e3779b1));
+    for (const g of this.gifted) if (g.out) {
+      const l = g.last; if (l && this.fits(g, l[0], l[1], l[2] ? 1 : 0)) { this.putDown(g, l[0], l[1], l[2] ? 1 : 0); g.own = true; continue; }
+      let at = this.nook(g, dice); while (!at && g.n > 3) { g.n -= 2; at = this.nook(g, dice); } if (at) this.putDown(g, ...at, 0); // a shorter wall, if the land has no room
     }
-    for (const [work, u] of guard) { const g = { work, kind: u.k, unit: 1, n: 1, up: 0, ids: [u.id], under: [], x: Math.floor(u.x), y: Math.floor(u.y) }, own = spots?.[work]; g.first = [g.x, g.y]; if (own && this.fits(g, own[0], own[1], 0)) this.putDown(g, own[0], own[1], 0); this.gifted.push(g); }
   }
   fits(b, x, y, up) { // room for all of it, off the ore, and nobody standing there
     if (!Number.isInteger(x) || !Number.isInteger(y)) return false; const taken = (i, j) => this.at[j * N + i];
-    if (b.unit) return x > 0 && y > 0 && x < N - 1 && y < N - 1 && !taken(x, y) && [GROUND, ROAD].includes(this.t[y * N + x]) && !this.gifted.some(g => g.unit && g !== b && g.x === x && g.y === y);
+    if (b.unit) return x > 0 && y > 0 && x < N - 1 && y < N - 1 && !taken(x, y) && [GROUND, ROAD].includes(this.t[y * N + x]) && !this.gifted.some(g => g.unit && !g.out && g !== b && g.x === x && g.y === y);
     const s = BUILDINGS[b.kind].size, w = up ? s : s * b.n, h = up ? s * b.n : s;
     if (b.kind === 'auto') return canPlace('auto', x, y, this.t, taken) && !crowded('auto', x, y, this.t, this.ents.values());
     if (x < 2 || y < 2 || x + w > N - 2 || y + h > N - 2) return false;
@@ -359,6 +363,7 @@ export class Sim {
     for (const u of this.ents.values()) if (u.u && u.x > x - 0.3 && u.x < x + w + 0.3 && u.y > y - 0.3 && u.y < y + h + 0.3) return false; return true;
   }
   nook(b, dice) {
+    if (b.unit) { let best = null, bd = 99; const X = this.keep.x + 2, Y = this.keep.y - 2; for (let y = Y - 8; y <= Y + 14; y++) for (let x = X - 9; x <= X + 9; x++) { const d = Math.hypot(x - X, y - Y); if (d < bd && this.fits(b, x, y, 0)) { bd = d; best = [x, y]; } } return best; }
     const K = this.keep, cx = K.x + 2, cy = K.y + 2, l = [], pick = () => l[Math.floor(dice() * l.length)], s = BUILDINGS[b.kind].size, w = s * b.n, h = s;
     if (b.kind === 'auto') { for (const reach of [10, 16, 24]) { for (let y = 1; y < N; y++) for (let x = 1; x < N; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= reach && this.fits(b, x, y, 0)) l.push([x, y]); if (l.length) return pick(); } return null; }
     const clear = (x, y, woods) => { // open ground (in deep woods, where trees can be felled), with a free tile all round
@@ -371,7 +376,8 @@ export class Sim {
   }
   pickUp(b) { if (b.unit) return; for (const id of b.ids) { const e = this.ents.get(id); for (let j = e.y; j < e.y + e.s; j++) for (let i = e.x; i < e.x + e.s; i++) this.at[j * N + i] = 0; } for (const [i, k, n] of b.under) { this.t[i] = k; this.amt[i] = n; this.tileChanges.push([i, k]); } b.under = []; this.dirty = true; }
   putDown(b, x, y, up) { // trees make way without paying, and come back if it is moved again
-    if (b.unit) { const u = this.ents.get(b.ids[0]); b.x = x; b.y = y; u.x = x + 0.5; u.y = y + 0.5; return; }
+    b.out = false;
+    if (b.unit) { const u = this.ents.get(b.ids[0]) || this.addUnit(b.kind, 0, x, y); b.ids = [u.id]; b.x = x; b.y = y; u.x = x + 0.5; u.y = y + 0.5; return; }
     const s = BUILDINGS[b.kind].size; b.x = x; b.y = y; b.up = up;
     for (let n = 0; n < b.n; n++) {
       const X = x + (up ? 0 : n * s), Y = y + (up ? n * s : 0);
@@ -963,6 +969,7 @@ export class Sim {
 
   step() {
     if (this.over) return;
+    if (this.time === 0) this.gifted = this.gifted.filter(g => !g.out);
     const dt = DT; this.time += dt; this.left -= dt; for (const k in this.jobs) if ((this.jobs[k] -= dt) <= 0) this.finishWork(k);
     this.good = []; this.bad = [];
     for (const e of this.ents.values()) (e.o === FOE ? this.bad : this.good).push(e);
@@ -1066,10 +1073,11 @@ export class Sim {
         mine.forEach((u, i) => { const r = 0.92 * Math.sqrt(i), a = i * 2.4; give(u, { t: c.t, x: Math.max(0.5, Math.min(N - 0.5, c.x + Math.cos(a) * r)), y: Math.max(0.5, Math.min(N - 0.5, c.y + Math.sin(a) * r)) }); });
         return;
       case 'shift': { // moving a free building, before time starts
-        const g = this.time === 0 && this.gifted.find(q => q.work === c.w); if (!g || !Number.isInteger(c.x) || !Number.isInteger(c.y)) return; const old = [g.x, g.y, g.up];
-        this.pickUp(g); const ok = this.fits(g, c.x, c.y, c.up ? 1 : 0); this.putDown(g, ...(ok ? [c.x, c.y, c.up ? 1 : 0] : old)); if (ok) g.own = true; return;
+        const g = this.time === 0 && this.gifted.find(q => q.work === c.w); if (!g || !Number.isInteger(c.x) || !Number.isInteger(c.y)) return; const old = [g.x, g.y, g.up], out = g.out;
+        this.pickUp(g); const ok = this.fits(g, c.x, c.y, c.up ? 1 : 0); if (ok || !out) this.putDown(g, ...(ok ? [c.x, c.y, c.up ? 1 : 0] : old)); if (ok) g.own = true; this.countSupply(); return;
       }
-      case 'scatter': if (this.time === 0) { for (const g of this.gifted) { this.pickUp(g); g.own = false; } for (const g of this.gifted) { const old = [g.x, g.y, g.up], at = g.unit ? this.fits(g, ...g.first, 0) ? g.first : null : this.nook(g, Math.random); this.putDown(g, ...(at ? [...at, 0] : old)); } } return;
+      case 'place': if (this.time === 0) { this.placeRest(); this.countSupply(); } return;
+      case 'unplace': if (this.time === 0) { for (const g of this.gifted) if (!g.out) { this.pickUp(g); for (const id of g.ids) this.ents.delete(id); Object.assign(g, { ids: [], n: g.full || g.n, up: 0, own: false, out: true, last: null }); } this.countSupply(); } return;
       case 'stop': mine.forEach(u => give(u, { t: 'idle' })); return;
       case 'attack': if (b && b.o === FOE) mine.forEach(u => give(u, UNITS[u.k].heal ? { t: 'amove', x: b.x, y: b.y } : { t: 'attack', id: b.id })); return;
       case 'gather': {

@@ -348,7 +348,7 @@ test('free play never ends by itself: the Lich King every seventh night, stronge
 });
 
 test('upgrades bought for one run change that run and nothing else', () => {
-  const all = Object.fromEntries(Object.keys(BOONS).map(k => [k, 99])), a = new Sim(12, 1, 'normal', null, true), b = new Sim(12, 1, 'normal', null, true, all), n = (s, k) => [...s.ents.values()].filter(e => e.k === k).length;
+  const all = Object.fromEntries(Object.keys(BOONS).map(k => [k, 99])), a = new Sim(12, 1, 'normal', null, true), b = new Sim(12, 1, 'normal', null, true, all), placed = b.cmd(0, { t: 'place' }), n = (s, k) => [...s.ents.values()].filter(e => e.k === k).length;
   assert.ok(Object.values(a.boons).every(v => v === 0)); assert.ok(Object.values(b.boons).every(v => v === 3), 'never above the most');
   assert.equal(n(a, 'worker'), 4); assert.equal(n(b, 'worker'), 10); assert.equal(n(b, 'footman'), 3); assert.equal(n(b, 'archer'), 3); assert.ok(b.keep.max > a.keep.max * 1.5); assert.equal(b.players[0].gold, a.players[0].gold + 240);
   assert.ok(b.addBuilding('wall', 0, 10, 10, true).max > a.addBuilding('wall', 0, 10, 10, true).max * 1.8); assert.equal(b.players[0].stock.fire, 6);
@@ -418,7 +418,7 @@ test('a saved match goes on exactly as if it had never stopped', async () => {
 
 test('building levels bought with silver: everything goes up at that level, and the match carries on from there', () => {
   const a = new Sim(12, 1, 'normal', null, true), b = new Sim(12, 1, 'normal', null, true, { built: { keep: 2, walls: 1, beds: 9, junk: 3 } });
-  assert.equal(b.works.beds, WORK_MAX, 'never above the most'); assert.equal(b.works.junk, undefined); assert.equal(b.keep.max, Math.round(a.keep.max * 1.5));
+  b.cmd(0, { t: 'place' }); assert.equal(b.works.beds, WORK_MAX, 'never above the most'); assert.equal(b.works.junk, undefined); assert.equal(b.keep.max, Math.round(a.keep.max * 1.5));
   assert.equal(b.addBuilding('wall', 0, 10, 10, true).max, Math.round(a.addBuilding('wall', 0, 10, 10, true).max * 1.35));
   for (const s of [a, b]) { s.addBuilding('hovel', 0, 12, 12, true); s.countSupply(); } assert.equal(b.players[0].cap - a.players[0].cap, BUILDINGS.hovel.supply + 2 * WORKS.beds.add * WORK_MAX, 'one hovel stood already');
   const P = b.players[0]; P.gold = P.wood = 900; b.cmd(0, { t: 'work', k: 'beds' }); assert.equal(P.gold, 900, 'nothing left to buy');
@@ -428,30 +428,32 @@ test('the first level of a building puts one by the main keep, somewhere new eac
   const { MISSIONS } = await import('../www/js/missions.js'), all = { drill: 1, beds: 2, hut: 1, walls: 1, towers: 1, picks: 1, keep: 1 }, seen = new Set();
   const list = (s, k) => [...s.ents.values()].filter(e => e.k === k), extra = ['barracks', 'hovel', 'hut', 'gate', 'tower', 'auto'];
   MISSIONS.forEach((m, i) => { for (let spot = 1; spot <= 6; spot++) {
-    const a = new Sim(4000 + i * 97, 1, 'normal', m, false, {}), b = new Sim(4000 + i * 97, 1, 'normal', m, false, { built: all, spot });
+    const a = new Sim(4000 + i * 97, 1, 'normal', m, false, {}), b = new Sim(4000 + i * 97, 1, 'normal', m, false, { built: all, spot }); assert.equal(b.ents.size, a.ents.size, 'nothing stands until it is placed'); b.cmd(0, { t: 'place' });
     for (const k of extra) { assert.equal(list(b, k).length, list(a, k).length + 1, `${m.name}: ${k}`); const e = list(b, k).pop(); assert.ok(e.done && e.hp === e.max && Math.hypot(e.x - b.keep.x - 2, e.y - b.keep.y - 2) < 18, `${m.name}: ${k} is close`); if (!i && k === 'barracks') seen.add(e.x + ',' + e.y); }
     const w = list(b, 'wall').length - list(a, 'wall').length; assert.ok(w === 6, `${m.name}: ${w} walls`); assert.deepEqual([b.players[0].gold, b.players[0].wood], [a.players[0].gold, a.players[0].wood]);
     for (const u of b.ents.values()) if (u.u) assert.ok(!b.at[Math.floor(u.y) * N + Math.floor(u.x)], 'nobody starts inside a wall');
   } });
-  assert.ok(seen.size > 2, 'not always the same spot'); const s = new Sim(3, 1, 'normal', null, true, { built: { beds: 1 } }); assert.equal(list(s, 'hovel').length, 1); assert.equal(list(s, 'barracks').length, 0);
+  assert.ok(seen.size > 2, 'not always the same spot'); const s = new Sim(3, 1, 'normal', null, true, { built: { beds: 1 } }); s.cmd(0, { t: 'place' }); assert.equal(list(s, 'hovel').length, 1); assert.equal(list(s, 'barracks').length, 0);
 });
 
 test('free buildings can be moved before time starts, turned, and are remembered; never afterwards, and never for profit', () => {
-  const s = new Sim(3, 1, 'normal', null, true, { built: { beds: 1, walls: 1, hut: 1 }, spot: 5 }), P = s.players[0], g = k => s.gifted.find(q => q.work === k), rich = [P.gold, P.wood, P.elixir], trees = () => [...s.t].filter(k => k === 1).length, n = trees() + s.gifted.reduce((a, q) => a + q.under.length, 0);
+  const s = new Sim(3, 1, 'normal', null, true, { built: { beds: 1, walls: 1, hut: 1 }, spot: 5 }), P = s.players[0], g = k => s.gifted.find(q => q.work === k), rich = [P.gold, P.wood, P.elixir], n0 = s.cmd(0, { t: 'place' }), trees = () => [...s.t].filter(k => k === 1).length, n = trees() + s.gifted.reduce((a, q) => a + q.under.length, 0);
   let tree = -1; for (let i = 0; i < N * N; i++) if (s.t[i] === 1 && s.fits(g('hut'), i % N, Math.floor(i / N), 0)) { tree = i; break; } const X = tree % N, Y = Math.floor(tree / N);
   s.cmd(0, { t: 'shift', w: 'hut', x: X, y: Y }); assert.deepEqual([g('hut').x, g('hut').y], [X, Y]); assert.ok(g('hut').under.length > 0); assert.equal(s.at[tree], g('hut').ids[0]); assert.deepEqual([P.gold, P.wood, P.elixir], rich);
   const w = g('walls'), old = [w.x, w.y]; s.cmd(0, { t: 'shift', w: 'walls', x: s.keep.x, y: s.keep.y }); assert.deepEqual([w.x, w.y], old, 'not onto the keep'); s.cmd(0, { t: 'shift', w: 'walls', x: 1.5, y: 'a' }); assert.deepEqual([w.x, w.y], old);
   let spot = null; for (let y = 3; y < 50 && !spot; y++) for (let x = 3; x < 50 && !spot; x++) if (s.fits(w, x, y, 1)) spot = [x, y]; s.cmd(0, { t: 'shift', w: 'walls', x: spot[0], y: spot[1], up: 1 }); assert.deepEqual(w.ids.map(i => s.ents.get(i).y - spot[1]), [0, 1, 2, 3, 4, 5, 6]); assert.equal(s.ents.get(w.ids[3]).k, 'gate');
-  for (const [lv, n] of [[1, 7], [2, 9], [3, 11]]) assert.equal(new Sim(3, 1, 'normal', null, true, { built: { walls: lv } }).gifted[0].ids.length, n, 'longer at each level');
+  for (const [lv, n] of [[1, 7], [2, 9], [3, 11]]) assert.equal(new Sim(3, 1, 'normal', null, true, { built: { walls: lv } }).gifted[0].n, n, 'longer at each level');
   for (const q of s.gifted) for (const id of q.ids) { const e = s.ents.get(id); assert.equal(s.at[e.y * N + e.x], id); } assert.equal([...s.at].filter(Boolean).length, [...s.ents.values()].filter(e => !e.u).reduce((a, e) => a + e.s ** 2, 0), 'nothing left behind');
-  const spots = Object.fromEntries(s.gifted.map(q => [q.work, [q.x, q.y, q.up]])), again = new Sim(3, 1, 'normal', null, true, { built: { beds: 1, walls: 1, hut: 1 }, spot: 99, spots }); assert.deepEqual(again.gifted.map(q => [q.x, q.y, q.up]), s.gifted.map(q => [q.x, q.y, q.up]));
-  s.cmd(0, { t: 'scatter' }); assert.equal(trees() + s.gifted.reduce((a, q) => a + q.under.length, 0), n, 'the trees come back'); assert.ok(s.gifted.every(q => !q.own));
+  const spots = Object.fromEntries(s.gifted.map(q => [q.work, [q.x, q.y, q.up]])), again = new Sim(3, 1, 'normal', null, true, { built: { beds: 1, walls: 1, hut: 1 }, spot: 99, spots }); again.cmd(0, { t: 'place' }); assert.deepEqual(again.gifted.map(q => [q.x, q.y, q.up]), s.gifted.map(q => [q.x, q.y, q.up]));
+  s.cmd(0, { t: 'unplace' }); assert.ok(s.gifted.every(q => q.out && !q.ids.length)); assert.equal([...s.at].filter(Boolean).length, 16, 'only the keep'); s.cmd(0, { t: 'place' }); assert.equal(trees() + s.gifted.reduce((a, q) => a + q.under.length, 0), n, 'the trees come back'); assert.ok(s.gifted.every(q => !q.own));
   s.step(); const at = [g('beds').x, g('beds').y]; s.cmd(0, { t: 'shift', w: 'beds', x: X, y: Y }); assert.deepEqual([g('beds').x, g('beds').y], at); for (let i = 0; i < 40; i++) s.step(); s.snapshot();
   assert.doesNotThrow(() => new Sim(3, 1, 'normal', null, true, { built: { beds: 1 }, spots: { beds: [-5, 900, 7], hut: 'x' } }));
 });
 
-test('squads bought for a run can be placed before it starts too', () => {
-  const s = new Sim(3, 1, 'normal', null, true, { troops: 2, built: { beds: 1 } }); assert.deepEqual(s.gifted.map(g => g.work), ['beds', 'footman0', 'archer0', 'footman1', 'archer1']);
-  const g = s.gifted[1], u = s.ents.get(g.ids[0]); s.cmd(0, { t: 'shift', w: 'footman0', x: s.keep.x + 1, y: s.keep.y + 1 }); assert.ok(u.y < s.keep.y, 'not inside the keep');
-  s.cmd(0, { t: 'shift', w: 'footman0', x: s.keep.x + 1, y: s.keep.y + 6 }); assert.deepEqual([u.x, u.y], [s.keep.x + 1.5, s.keep.y + 6.5]); s.cmd(0, { t: 'scatter' }); assert.ok(u.y < s.keep.y); for (let i = 0; i < 20; i++) s.step(); s.snapshot();
+test('squads bought for a run are placed before it starts too, and what is not placed stays behind', () => {
+  const s = new Sim(3, 1, 'normal', null, true, { troops: 2, built: { beds: 1 } }), army = () => [...s.ents.values()].filter(e => e.k === 'footman' || e.k === 'archer'); assert.deepEqual(s.gifted.map(g => g.work), ['beds', 'footman0', 'archer0', 'footman1', 'archer1']); assert.equal(army().length, 0);
+  s.cmd(0, { t: 'shift', w: 'footman0', x: s.keep.x + 1, y: s.keep.y + 1 }); assert.equal(army().length, 0, 'not inside the keep'); s.cmd(0, { t: 'shift', w: 'footman0', x: s.keep.x + 1, y: s.keep.y + 6 });
+  assert.deepEqual(army().map(u => [u.k, u.x, u.y]), [['footman', s.keep.x + 1.5, s.keep.y + 6.5]]); s.cmd(0, { t: 'shift', w: 'footman0', x: s.keep.x + 2, y: s.keep.y + 6 }); assert.equal(army().length, 1);
+  for (let i = 0; i < 20; i++) s.step(); s.snapshot(); assert.equal(army().length, 1); assert.deepEqual(s.gifted.map(g => g.work), ['footman0']); s.cmd(0, { t: 'place' }); s.cmd(0, { t: 'shift', w: 'beds', x: 20, y: 20 }); assert.equal([...s.ents.values()].filter(e => e.k === 'hovel').length, 0, 'too late');
+  const t = new Sim(3, 1, 'normal', null, true, { troops: 3 }); t.cmd(0, { t: 'place' }); assert.equal([...t.ents.values()].filter(e => e.k === 'footman' || e.k === 'archer').length, 6);
 });

@@ -164,17 +164,23 @@ $('dusk').addEventListener('click', () => {
 });
 // Under the clock: stop time, or run it faster. Orders can be given while it stands still.
 // The preparation stage: before time starts, everything you brought along lies in the tray at the bottom.
-// Tap a card and then the ground, or drag the thing itself. A campaign mission remembers where you put it.
+// Tap a card and then the ground; what stands can be dragged. A campaign mission remembers where you put things.
 function arrange() { const s = game?.sim; if (!s?.gifted?.length || s.time > 0) return; hold(true); game.stale = true; arranging = { grab: null, on: null }; hud.classList.add('arrange'); goUp(s.gifted); world.cam.z = Math.max(22, Math.min(30, H / 15)); }
 const goUp = l => l.filter(g => !g.unit).forEach((g, i) => world.rise(g.ids, 0.15 + i * 0.25)); // brick by brick, with no builders
 const brought = w => game.sim.gifted.find(g => g.work === w), boxOf = (g, up = g.up) => { const s = g.unit ? 1 : BUILDINGS[g.kind].size; return up ? [s, s * g.n] : [s * g.n, s]; };
-function grab(x, y) { let best = null, bd = 1.2; for (const g of game.sim.gifted) { const [w, h] = boxOf(g), d = Math.hypot(Math.max(g.x - x, 0, x - g.x - w), Math.max(g.y - 1 - y, 0, y - g.y - h)) - (g.unit ? 0.3 : 0); if (d < bd) { bd = d; best = g; } } return best && { g: best, d: bd, from: [best.x, best.y].join(), dx: x - best.x, dy: y - best.y }; }
-const shift = (g, x, y, up) => { const was = [g.x, g.y, g.up].join(); if (was === [x, y, up].join()) return true; game.cmd({ t: 'shift', w: g.work, x, y, up }); return [g.x, g.y, g.up].join() !== was && !play('tap'); };
+function grab(x, y) { let best = null, bd = 1.2; for (const g of game.sim.gifted) { if (g.out) continue; const [w, h] = boxOf(g), d = Math.hypot(Math.max(g.x - x, 0, x - g.x - w), Math.max(g.y - 1 - y, 0, y - g.y - h)) - (g.unit ? 0.3 : 0); if (d < bd) { bd = d; best = g; } } return best && { g: best, d: bd, from: [best.x, best.y].join(), dx: x - best.x, dy: y - best.y }; }
+const shift = (g, x, y, up) => { const was = g.out ? '' : [g.x, g.y, g.up].join(); if (was === [x, y, up].join()) return true; game.cmd({ t: 'shift', w: g.work, x, y, up }); return !g.out && [g.x, g.y, g.up].join() !== was && !play('tap'); };
 function putAt(g, x, y, up = g.up) { // its middle goes here, or as close as there is room
   const [w, h] = boxOf(g, up), X = Math.round(x - w / 2), Y = Math.round(y - h / 2), near = []; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) near.push([i, j]); near.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
   if (!near.some(([i, j]) => shift(g, X + i, Y + j, up))) { say(g.kind === 'auto' ? 'Goes on gold, trees or elixir' : 'No room there', true); play('no'); return; }
-  if (!g.unit) { world.rise(g.ids); play('built'); }
+  if (g.kind !== 'wall') arranging.on = null; if (!g.unit) { world.rise(g.ids); play('built'); }
 }
+const waiting = () => game.sim.gifted.filter(g => g.out);
+function sureSkip() { // some of it still lies in the bar
+  const n = {}; for (const g of waiting()) n[trayName(g)] = (n[trayName(g)] || 0) + 1; const free = !game.mission;
+  show(`<h2>Skip preparation?</h2><p>Not placed yet: ${Object.entries(n).map(([k, v]) => v > 1 ? `${k} x${v}` : k).join(', ')}.</p><p>You will play this ${free ? 'run' : 'mission'} without ${waiting().length > 1 ? 'them' : 'it'}${free ? ', and the silver is not paid back' : ''}. ${waiting().length < game.sim.gifted.length ? 'Everything you placed stays.' : ''}</p><button class="big go" data-a="keepPlacing">Keep placing</button><button class="big" data-a="skipPrep">Skip and start</button>`, true);
+}
+function setOut() { if (game.mission) road.settled(game.mission.i, game.sim.gifted); arranging = null; hud.classList.remove('arrange'); world.sel = new Set(); cardKey = barKey = '-'; play('built'); hold(false); }
 function hold(on) { if (!game?.solo) return; game.held = on; if (on) for (const e of world.ents.values()) e.moving = false; }
 $('halt').addEventListener('click', () => { wake(); play('tap'); hold(!game.held); if (game.held) keepMatch(); });
 $('rate').addEventListener('click', () => { wake(); play('tap'); game.speed = SPEEDS[(SPEEDS.indexOf(game.speed) + 1) % SPEEDS.length]; if (game.held) hold(false); });
@@ -221,6 +227,7 @@ function results(o) {
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled || dragged) return; wake(); play('tap'); if (closet.act[b.dataset.a]) { closet.act[b.dataset.a](b.dataset); return wardrobe(); }
   ({ home, free, campaign, shop, boons: () => { resetIcons(); road.leaf(0); boons(); }, raise: () => { if (road.raise(b.dataset.k)) play('built'); boons(); }, leaf: () => { road.leaf(+b.dataset.i); $('kit').scrollTop = 0; menu.querySelector('[data-a=embark]') ? prepare() : boons(); }, higher: () => { road.plan(b.dataset.k, 1); prepare(); }, lower: () => { road.plan(b.dataset.k, -1); prepare(); }, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
+    keepPlacing: () => { menu.hidden = true; }, skipPrep: () => { menu.hidden = true; setOut(); },
     march: () => fresh(() => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons, built: { ...road.save.built }, spot: Math.random() * 1e9 | 0, spots: road.save.spots[m.i] }), 0); arrange(); }), gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.leaf(0); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => fresh(() => { const kit = road.payKit(); if (kit) { begin(new LocalGame(level, undefined, null, true, kit), 0); arrange(); } else prepare(); }), comeBack, replace: () => { store.drop('match'); const go = onward; onward = null; go?.(); },
     sounds, unpause: () => (game ? paused() : home()),
     host: () => connect({ j: 'create' }), join: () => { const c = $('cd').value.trim().toUpperCase(); c.length === 4 ? connect({ j: 'join', code: c }) : $('cd').focus(); }, begin: () => game.send({ j: 'start' }) })[b.dataset.a]();
@@ -398,8 +405,8 @@ const act = {
   army() { group(army()); }, kind(k) { group(mine(e => e.k === k)); },
   work(k) { workTip = k; }, unwork() { workTip = ''; }, doWork() { if (workTip === 'roof') { const K = roofNow(); if (K) game.cmd({ t: 'guard', id: K.id }); } else game.cmd({ t: 'work', k: workTip }); workTip = ''; },
   menu(m) { workTip = ''; const was = mode; choose([]); razing = null; placing = null; casting = null; world.aim = null; mode = was === m ? '' : m; }, tab(t) { tab = t; },
-  fetch(w) { arranging.on = arranging.on === w ? null : w; const g = arranging.on && brought(w); if (g) { const [a, b] = boxOf(g); world.cam.x = g.x + a / 2; world.cam.y = g.y + b / 2 + 1; } }, turn() { const g = brought('walls'), [w, h] = boxOf(g); putAt(g, g.x + w / 2, g.y + h / 2, g.up ? 0 : 1); },
-  scatter() { game.cmd({ t: 'scatter' }); goUp(game.sim.gifted); play('built'); }, ready() { if (game.mission) road.settled(game.mission.i, game.sim.gifted); arranging = null; hud.classList.remove('arrange'); world.sel = new Set(); cardKey = barKey = '-'; play('built'); hold(false); },
+  fetch(w) { arranging.on = arranging.on === w ? null : w; const g = arranging.on && brought(w); if (g && !g.out) { const [a, b] = boxOf(g); world.cam.x = g.x + a / 2; world.cam.y = g.y + b / 2 + 1; } }, turn() { const g = brought('walls'), [w, h] = boxOf(g); putAt(g, g.x + w / 2, g.y + h / 2, g.up ? 0 : 1); },
+  placeRest() { const l = waiting(); game.cmd({ t: 'place' }); arranging.on = null; goUp(l); play('built'); if (waiting().length) say('No room for the rest', true); }, unplace() { game.cmd({ t: 'unplace' }); arranging.on = null; }, ready() { waiting().length ? sureSkip() : setOut(); },
   clear() { choose([]); placing = null; casting = null; world.aim = null; says = []; }, // the X: nothing selected, nothing open
   raze() { if (razing) { razing = null; return; } choose([]); placing = null; casting = null; world.aim = null; razing = { tiles: new Set(), b: new Set() }; },
   razeAll() { razeSum(); if (!razing.tiles.size && !razing.b.size) return; game.cmd({ t: 'raze', tiles: [...razing.tiles], b: [...razing.b] }); razing = { tiles: new Set(), b: new Set() }; play('order'); },
@@ -512,7 +519,7 @@ function rail() {
 }
 const trayName = g => g.kind === 'wall' ? 'Walls and gate' : g.kind === 'auto' ? 'Auto collector' : g.unit ? `${UNITS[g.kind].name}s` : named(g.kind, g.x, g.y).name;
 function tray() { // in the preparation stage: everything you brought along
-  const h = game.sim.gifted.map(g => `<button data-a="fetch" data-k="${g.work}" class="tray ${arranging.on === g.work ? 'on' : ''}" aria-label="${trayName(g)}" style="background-image:url(${icon(g.kind, WORK_KEYS.includes(g.work) && g.work !== 'picks' ? world.s.wk[WORK_KEYS.indexOf(g.work)][0] : 0)})"><span>${g.kind === 'wall' ? 'Walls' : g.kind === 'tower' ? 'Tower' : g.unit ? UNITS[g.kind].short || UNITS[g.kind].name + 's' : BUILDINGS[g.kind].short || BUILDINGS[g.kind].name}</span></button>`).join('');
+  const h = waiting().map(g => `<button data-a="fetch" data-k="${g.work}" class="tray ${arranging.on === g.work ? 'on' : ''}" aria-label="${trayName(g)}" style="background-image:url(${icon(g.kind, WORK_KEYS.includes(g.work) && g.work !== 'picks' ? world.s.wk[WORK_KEYS.indexOf(g.work)][0] : 0)})"><span>${g.kind === 'wall' ? 'Walls' : g.kind === 'tower' ? 'Tower' : g.unit ? UNITS[g.kind].short || UNITS[g.kind].name + 's' : BUILDINGS[g.kind].short || BUILDINGS[g.kind].name}</span></button>`).join('');
   if (h !== barKey && !pressed) { barKey = h; const x = $('bar').scrollLeft; $('bar').innerHTML = h; $('bar').scrollLeft = x; rail(); }
 }
 function bar() { // your whole force along the bottom, one button per kind
@@ -531,7 +538,7 @@ function powers() {
 }
 function card() {
   const p = pl(), poor = d => p[0] < d.cost[0] || p[1] < d.cost[1] || p[10] < (d.cost[2] || 0), sel = selected(), one = sel[0]; let h = '', who = '', n = 4;
-  if (arranging) { const g = arranging.on && brought(arranging.on); world.sel = new Set(g ? g.ids : []); who = `<b>Preparation</b> ${g ? `Tap where the ${trayName(g).toLowerCase()} should go.` : 'Tap one below, then tap where it goes. Or drag it.'}`; h = (g?.kind === 'wall' ? txt('turn', 'Turn') : '') + txt('scatter', 'Shuffle') + txt('ready', 'Start', 'yes'); n = g?.kind === 'wall' ? 3 : 2; }
+  if (arranging) { const g = arranging.on && brought(arranging.on); world.sel = new Set(g ? g.ids : []); const left = waiting().length; who = `<b>Preparation</b> ${g?.out ? `Tap where the ${trayName(g).toLowerCase()} should go.` : g ? `Tap or drag to move the ${trayName(g).toLowerCase()}.` : left ? 'Pick one below, then tap where it goes.' : 'All placed. Drag anything to move it.'}`; h = (g?.kind === 'wall' && !g.out ? txt('turn', 'Turn') : '') + (left ? txt('placeRest', 'Place all') + txt('ready', 'Skip') : txt('unplace', 'Clear') + txt('ready', 'Start', 'yes')); n = g?.kind === 'wall' && !g.out ? 3 : 2; }
   else if (razing) { const r = razeSum(); who = `<b>Demolish</b> ${r.n ? 'You get back' : 'Tap things, or drag over trees and ore'}${r.n ? r.got.some(Boolean) ? costs(r.got, '+') : ' nothing' : ''}`; h = txt('raze', r.n ? 'Cancel' : 'Done') + (r.n ? txt('razeAll', `Destroy ${r.n}`, 'no') : ''); n = r.n ? 2 : 1; }
   else if (placing) {
     const d = named(placing.k, ...placing.at[0]), c = placing.at.length, over = placing.at.flatMap(([x, y]) => Array.from({ length: d.size ** 2 }, (_, i) => world.t[(y + Math.floor(i / d.size)) * N + x + i % d.size])), ore = over.filter(k => k === GOLD || k === ELIXIR).length;

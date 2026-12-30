@@ -45,7 +45,7 @@ export function bot(sim, p) {
   if (army.length && f && far(f) < 13) sim.cmd(p, { t: 'amove', ids: army, x: f.x, y: f.y });
 }
 export function play(seed, players, bots, mission, endless, level = "normal", mins = 25, boons = null) {
-  const sim = new Sim(seed, players, level, mission, endless, boons);
+  const sim = new Sim(seed, players, level, mission, endless, boons); sim.cmd(0, { t: 'place' });
   for (let i = 0; i < 20 * 60 * mins && !sim.over; i++) { if (bots && i % 20 === 0) for (let p = 0; p < players; p++) bot(sim, p); sim.step(); if (i % 2) sim.snapshot(); }
   return sim;
 }

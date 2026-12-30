@@ -30,7 +30,7 @@ export function refund(n) { save.silver += n; keepIt(); }
 export function buy(k) { if (!(k in SHOP) || save.owned.includes(k) || save.silver < SHOP[k]) return false; save.silver -= SHOP[k]; save.owned.push(k); keepIt(); return true; }
 export function train(k) { const v = save.boons[k] || 0; if (!(k in LASTING) || v >= BOONS[k].max || !spend(LASTING[k])) return false; save.boons[k] = v + 1; keepIt(); return true; }
 // Where the player wants the free buildings on this mission's map. Whatever was not moved keeps landing at random.
-export function settled(i, gifted) { save.spots[i] = Object.fromEntries(gifted.filter(g => g.own).map(g => [g.work, [g.x, g.y, g.up]])); keepIt(); }
+export function settled(i, gifted) { save.spots[i] = Object.fromEntries(gifted.filter(g => g.own || g.last).map(g => [g.work, g.own ? [g.x, g.y, g.up] : g.last])); keepIt(); }
 export function raise(k) { const v = save.built[k] || 0; if (!WORKS[k] || v >= WORK_MAX || !spend(headStart(k, v, true))) return false; save.built[k] = v + 1; keepIt(); return true; }
 export const canTrain = () => WORK_KEYS.some(k => (save.built[k] || 0) < WORK_MAX && save.silver >= headStart(k, save.built[k] || 0, true)) || Object.keys(LASTING).some(k => (save.boons[k] || 0) < BOONS[k].max && save.silver >= LASTING[k]);
 export const canBuy = () => Object.keys(SHOP).some(k => !save.owned.includes(k) && save.silver >= SHOP[k]);
@@ -80,7 +80,7 @@ const pips = (v, n) => `<span aria-label="${v} of ${n}">${Array.from({ length: n
 const PLACES = { keep: 'Keep', walls: 'Walls and gates', towers: 'Archer and mage towers', picks: 'Auto collectors', hut: 'Builder huts', drill: 'Barracks', beds: 'Hovels' };
 // One kind of building: how it looks at the level chosen, and what that level gives.
 const place = (k, v, foot) => { const d = WORKS[k], n = Math.max(1, v), gain = d.add ? `+${d.add * n}` : `+${Math.round(d.gain * n * 100)}%`;
-  return `<div class="place ${v ? 'own' : ''}"><h3><img src="${icon(d.icon === 'worker' ? 'auto' : d.icon, v)}" alt=""><b>${PLACES[k]}<small>${v ? `Level ${v}` : 'Plain'}</small></b></h3><p>${v ? '' : 'Level 1: '}${k === 'keep' ? '' : `${k === 'walls' ? `a gate and ${wallRun(n) - 1} walls stand` : 'one stands'} from the start, `.replace(/^./, c => v ? c.toUpperCase() : c)}${gain} ${d.stat}${k === 'picks' && v === WORK_MAX ? '. Auto collectors never run out, but work at half speed' : ''}</p><div class="count">${foot}</div></div>`; };
+  return `<div class="place ${v ? 'own' : ''}"><h3><img src="${icon(d.icon === 'worker' ? 'auto' : d.icon, v)}" alt=""><b>${PLACES[k]}<small>${v ? `Level ${v}` : 'Plain'}</small></b></h3><p>${v ? '' : 'Level 1: '}${k === 'keep' ? '' : `${k === 'walls' ? `a gate and ${wallRun(n) - 1} walls` : 'one'} to place at the start, `.replace(/^./, c => v ? c.toUpperCase() : c)}${gain} ${d.stat}${k === 'picks' && v === WORK_MAX ? '. Auto collectors never run out, but work at half speed' : ''}</p><div class="count">${foot}</div></div>`; };
 const price = () => Object.keys(BOONS).reduce((n, k) => n + BOONS[k].cost * (kit[k] || 0), 0) + WORK_KEYS.reduce((n, k) => { for (let i = 0; i < (yard[k] || 0); i++) n += headStart(k, i); return n; }, 0);
 export function emptyKit() { for (const k in BOONS) kit[k] = 0; for (const k of WORK_KEYS) yard[k] = 0; }
 export function plan(k, by) { const v = yard[k] || 0; if (!WORKS[k] || v + by < 0 || v + by > WORK_MAX || by > 0 && price() + headStart(k, v) > save.silver) return false; yard[k] = v + by; return true; }
