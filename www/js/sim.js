@@ -5,7 +5,7 @@ export const N = 56;            // map is N x N tiles
 export const DT = 1 / 20;       // seconds per simulation step
 export const DAY = 85, NIGHT = 50, NIGHTS = 7;
 export const GROUND = 0, TREE = 1, GOLD = 2, ROCK = 3, ROAD = 4, ELIXIR = 5;
-export const LEVELS = { beginner: 0.35, easy: 0.85, normal: 1.05, hard: 1.33, brutal: 1.5, doom: 1.65 }; // set from test/rates.js so each wins about as often as ODDS says
+export const LEVELS = { beginner: 0.35, easy: 0.98, normal: 1.07, hard: 1.12, brutal: 1.3, doom: 1.47 }; // set from test/rates.js so each wins about as often as ODDS says
 const CHIEF = 900; // health of a mission's lesser boss
 const CARRY = 8, GATHER_TIME = 3.6, QUEUE_MAX = 5;
 
@@ -13,7 +13,7 @@ const CARRY = 8, GATHER_TIME = 3.6, QUEUE_MAX = 5;
 // cost is [gold, wood, elixir]
 // shot: what flies (0 arrow, 1 dark bolt, 2 grave bolt, 3 frost bolt, 4 boulder, 5 heavy bolt)
 // How many figures stand together as one unit. They share its health: as it drops, they fall one by one.
-export const SQUAD = { recruit: 8, footman: 5, archer: 5, knight: 3, mage: 3, warlock: 3, nurse: 2, ghoul: 4, bones: 4, rider: 2, acolyte: 2, hound: 2 };
+export const SQUAD = { recruit: 8, footman: 5, archer: 5, knight: 3, mage: 3, warlock: 3, nurse: 2, ghoul: 4, bones: 4, rider: 2, acolyte: 2, hound: 2, spear: 4 };
 export const UNITS = {
   worker:   { name: 'Collector', hp: 45, speed: 2.6, dmg: 3, range: 0.9, cd: 1.2, cost: [25, 0], supply: 1, time: 7 },
   recruit:  { name: 'Recruit', hp: 38, speed: 2.5, dmg: 3, range: 0.95, cd: 1.1, cost: [15, 0], supply: 1, time: 2.5, parry: 0.1, info: 'Very cheap and very weak. Buys time for the others' },
@@ -27,12 +27,13 @@ export const UNITS = {
   ballista: { name: 'Ballista', hp: 110, speed: 1.6, dmg: 34, range: 8, cd: 2.4, giant: 2.2, shot: 5, fly: 24, miss: [0.12, 0.04], cost: [60, 60], supply: 2, time: 12, info: 'Deadly against the largest monsters' },
   ghoul:    { name: 'Ghoul', hp: 38, speed: 3.15, dmg: 5, range: 0.9, cd: 0.9, foe: 1 },
   bones:    { name: 'Bone archer', hp: 32, speed: 1.7, dmg: 6, range: 4.5, cd: 1.6, foe: 1 },
+  spear:    { name: 'Bone guard', hp: 48, speed: 1.9, dmg: 9, range: 1.35, cd: 1.3, armor: 1, parry: 0.08, foe: 1 }, // they only come with the Lich King
   rider:    { name: 'Grave rider', hp: 85, speed: 3.1, dmg: 10, range: 1, cd: 1, armor: 1, parry: 0.08, foe: 1 },
   acolyte:  { name: 'Acolyte', hp: 45, speed: 1.6, dmg: 11, range: 5, cd: 2.3, splash: 1.2, shot: 2, foe: 1 },
   brute:    { name: 'Crypt brute', hp: 280, speed: 1.15, dmg: 26, range: 1.1, cd: 1.8, armor: 3, parry: 0.08, foe: 1, siege: 2 },
   hound:    { name: 'Grave hound', hp: 150, speed: 2, dmg: 12, range: 1, cd: 1.6, foe: 1 },
   behemoth: { name: 'Bone behemoth', hp: 440, speed: 1.3, dmg: 19, range: 1.25, cd: 2.2, armor: 1, foe: 1 },
-  lich:     { name: 'The Lich King', hp: 1900, speed: 0.9, dmg: 32, range: 5, cd: 2.2, armor: 3, splash: 1.6, shot: 2, foe: 1, boss: 1 },
+  lich:     { name: 'The Lich King', hp: 1900, speed: 0.72, dmg: 32, range: 5, cd: 2.2, armor: 3, splash: 1.6, shot: 2, foe: 1, boss: 1 },
 };
 for (const k in SQUAD) if (!UNITS[k].foe) UNITS[k].info = `Squad of ${SQUAD[k]}. ${UNITS[k].info}`;
 export const BUILDINGS = {
@@ -299,6 +300,9 @@ export const PLACES = [[[0.4, 0.12], [0.1, 0.36], [-0.36, 0.26], [0.2, -0.28], [
 const share = (u, i) => u.max * (i ? 1 : 2) / (SQUAD[u.k] + 1);
 export const alive = u => u.m.reduce((n, h) => n + (h > 0), 0);
 export const chiefCost = k => Math.ceil(UNITS[k].cost[0] / 2); // a new commander, in gold
+// The Lich King fights in three moods: calm, angry below two thirds of his health, furious below one third.
+export const mood = u => u.hp < u.max / 3 ? 2 : u.hp < u.max * 2 / 3 ? 1 : 0;
+const RAISE = [11, 10, 9], SNUFF = { every: 13, r: 6.5, dur: 4 }, HORDE = 8; // seconds between risings; the wave of cold that puts torches out; most skeletons that follow him at once
 export class Sim {
   // A campaign mission may set: nights, from (how far along the monsters start), hard, boss, and locked buildings.
   // `endless` (free play): no last night. The Lich King comes every seventh night, and it goes on until the keep falls.
@@ -310,7 +314,7 @@ export class Sim {
     const m = makeMap(seed); if (mission?.map) shapeMap(m, mission, seed); this.t = m.t; this.amt = m.amt; this.plan = mission; if (endless || mission) this.veins = [...m.t].flatMap((k, i) => isResource(k) ? [[i, k, m.amt[i]]] : []);
     this.ents = new Map(); this.nextId = 1; this.at = new Int32Array(N * N); // building id per tile
     this.time = 0; this.night = 0; this.phase = 'day'; this.left = this.day + 20;
-    this.over = null; this.events = []; this.tileChanges = []; this.kills = 0;
+    this.low = 1; this.lost = 0; this.graves = []; this.over = null; this.events = []; this.tileChanges = []; this.kills = 0;
     this.players = Array.from({ length: playerCount }, () => ({ gold: 220, wood: 180, elixir: 0, used: 0, cap: 0, blade: 0, plate: 0, shot: 0, frame: 0, power: 0, haste: 0, mana: 0, altars: 0, tents: 0, medCd: 0, flag: null, stock: {} }));
     for (const p of this.players) { p.gold += 80 * boon.stores; p.wood += 80 * boon.stores; p.elixir += 30 * boon.stores; for (const b in STOCK) for (const k in STOCK[b]) if (boon[b]) p.stock[k] = STOCK[b][k] * boon[b]; }
     this.air = []; this.zones = []; this.queue = []; this.dirty = true; this.flow = new Float32Array(N * N); this.lure = new Float32Array(N * N).fill(1e9);
@@ -674,6 +678,8 @@ export class Sim {
   kill(e) {
     const [x, y] = this.mid(e); this.ents.delete(e.id); this.events.push(['die', r2(x), r2(y), KINDS.indexOf(e.k)]);
     if (e.o === FOE) this.kills++;
+    if (e.u && UNITS[e.k].foe && !UNITS[e.k].boss) { this.graves.push([x, y]); if (this.graves.length > 24) this.graves.shift(); }
+    if (!e.u && e.done && !['wall', 'gate', 'scarecrow', 'auto'].includes(e.k)) this.lost++;
     if (!e.u) {
       for (let j = e.y; j < e.y + e.s; j++) for (let i = e.x; i < e.x + e.s; i++) this.at[j * N + i] = 0;
       this.dirty = true;
@@ -682,7 +688,7 @@ export class Sim {
     }
   }
   refund(it) { const c = it.cost || UNITS[it.k].cost, p = this.players[it.p]; p.gold += c[0]; p.wood += c[1]; p.elixir += c[2] || 0; }
-  finish(won) { if (!this.over) this.over = { won, nights: won ? this.nights : Math.max(0, this.night - (this.phase === 'night' ? 1 : 0)), kills: this.kills, time: Math.round(this.time) }; }
+  finish(won) { if (!this.over) this.over = { won, nights: won ? this.nights : Math.max(0, this.night - (this.phase === 'night' ? 1 : 0)), kills: this.kills, time: Math.round(this.time), low: this.low, lost: this.lost }; }
 
   acquire(u, rad, foe) {
     let best = null, bd = rad;
@@ -729,10 +735,7 @@ export class Sim {
       const busy = e && e.u && e.hp > 0 && this.dist(u, e) <= UNITS[u.k].range + 1;
       e = busy ? this.settle(u, e, this.acquire(u, near, true)) || e : this.lured(u) ? this.scarecrow(u, near) || this.acquire(u, 1.4, true) : this.settle(u, e, this.acquire(u, near, true)); u.tg = e ? e.id : 0;
     }
-    if (u.k === 'lich') {
-      u.sum = (u.sum ?? 6) - dt;
-      if (u.sum <= 0) { u.sum = 9; for (let i = 0; i < 3 + this.players.length; i++) this.spawnAt('ghoul', u.x + this.rand() * 2 - 1, u.y + this.rand() * 2 - 1); this.events.push(['boom', r2(u.x), r2(u.y), 2]); }
-    }
+    if (u.k === 'lich') { this.reign(u, dt); if (e && !(e.k === 'keep' || e.k === 'wall' || e.k === 'gate') && this.dist(u, e) <= UNITS.lich.range) { if (u.cd <= 0) this.strike(u, e); e = null; } } // he never breaks his stride for soldiers
     if (e) return this.engage(u, e, dt);
     const x = Math.floor(u.x), y = Math.floor(u.y); const flow = this.lured(u) ? this.lure : this.flow; let best = -1, bf = flow[y * N + x];
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -745,6 +748,20 @@ export class Sim {
     if (b && b.k !== 'auto') return this.engage(u, b, dt);
     this.step1(u, best % N + 0.5, Math.floor(best / N) + 0.5, dt);
   }
+  // The Lich King raises skeletons where monsters fell, or out of the ground around him, and when angry his cold puts torches out.
+  reign(u, dt) {
+    const m = mood(u); if (m > (u.mood || 0)) { u.mood = m; u.sum = Math.min(u.sum ?? 5, 1); this.events.push(['rage', r2(u.x), r2(u.y), m]); }
+    u.sum = (u.sum ?? 5) - dt;
+    if (u.sum <= 0) {
+      u.sum = RAISE[m]; let room = HORDE - this.bad.filter(e => e.risen && e.hp > 0).length, n = Math.min(room, this.players.length + m);
+      const near = this.graves.filter(([x, y]) => Math.hypot(x - u.x, y - u.y) < 8);
+      for (let i = 0; i < n; i++) { const a = this.rand() * 6.283, [x, y] = near.pop() || [u.x + Math.cos(a) * 1.9, u.y + Math.sin(a) * 1.5], s = this.spawnAt(this.rand() < 0.65 ? 'spear' : 'bones', x, y); if (s) { s.risen = true; this.graves = this.graves.filter(g => g[0] !== x || g[1] !== y); this.events.push(['rise', r2(x), r2(y), s.id]); } }
+    }
+    if (!m) return; u.snuff = (u.snuff ?? 4) - dt;
+    if (u.snuff <= 0) { u.snuff = SNUFF.every - m * 2; this.events.push(['snuff', r2(u.x), r2(u.y), SNUFF.r, SNUFF.dur]); for (const o of this.good) if (o.u && o.hp > 0 && Math.hypot(o.x - u.x, o.y - u.y) < SNUFF.r) this.chill(o, 2.5, 0.65); }
+  }
+  // Nothing left to fight tonight, so the sun may be called up early.
+  quiet() { return this.phase === 'night' && !this.queue.length && ![...this.ents.values()].some(e => e.o === FOE && e.hp > 0); }
   dropFor(u) {
     let best = null, bd = 1e9;
     for (const b of this.good) if (!b.u && b.done && b.hp > 0 && BUILDINGS[b.k].drop) { const d = this.dist(u, b); if (d < bd) { bd = d; best = b; } }
@@ -924,7 +941,7 @@ export class Sim {
     const u = this.addUnit(k, FOE, x, y); return u;
   }
   // What is odd about tonight: 0, or one more than its place in OMENS.
-  tonight() { return this.phase === 'night' && this.omen?.night === this.night ? OMEN_KEYS.indexOf(this.omen.kind) + 1 : 0; }
+  tonight() { return this.phase === 'night' && this.omen && (this.omen.night === this.night || this.omen.night === 0) ? OMEN_KEYS.indexOf(this.omen.kind) + 1 : 0; }
   startNight() {
     this.phase = 'night'; this.night++; this.left = NIGHT; const odd = OMEN_KEYS[this.tonight() - 1]; this.events.push(['night', this.night, this.tonight()]);
     // Past the seventh night an endless wave keeps growing by a tenth each night. A phone can only show so many
@@ -938,7 +955,7 @@ export class Sim {
     }
     this.fronts = this.sides.map(d => this.frontTiles(d));
     this.queue = list.map((k, i) => ({ k, at: i / list.length * NIGHT * 0.6, side: this.sides[this.plan?.turn ? Math.floor(i / list.length * this.sides.length) : i % this.sides.length] }));
-    if (this.bossNight()) { this.queue.push({ k: this.boss, chief: true, at: 8, side: this.sides[0] }); (this.plan?.guard || []).forEach((k, i) => this.queue.push({ k, chief: true, at: 11 + i * 3, side: this.sides[(i + 1) % this.sides.length] })); }
+    if (this.bossNight()) { this.queue.push({ k: this.boss, chief: true, at: 8, side: this.sides[0] }); if (this.boss === 'lich') for (let i = 0; i < 2; i++) this.queue.push({ k: 'spear', at: 7.5 + i * 0.6, side: this.sides[0] }); (this.plan?.guard || []).forEach((k, i) => this.queue.push({ k, chief: true, at: 11 + i * 3, side: this.sides[(i + 1) % this.sides.length] })); }
   }
   spawnDue() {
     const el = NIGHT - this.left;
@@ -971,6 +988,7 @@ export class Sim {
     if (this.over) return;
     if (this.time === 0) this.gifted = this.gifted.filter(g => !g.out);
     const dt = DT; this.time += dt; this.left -= dt; for (const k in this.jobs) if ((this.jobs[k] -= dt) <= 0) this.finishWork(k);
+    for (const k of this.keeps) this.low = Math.min(this.low, Math.max(0, k.hp / k.max));
     this.good = []; this.bad = [];
     for (const e of this.ents.values()) (e.o === FOE ? this.bad : this.good).push(e);
     if (this.phase === 'night') {
@@ -1148,6 +1166,9 @@ export class Sim {
       case 'dusk': // skip the rest of the day; only when nobody else is playing
         if (this.phase === 'day' && this.players.length === 1) this.left = 0;
         break;
+      case 'dawn': // call up the sun once every monster is dead
+        if (this.players.length === 1 && this.quiet()) this.left = 0;
+        break;
       case 'guard': { // better guards for the keep's roof, or a tower's crew
         if (!usable || !b.done || b.fit > 0) return; const g = nextCrew(b.k, b.guard); if (g && pay(g.cost)) { b.fit = FIT; this.say(p, `${g.name} on the way`); } return;
       }
@@ -1187,7 +1208,7 @@ export class Sim {
       if (x.u) e.push([x.id, k, x.o, Math.round(x.x * 100), Math.round(x.y * 100), Math.ceil(x.hp), x.max, x.act > 0 ? 1 : 0, x.load ? x.loadK : 0, x.ord.t === 'idle' ? 1 : 0, (x.slowT > this.time ? 1 : 0) | (x.rageT > this.time ? 2 : 0) | (x.wardT > this.time ? 4 : 0) | (x.healT > this.time ? 8 : 0) | (x.iceT > this.time ? 16 : 0) | (x.fireT > this.time ? 32 : 0), x.lone ? -1 : x.cap || 0, x.aim || 0, this.due.has(x.id) ? 1 : 0, this.even(x) ? x.m.map((h, i) => Math.ceil(h / share(x, i) * 35 - 1e-6).toString(36)).join('') : 0]);
       else e.push([x.id, k, x.o, x.x, x.y, Math.ceil(x.hp), x.max, x.done ? 100 : Math.floor(x.prog * 100), x.q.map(q => [q.k, q.p]), x.q[0] ? Math.floor(x.q[0].at * 100) : 0, x.rally ? [r2(x.rally.x), r2(x.rally.y)] : 0, x.healT > this.time ? 1 : 0, x.guard || 0, x.fit ? r2(x.fit) : 0]);
     }
-    const s = { time: r2(this.time), ph: this.phase, n: this.night, of: this.endless ? 0 : this.nights, left: Math.ceil(this.left), day: this.day, om: this.tonight(), ow: this.owed, wk: WORK_KEYS.map(k => [this.works[k], this.jobs[k] ? r2(this.jobs[k]) : 0]), half: this.gifts.mason, sides: this.sides, pl: this.players.map(p => [p.gold, p.wood, p.used, p.cap, p.blade, p.plate, Math.floor(p.mana), p.altars, p.tents, Math.ceil(p.medCd), p.elixir, TECH_KEYS.map(k => p[k]), p.flag ? [r2(p.flag.x), r2(p.flag.y)] : 0, SPELL_KEYS.map(k => p.stock[k] || 0)]), z: this.zones.map(z => [SPELL_KEYS.indexOf(z.k), r2(z.x), r2(z.y), z.r, r2(z.end - this.time)]), e, ev: this.events, tc: this.tileChanges, over: this.over };
+    const s = { time: r2(this.time), ph: this.phase, n: this.night, of: this.endless ? 0 : this.nights, left: Math.ceil(this.left), day: this.day, om: this.tonight(), cl: this.players.length === 1 && this.quiet() ? 1 : 0, ow: this.owed, wk: WORK_KEYS.map(k => [this.works[k], this.jobs[k] ? r2(this.jobs[k]) : 0]), half: this.gifts.mason, sides: this.sides, pl: this.players.map(p => [p.gold, p.wood, p.used, p.cap, p.blade, p.plate, Math.floor(p.mana), p.altars, p.tents, Math.ceil(p.medCd), p.elixir, TECH_KEYS.map(k => p[k]), p.flag ? [r2(p.flag.x), r2(p.flag.y)] : 0, SPELL_KEYS.map(k => p.stock[k] || 0)]), z: this.zones.map(z => [SPELL_KEYS.indexOf(z.k), r2(z.x), r2(z.y), z.r, r2(z.end - this.time)]), e, ev: this.events, tc: this.tileChanges, over: this.over };
     this.events = []; this.tileChanges = [];
     return s;
   }

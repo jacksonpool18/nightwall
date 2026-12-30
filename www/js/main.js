@@ -11,19 +11,24 @@ import { play, wake, sound, setLevel, tick as airs } from './sound.js';
 import * as road from './campaign.js';
 import * as closet from './wardrobe.js';
 import { redeal } from './figures.js';
+import * as eyes from './visuals.js';
+import * as daily from './daily.js';
+import * as lessons from './lessons.js';
+import { skinned, undress } from './art.js';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return localStorage.getItem('nw-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nw-' + k, v); } catch { /* private mode */ } }, drop(k) { try { localStorage.removeItem('nw-' + k); } catch { /* private mode */ } } };
 const stage = $('stage'), cv = $('world'), g = cv.getContext('2d'), menu = $('menu'), hud = $('hud'), mini = $('mini').getContext('2d');
 const touch = matchMedia('(pointer: coarse)').matches;
 let W = 0, H = 0, dpr = 1, turned = false, game = null, world = null, cardKey = '', placing = null, rallying = false, ask = '', after = '', razing = null, arranging = null, level = store.get('level', store.get('campaign', '') ? 'normal' : 'beginner');
-for (const k of Object.keys(sound)) { const v = parseFloat(store.get('vol-' + k, '1')); setLevel(k, v >= 0 && v <= 1 ? v : 1); } if (store.get('sound', '1') === '0' && !store.get('vol-all', '')) setLevel('all', 0); road.load(store); closet.load(store);
+for (const k of Object.keys(sound)) { const v = parseFloat(store.get('vol-' + k, '1')); setLevel(k, v >= 0 && v <= 1 ? v : 1); } if (store.get('sound', '1') === '0' && !store.get('vol-all', '')) setLevel('all', 0); road.load(store); closet.load(store); daily.load(store); eyes.load(store);
+const skinPics = {}; daily.paintWith({ piece: r => closet.piecePic(r), skin: (id, part = 'keep') => skinPics[id + part] ||= (() => { const c = document.createElement('canvas'); c.width = 220; c.height = 176; const q = c.getContext('2d'), put = (k, x, y, z) => { const s = skinned(k, id); q.drawImage(s.c, x - s.ax * z, y - s.ay * z, s.w * z, s.h * z); }; if (part === 'keep') { const s = skinned('keep', id), z = Math.min(216 / s.w, 172 / s.h); q.drawImage(s.c, (220 - s.w * z) / 2, (176 - s.h * z) / 2, s.w * z, s.h * z); } else { put('wall', 6, 104, 64); put('gate', 70, 104, 64); put('tower', 142, 104, 64); } return c.toDataURL(); })() });
 
 // Phones report their new size late, and sometimes in steps, when they are turned. So the game
 // measures a full-screen element, again and again, and lays itself out from that alone.
 let vw = 0, vh = 0, flip = false;
 function resize(force) {
-  const b = $('probe').getBoundingClientRect(), w = Math.round(b.width), h = Math.round(Math.min(b.height, innerHeight || b.height)), d = Math.min(2, devicePixelRatio || 1);
+  const b = $('probe').getBoundingClientRect(), w = Math.round(b.width), h = Math.round(Math.min(b.height, innerHeight || b.height)), d = eyes.sharp(Math.min(2, devicePixelRatio || 1));
   if (!w || !h || (!force && w === vw && h === vh && d === dpr)) return;
   if ((w > h) !== (vw > vh)) flip = false; // the phone itself was turned
   vw = w; vh = h; dpr = d; turned = (touch && h > w) !== flip; W = turned ? h : w; H = turned ? w : h;
@@ -52,10 +57,10 @@ setInterval(() => { if (game && !game.still) keepMatch(); }, 15000);
 function comeBack() {
   const d = kept(); let gm = null; try { gm = d && LocalGame.load(d); } catch { /* from a version too different to read */ }
   if (!gm) { store.drop('match'); home(); show('<h2>Sorry</h2><p>That game could not be opened. Your silver and progress are safe.</p><button class="big go" data-a="home">Main menu</button>'); return; }
-  if (gm.mission) road.choose(gm.mission.i); begin(gm, 0); if (d.cam) [world.cam.x, world.cam.y, world.cam.z] = d.cam; arrange();
+  if (gm.mission && !gm.mission.daily) road.choose(gm.mission.i); begin(gm, 0); if (d.cam) [world.cam.x, world.cam.y, world.cam.z] = d.cam; arrange();
 }
 let onward = null; // what to start once the saved match may go
-function fresh(go) { const d = kept(); if (!d) return go(); onward = go; show(`<h2>Start a new game?</h2><p>You have a saved game: ${esc(d.about)}. A new game takes its place.</p><button class="big go" data-a="comeBack">Return to the keep</button><button class="big" data-a="replace">Start a new game</button><button class="big" data-a="home">Main menu</button>`); }
+function fresh(go) { const d = kept(); if (!d) return go(); onward = go; menu.classList.remove('full'); show(`<h2>Start a new game?</h2><p>You have a saved game: ${esc(d.about)}. A new game takes its place.</p><button class="big go" data-a="comeBack">Return to the keep</button><button class="big" data-a="replace">Start a new game</button><button class="big" data-a="home">Main menu</button>`); }
 
 // --- screens -------------------------------------------------------------------
 const show = (html, shade) => { menu.hidden = false; menu.classList.remove('full'); menu.classList.toggle('shade', !!shade); menu.innerHTML = `<div class="panel">${html}</div>`; };
@@ -63,8 +68,9 @@ function home() {
   keepMatch(); checkNew(); tut = null; if (game) game.leave(); game = null; world = scene(); hud.hidden = true; me.team = 0; resetIcons();
   const saved = kept(), fresh = !saved && !store.get('taught', '') && !road.save.done && !Object.values(road.save.best).some(Boolean); // first time here: offer the lesson first
   show(`<h1>Nightwall</h1><p>Build by day. Hold the keep by night.</p>
-    ${saved ? `<button class="big go" data-a="comeBack">Return to the keep<small>${esc(saved.about)}</small></button>` : ''}${fresh ? '<button class="big go" data-a="tutorial">New here? Learn to play (2 min)</button>' : ''}${saved ? '<div class="pair">' : ''}<button class="big ${fresh || saved ? '' : 'go'}" data-a="campaign">Campaign</button><button class="big ${fresh || saved ? '' : 'go'}" data-a="free">Free play</button>${saved ? '</div>' : ''}<div class="pair">${hosted && !SERVER ? '' : '<button class="big" data-a="online">Play online</button>'}${fresh ? touch ? '<button class="big" data-a="flip">Rotate the game</button>' : '' : '<button class="big" data-a="tutorial">Tutorial (2 min)</button>'}</div>${touch && !fresh ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}`);
-  menu.insertAdjacentHTML('beforeend', `<small class="version">Version ${VERSION}</small><div class="corner">${road.purse()}<button data-a="wardrobe" aria-label="Wardrobe"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 9.2a3.6 3.6 0 1 1 5 3.2c-1 .5-1.6 1-1.6 2.3L28 22.6c1.5 1 .9 2.9-.9 2.9H4.9c-1.800 0-2.400-1.900-.9-2.900L16 14.700"/></svg><span>Wardrobe</span></button></div>`);
+    ${saved ? `<button class="big go" data-a="comeBack">Return to the keep<small>${esc(saved.about)}</small></button>` : ''}${fresh ? '<button class="big go" data-a="lessons">New here? Learn to play (2 min)</button>' : ''}<div class="pair"><button class="big ${fresh || saved ? '' : 'go'}" data-a="campaign">Campaign</button><button class="big ${fresh || saved ? '' : 'go'}" data-a="free">Free play</button></div>
+    <div class="pair"><button class="big ${daily.waiting() ? 'dot' : ''}" data-a="daily">Daily${daily.waiting() ? '<small>Reward ready</small>' : ''}</button><button class="big" data-a="lessons">Tutorial${daily.save.lessons.includes('*') ? '' : '<small>Earn rewards</small>'}</button></div>${hosted && !SERVER ? '' : '<button class="big" data-a="online">Play online</button>'}${touch ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}`);
+  menu.insertAdjacentHTML('beforeend', `<small class="version">Version ${VERSION}</small><div class="corner">${road.purse()}<button data-a="wardrobe" aria-label="Wardrobe"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 9.2a3.6 3.6 0 1 1 5 3.2c-1 .5-1.6 1-1.6 2.3L28 22.6c1.5 1 .9 2.9-.9 2.9H4.9c-1.800 0-2.400-1.900-.9-2.900L16 14.700"/></svg><span>Wardrobe</span></button><button data-a="settings" aria-label="Settings"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 9h13M25 9h3M4 23h3M15 23h13"/><circle cx="21" cy="9" r="3.600"/><circle cx="11" cy="23" r="3.600"/></svg><span>Settings</span></button></div>`);
 }
 const LEVEL = { beginner: 'Beginner', easy: 'Easy', normal: 'Medium', hard: 'Hard', brutal: 'Extra hard', doom: 'Impossible' };
 const ABOUT = { beginner: 'Few monsters, soft hits, longer days', easy: 'Smaller waves', normal: 'The full waves', hard: 'Huge waves', brutal: 'Even bigger waves', doom: 'You will probably lose' };
@@ -99,6 +105,14 @@ function campaign() {
 function prepare() { const y = $('kit')?.scrollTop || 0; if (game) { game.leave(); game = null; } hud.hidden = true; me.team = 0; full(road.prepare()); $('kit').scrollTop = y; dragScroll($('kit')); }
 function boons() { const y = $('kit')?.scrollTop || 0; full(road.boons()); $('kit').scrollTop = y; dragScroll($('kit')); }
 function shop() { full(road.shop()); dragScroll($('shop')); }
+function dailyScreen() { const y = $('gifts')?.scrollTop; if (game) { game.leave(); game = null; } tut = null; hud.hidden = true; me.team = 0; full(daily.screen()); const l = $('gifts'), now = l.querySelector('.now'); l.scrollTop = y ?? (now ? Math.max(0, now.offsetTop - 60) : 0); dragScroll(l); dragScroll(menu.querySelector('.daily section')); }
+function looks() { const y = $('kit')?.scrollTop || 0; full(daily.looks()); $('kit').scrollTop = y; dragScroll($('kit')); }
+function lessonMenu() { if (game) { game.leave(); game = null; } tut = null; hud.hidden = true; me.team = 0; resetIcons(); full(lessons.menu()); dragScroll($('kit')); }
+let reading = '';
+function lesson(k) { reading = k; if (k === 'basics') return fresh(() => startTutorial(1)); if (k === 'walls') return fresh(() => startTutorial(2)); full(lessons.page(k, 0)); dragScroll($('kit')); }
+// What finishing a section pays, as a line of text; empty when it paid before.
+function passed(k) { const r = daily.learned(k, lessons.ALL); return r ? `<p class="won"><span class="silver">Reward: <em></em>${r.pay.silver}</span></p>${r.prize ? `<p>You finished the whole tutorial and won the <b class="up">${daily.words(r.prize)}</b>!</p>` : ''}` : ''; }
+const again = f => { const y = $('kit')?.scrollTop || 0; f(); if ($('kit')) $('kit').scrollTop = y; };
 function wardrobe() {
   const y = [$('who2')?.scrollTop || 0, $('fit')?.scrollTop || 0]; me.team = 0; full(closet.open()); $('who2').scrollTop = y[0]; $('fit').scrollTop = y[1]; dragScroll($('who2')); dragScroll($('fit')); closet.thumbs(); closet.animate($('model'));
   const pad = $('pad'), dot = pad.firstElementChild, pickAt = e => { const r = pad.getBoundingClientRect(), x = turned ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width, v = turned ? (r.right - e.clientX) / r.width : (e.clientY - r.top) / r.height, c = closet.mix(x, v); dot.hidden = false; dot.style.left = Math.max(0, Math.min(1, x)) * 100 + '%'; dot.style.top = Math.max(0, Math.min(1, v)) * 100 + '%'; dot.style.background = c; menu.querySelector('.dice').innerHTML = closet.dice(); for (const b of $('fit').querySelectorAll('.swatches .on')) b.classList.remove('on'); const i = $('fit').querySelector('.slots .on i'); if (i) i.style.background = c; };
@@ -151,6 +165,7 @@ const guard = d => { const [ex, ey] = edgePoint(sideAngle(d), N / 2 - 1), [kx, k
 // --- tutorial: optional, started from the home menu ----------------------------
 let tut = null;
 function startTutorial(part = 1) {
+  store.drop('match');
   begin(new LocalGame('easy', 7), 0);
   tut = new Tutorial({ sim: game.sim, get world() { return world; }, get mode() { return mode; }, get tab() { return tab; }, get placing() { return placing; }, get casting() { return casting; }, get sure() { return sure(); },
     army: () => { const l = army(); return l.length && l.every(e => world.sel.has(e.id)); }, stopAll() { placing = null; casting = null; world.aim = null; choose([]); } }, part);
@@ -159,6 +174,7 @@ const toStage = r => turned ? [r.top, vw - r.right, r.height, r.width] : [r.left
 // The moon next to the clock: ends the day early. It asks for a second tap, because there is no way back.
 let sureTill = 0;
 $('dusk').addEventListener('click', () => {
+  if (world.s.ph === 'night') { if (world.s.cl) { play('dawn'); game.cmd({ t: 'dawn' }); } else { play('no'); say('Defeat every monster first'); } return; } // the sun: only once nothing is left to fight
   const now = performance.now(); if (now > sureTill) { sureTill = now + 3000; play('tap'); return; }
   sureTill = 0; if (tut) tut.did.add('dusk'); else game?.cmd({ t: 'dusk' });
 });
@@ -195,13 +211,13 @@ function coach(dt) { // the instruction panel, and a ring around the thing to ta
   ring.hidden = !b; if (b) { ring.style.transform = `translate(${b[0] - 5}px,${b[1] - 5}px)`; ring.style.width = b[2] + 10 + 'px'; ring.style.height = b[3] + 10 + 'px'; ring.classList.toggle('round', typeof t !== 'string' || t === '#stick'); ring.classList.toggle('drag', t === '#stick'); ring.classList.toggle('spot', typeof t === 'string' && !placing); ring.classList.toggle('low', b[1] + b[3] > H - 70); }
 }
 function finishTutorial() {
-  const part = tut.part; tut = null; game.paused = true; $('coach').hidden = $('ring').hidden = true; store.set('taught', '1');
-  show(`<h2>${part === 1 ? 'You can play now' : 'You know it all'}</h2><p>${part === 1 ? 'That is all you need: gather, build, train, fight. The first mission is easy, and you can pause any time.' : 'In free play the nights never end, so hold out as long as you can. Start on Beginner.'}</p><button class="big go" data-a="campaign">${road.save.done ? 'Campaign' : 'Play the first mission'}</button>${part === 1 ? '<button class="big" data-a="lesson2">Learn more: walls and upgrades (3 min)</button>' : '<button class="big" data-a="free">Free play</button>'}<button class="big" data-a="home">Main menu</button>`, true);
+  const part = tut.part, prize = passed(part === 1 ? 'basics' : 'walls'); tut = null; game.paused = true; $('coach').hidden = $('ring').hidden = true; store.set('taught', '1');
+  show(`<h2>${part === 1 ? 'You can play now' : 'You know it all'}</h2><p>${part === 1 ? 'That is all you need: gather, build, train, fight. The first mission is easy, and you can pause any time.' : 'In free play the nights never end, so hold out as long as you can. Start on Beginner.'}</p>${prize}<button class="big go" data-a="campaign">${road.save.done ? 'Campaign' : 'Play the first mission'}</button>${part === 1 ? '<button class="big" data-a="lesson2">Learn more: walls and upgrades (3 min)</button>' : '<button class="big" data-a="free">Free play</button>'}<button class="big" data-a="lessons">More to learn</button><button class="big" data-a="home">Main menu</button>`, true);
 }
 $('skip').addEventListener('click', () => { if (!tut) return; play('tap'); tut.next(); });
 function paused() {
   if (game?.solo) game.paused = true;
-  show(`<h2>${game?.solo ? 'Paused' : 'Menu'}</h2>${game?.solo ? '' : `<p>The battle goes on. Game code: ${esc(game.code)}</p>`}<button class="big go" data-a="resume">Return to the keep</button><button class="big" data-a="sounds">Sound</button><button class="big" data-a="how">Quick guide</button>${touch ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}<button class="big" data-a="home">${game?.solo && !tut ? 'Save and leave' : 'Leave the game'}</button>`, true); keepMatch();
+  show(`<h2>${game?.solo ? 'Paused' : 'Menu'}</h2>${game?.solo ? '' : `<p>The battle goes on. Game code: ${esc(game.code)}</p>`}<button class="big go" data-a="resume">Return to the keep</button><div class="pair"><button class="big" data-a="sounds">Sound</button><button class="big" data-a="visuals">Visuals</button></div><button class="big" data-a="how">Quick guide</button>${touch ? '<button class="big" data-a="flip">Rotate the game</button>' : ''}<button class="big" data-a="home">${game?.solo && !tut ? 'Save and leave' : 'Leave the game'}</button>`, true); keepMatch();
 }
 // The sound section of the pause menu. The sliders are our own, because a phone gets its built-in ones
 // wrong while the game is turned on its side.
@@ -209,26 +225,46 @@ const LEVELS = { all: ['Overall', 'Everything at once'], fx: ['Sounds', 'Battle,
 function sounds() {
   const row = ([k, [name, info]]) => `<div class="level"><span><b>${name}</b><small>${info}</small></span><div class="slide" data-k="${k}" role="slider" tabindex="0" aria-label="${name}" aria-valuemin="0" aria-valuemax="100"><i></i><u></u></div><output></output></div>`;
   show(`<h2>Sound</h2>${Object.entries(LEVELS).map(row).join('')}<button class="big go" data-a="unpause">Done</button>`, true);
-  for (const el of menu.querySelectorAll('.slide')) {
-    const k = el.dataset.k, draw = () => { const v = Math.round(sound[k] * 100); el.style.setProperty('--v', sound[k]); el.setAttribute('aria-valuenow', v); el.nextElementSibling.textContent = v ? v + '%' : 'Off'; };
-    const put = v => { setLevel(k, Math.round(v * 20) / 20); store.set('vol-' + k, sound[k]); draw(); }; let held = null;
+  wireLevels(k => sound[k], (k, v) => { setLevel(k, v); store.set('vol-' + k, sound[k]); }, k => { if (k === 'fx' || k === 'all') play('steelpick'); }); // hear the new level
+}
+function wireLevels(get, set, after) {
+  for (const el of menu.querySelectorAll('.level .slide')) {
+    const k = el.dataset.k, draw = () => { const v = Math.round(get(k) * 100); el.style.setProperty('--v', get(k)); el.setAttribute('aria-valuenow', v); el.nextElementSibling.textContent = v ? v + '%' : k === 'detail' ? 'Low' : 'Off'; };
+    const put = v => { set(k, Math.max(0, Math.min(1, Math.round(v * 20) / 20))); draw(); }; let held = null;
     const drag = e => { const b = el.getBoundingClientRect(), len = turned ? b.height : b.width, d = turned ? e.clientY - b.top : e.clientX - b.left; put((d - 16) / (len - 32)); };
-    el.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held = e.pointerId; try { el.setPointerCapture(held); } catch { /* lifted already */ } drag(e); });
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); wake(); held = e.pointerId; try { el.setPointerCapture(held); } catch { /* lifted already */ } drag(e); });
     el.addEventListener('pointermove', e => { if (e.pointerId === held) drag(e); });
-    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { if (held !== null && (k === 'fx' || k === 'all')) play('steelpick'); held = null; }); // hear the new level
-    el.addEventListener('keydown', e => { const d = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05 }[e.key]; if (d) { e.preventDefault(); put(sound[k] + d); } }); draw();
+    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { if (held !== null) after?.(k); held = null; });
+    el.addEventListener('keydown', e => { const d = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05 }[e.key]; if (d) { e.preventDefault(); put(get(k) + d); after?.(k); } }); draw();
   }
 }
+// The visuals section: one tap for the kind of phone, and a slider for each part for anyone who wants to choose.
+function visuals() {
+  const y = $('kit')?.scrollTop || 0, on = eyes.chosen(), v = eyes.view;
+  full(`<header><button class="flat" data-a="unpause">Done</button><h2>Visuals</h2></header><div class="scroll" id="kit"><p class="grad">Pick your phone. If the game feels slow or the phone gets hot, choose Smooth.</p><div class="phones">${Object.entries(eyes.PRESETS).map(([k, [name, info]]) => `<button data-a="preset" data-k="${k}" class="${k === on ? 'on' : ''}" aria-pressed="${k === on}"><b>${name}</b><small>${info}</small></button>`).join('')}</div>
+    <h3 class="head">Or set it yourself</h3><div class="mixer">${Object.entries(eyes.DIALS).map(([k, [name, info]]) => `<div class="level"><span><b>${name}</b><small>${info}</small></span><div class="slide" data-k="${k}" role="slider" tabindex="0" aria-label="${name}" aria-valuemin="0" aria-valuemax="100"><i></i><u></u></div><output></output></div>`).join('')}
+    <button class="flat ${v.fps === 30 ? 'hot' : ''}" data-a="saver" aria-pressed="${v.fps === 30}"><span><b>Battery saver</b><small>Half the pictures per second, for a cooler phone</small></span><em>${v.fps === 30 ? 'On' : 'Off'}</em></button><button class="flat ${v.scenes ? 'hot' : ''}" data-a="scenes" aria-pressed="${v.scenes}"><span><b>Menu battles</b><small>The moving scenes behind the main menu</small></span><em>${v.scenes ? 'On' : 'Off'}</em></button></div></div>`);
+  $('kit').scrollTop = y; dragScroll($('kit')); wireLevels(k => eyes.view[k], (k, n) => { eyes.set(k, n); for (const b of menu.querySelectorAll('.phones button')) b.classList.toggle('on', b.dataset.k === eyes.chosen()); }, k => { if (k === 'detail') resize(true); });
+}
+function dailyResults(o) {
+  const r = game.prize, n = r.stars; show(`<h1>${o.won ? 'Challenge won' : 'The keep has fallen'}</h1><div class="earned">${daily.stars(n)}<small>${n > 2 ? 'Perfect defense' : n ? 'Next star: ' + road.GOALS[n].toLowerCase() : `You held for ${o.nights} of 5 nights.`}</small></div>
+    ${n ? `<p>${r.silver ? `<span class="silver">Reward: <em></em>${r.silver}</span><br>` : ''}Streak: ${daily.plural(r.streak, 'day')}.${r.mile ? ` You reached a milestone: <b class="up">${daily.words(r.mile)}</b>!` : ''}</p>` : '<p>You can try again as often as you like today.</p>'}<button class="big go" data-a="${n > 2 ? 'daily' : 'takeOn'}">${n > 2 ? 'Back to Daily' : 'Try again'}</button>${n > 2 ? '' : '<button class="big" data-a="daily">Back to Daily</button>'}<button class="big" data-a="home">Main menu</button>`, true);
+}
 function results(o) {
-  const solo = game.solo, m = game.mission, last = m && m.i === road.MISSIONS.length - 1;
-  show(`<h1>${o.won ? 'Dawn breaks' : 'The keep has fallen'}</h1><p>${o.won ? m && (m.won || !last) ? m.won || `${m.name} is won. The road goes on.` : 'The Lich King is dust. Nightwall stands.' : o.nights ? `You held for ${o.nights} night${o.nights > 1 ? 's' : ''}.${game.record ? ' That is your longest stand yet.' : ''}` : 'The first night took you.'}</p>
+  const solo = game.solo, m = game.mission, last = m && m.i === road.MISSIONS.length - 1; if (m?.daily) return dailyResults(o);
+  const got = m && o.won ? `<div class="earned">${daily.stars(road.starsFor(o))}<small>${road.starsFor(o) > 2 ? 'Perfect defense' : 'Next star: ' + road.GOALS[road.starsFor(o)].toLowerCase()}</small></div>` : '';
+  show(`<h1>${o.won ? 'Dawn breaks' : 'The keep has fallen'}</h1><p>${o.won ? m && (m.won || !last) ? m.won || `${m.name} is won. The road goes on.` : 'The Lich King is dust. Nightwall stands.' : o.nights ? `You held for ${o.nights} night${o.nights > 1 ? 's' : ''}.${game.record ? ' That is your longest stand yet.' : ''}` : 'The first night took you.'}</p>${got}
     <div class="stats"><span><b>${o.nights}</b>nights held</span><span><b>${o.kills}</b>monsters slain</span><span><b>${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')}</b>time</span>${solo ? `<span><b class="silver"><em></em>${game.won || 0}</b>silver won</span>` : ''}</div>${m ? `<button class="big go" data-a="${o.won ? 'campaign' : 'march'}">${o.won ? 'Back to the road' : 'Try again'}</button>${!o.won && !road.save.gentle ? '<button class="big" data-a="easier">Try again on Beginner</button>' : ''}${o.won && road.canBuy() ? '<button class="big" data-a="shop">Buy a building</button>' : o.won ? '' : '<button class="big" data-a="campaign">The Grave Road</button>'}` : solo ? '<button class="big go" data-a="solo">Play again</button>' : ''}<button class="big" data-a="home">Main menu</button>`, true);
 }
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled || dragged) return; wake(); play('tap'); if (closet.act[b.dataset.a]) { closet.act[b.dataset.a](b.dataset); return wardrobe(); }
   ({ home, free, campaign, shop, boons: () => { resetIcons(); road.leaf(0); boons(); }, raise: () => { if (road.raise(b.dataset.k)) play('built'); boons(); }, leaf: () => { road.leaf(+b.dataset.i); $('kit').scrollTop = 0; menu.querySelector('[data-a=embark]') ? prepare() : boons(); }, higher: () => { road.plan(b.dataset.k, 1); prepare(); }, lower: () => { road.plan(b.dataset.k, -1); prepare(); }, train: () => { if (road.train(b.dataset.k)) play('built'); boons(); }, wardrobe, buy: () => { if (road.buy(b.dataset.k)) play('built'); shop(); }, stop: () => { road.choose(+b.dataset.i); for (const x of menu.querySelectorAll('.stop')) x.classList.toggle('on', x === b); $('stopInfo').innerHTML = road.details(); },
     keepPlacing: () => { menu.hidden = true; }, skipPrep: () => { menu.hidden = true; setOut(); },
-    march: () => fresh(() => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.save.boons, built: { ...road.save.built }, spot: Math.random() * 1e9 | 0, spots: road.save.spots[m.i] }), 0); arrange(); }), gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => startTutorial(2), flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.leaf(0); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => fresh(() => { const kit = road.payKit(); if (kit) { begin(new LocalGame(level, undefined, null, true, kit), 0); arrange(); } else prepare(); }), comeBack, replace: () => { store.drop('match'); const go = onward; onward = null; go?.(); },
+    march: () => fresh(() => { const m = road.mission(road.picked()); begin(new LocalGame(road.save.gentle ? 'beginner' : 'normal', 4000 + m.i * 97, m, false, { ...road.useBoost(), built: { ...road.save.built }, spot: Math.random() * 1e9 | 0, spots: road.save.spots[m.i] }), 0); arrange(); }), gentle: () => { road.gentle(); $('stopInfo').innerHTML = road.details(); }, easier: () => { road.gentle(true); menu.querySelector('[data-a=march]').click(); }, gift: () => { game.cmd({ t: 'gift', k: b.dataset.k }); play('built'); menu.hidden = true; game.paused = false; }, reshuffle: () => { if (road.reshuffle(game.sim.gifts)) show(road.gifts(game.sim.gifts), true); }, how, back: paused, tutorial: () => startTutorial(), lesson2: () => { reading = 'walls'; startTutorial(2); }, lessons: lessonMenu, lesson: () => lesson(b.dataset.k), page: () => { full(lessons.page(reading, +b.dataset.i)); dragScroll($('kit')); }, learned: () => { const r = passed(reading); if (r) { play('dawn'); show(`<h2>Section finished</h2>${r}<button class="big go" data-a="lessons">Back to the tutorial</button>`); } else lessonMenu(); },
+    daily: dailyScreen, claim: () => { const r = daily.claim(); if (!r) return dailyScreen(); play('dawn'); show(`${daily.opened(r)}<button class="big go" data-a="daily">Nice</button>`); }, takeOn: () => fresh(() => { const m = daily.challenge(); begin(new LocalGame('normal', m.seed, m), 0); say(m.text); }),
+    looks, part2: () => { daily.showPart(b.dataset.k); looks(); }, wearSkin: () => { daily.wear(menu.querySelector('.tabs .on').dataset.k, b.dataset.k); undress(); play('built'); looks(); }, buySkin: () => { if (daily.buySkin(b.dataset.k)) { daily.wear(menu.querySelector('.tabs .on').dataset.k, b.dataset.k); undress(); play('built'); } looks(); },
+    boost: () => { road.boost(); $('stopInfo').innerHTML = road.details(); }, pick3: () => { road.pick3(); prepare(); },
+    settings: () => show('<h2>Settings</h2><button class="big" data-a="visuals">Visuals<small>For slower or newer phones</small></button><button class="big" data-a="sounds">Sound</button><button class="big go" data-a="home">Done</button>'), visuals, preset: () => { eyes.preset(b.dataset.k); resize(true); visuals(); }, saver: () => { eyes.set('fps', eyes.view.fps === 30 ? 60 : 30); visuals(); }, scenes: () => { eyes.set('scenes', !eyes.view.scenes); visuals(); }, flip: () => { flip = !flip; resize(true); }, online: () => online(), resume: () => { menu.hidden = true; if (game) game.paused = false; }, solo: () => { resetIcons(); road.leaf(0); road.emptyKit(); prepare(); }, more: () => { road.pack(b.dataset.k, 1); prepare(); }, less: () => { road.pack(b.dataset.k, -1); prepare(); }, empty: () => { road.emptyKit(); prepare(); }, embark: () => fresh(() => { const kit = road.payKit(); if (kit) { begin(new LocalGame(level, undefined, null, true, kit), 0); arrange(); } else prepare(); }), comeBack, replace: () => { store.drop('match'); const go = onward; onward = null; go?.(); },
     sounds, unpause: () => (game ? paused() : home()),
     host: () => connect({ j: 'create' }), join: () => { const c = $('cd').value.trim().toUpperCase(); c.length === 4 ? connect({ j: 'join', code: c }) : $('cd').focus(); }, begin: () => game.send({ j: 'start' }) })[b.dataset.a]();
 });
@@ -260,10 +296,10 @@ function hint() { // one nudge at a time for a first game
 }
 // Sound at a place on the map: panned across the screen, fading out past its edges and when zoomed far out.
 function heard(k, x, y, vol = 1) { const [sx, sy] = world.toScreen(x, y), off = Math.max(0, -sx, sx - W, -sy, sy - H); play(k, vol * Math.max(0, 1 - off / 260) * Math.min(1, 0.55 + world.cam.z / 90), (sx / W - 0.5) * 1.3); }
-const SHOTS = ['arrow', 'dark', 'grave', 'frost', 'catapult', 'bolt'], LANDS = ['', 'blast', 'blast', 'ice', 'boom', 'hit'], CASTS = ['medi', 'fire', 'freeze', 'warcry', 'stone', 'glow'], MELEE = new Set(['recruit', 'footman', 'knight', 'ghoul', 'hound', 'brute', 'behemoth', 'rider']);
-const FEET = { worker: 'march', recruit: 'march', footman: 'march', archer: 'march', mage: 'march', warlock: 'march', nurse: 'march', knight: 'hooves', rider: 'hooves', catapult: 'wheels', ballista: 'wheels', ghoul: 'shuffle', acolyte: 'shuffle', bones: 'shuffle', hound: 'march', brute: 'stomp', behemoth: 'stomp', lich: 'stomp' };
-const HURT = { ghoul: 'moan', acolyte: 'hiss', bones: 'rattle', rider: 'rattle', hound: 'yelp', brute: 'bellow', behemoth: 'bellow', lich: 'bellow', catapult: 'latch', ballista: 'latch' }, DIE = { ghoul: 'gurgle', acolyte: 'wraith', bones: 'bones', rider: 'bones', hound: 'howl', brute: 'fallen', behemoth: 'fallen', lich: 'fallen', catapult: 'crumble', ballista: 'crumble' };
-const SHOUT = { recruit: ['yell', 'grunt'], footman: ['yell', 'grunt'], knight: ['yell', 'grunt'], archer: ['grunt'], ghoul: ['moan'], bones: ['rattle'], rider: ['rattle'], acolyte: ['hiss'], lich: ['laugh'] };
+const SHOTS = ['arrow', 'dark', 'grave', 'frost', 'catapult', 'bolt'], LANDS = ['', 'blast', 'blast', 'ice', 'boom', 'hit'], CASTS = ['medi', 'fire', 'freeze', 'warcry', 'stone', 'glow'], MELEE = new Set(['recruit', 'footman', 'knight', 'ghoul', 'hound', 'brute', 'behemoth', 'rider', 'spear']);
+const FEET = { worker: 'march', recruit: 'march', footman: 'march', archer: 'march', mage: 'march', warlock: 'march', nurse: 'march', knight: 'hooves', rider: 'hooves', catapult: 'wheels', ballista: 'wheels', ghoul: 'shuffle', acolyte: 'shuffle', bones: 'shuffle', spear: 'shuffle', hound: 'march', brute: 'stomp', behemoth: 'stomp', lich: 'stomp' };
+const HURT = { ghoul: 'moan', acolyte: 'hiss', bones: 'rattle', spear: 'rattle', rider: 'rattle', hound: 'yelp', brute: 'bellow', behemoth: 'bellow', lich: 'bellow', catapult: 'latch', ballista: 'latch' }, DIE = { ghoul: 'gurgle', acolyte: 'wraith', bones: 'bones', spear: 'bones', rider: 'bones', hound: 'howl', brute: 'fallen', behemoth: 'fallen', lich: 'fallen', catapult: 'crumble', ballista: 'crumble' };
+const SHOUT = { recruit: ['yell', 'grunt'], footman: ['yell', 'grunt'], knight: ['yell', 'grunt'], archer: ['grunt'], ghoul: ['moan'], bones: ['rattle'], spear: ['rattle'], rider: ['rattle'], acolyte: ['hiss'], lich: ['laugh'] };
 const PICKED = { keep: 'belltap', barracks: 'steelpick', hovel: 'latch', store: 'latch', workshop: 'hammer', hut: 'hammer', sanctum: 'dark', altar: 'crystal', tent: 'heal', academy: 'page', tower: 'arrow', spire: 'frost', scarecrow: 'dark', wall: 'stone2', gate: 'latch' };
 // The click answers with whoever or whatever you picked.
 const answer = l => { const e = l[0]; if (!e) return; world.mark(e.u ? e.rx : e.x + e.s / 2, e.u ? e.ry : e.y + e.s * 0.7, '#f3e3b0'); if (!e.u) return play(e.k === 'auto' ? rig(world.t[e.y * N + e.x]).sound : PICKED[e.k] || 'latch', 0.8); if (e.k === 'catapult' || e.k === 'ballista') return play('wheels'); play('aye'); if (e.k === 'knight' && Math.random() < 0.3) play('neigh', 0.7); };
@@ -294,12 +330,15 @@ function onSnap(s) {
     else if (v[0] === 'shot') { heard(SHOTS[v[5]] || 'arrow', v[1], v[2]); const land = LANDS[v[5]]; if (land && !v[7]) { const w = world; setTimeout(() => { if (world === w && !game?.still) heard(land, v[3], v[4], v[5] === 3 && !v[6] ? 0.6 : 1); }, v[5] === 4 ? 700 : v[5] < 4 ? 320 : 200); } }
     else if (v[0] === 'die') { const k = KINDS[v[3]], u = UNITS[k]; heard(u ? DIE[k] || 'cry' : 'crumble', v[1], v[2]); }
     else if (v[0] === 'boss') play('boss');
+    else if (v[0] === 'rise') { if (Math.random() < 0.5) heard('rattle', v[1], v[2]); }
+    else if (v[0] === 'snuff') { heard('freeze', v[1], v[2]); say('A wave of cold puts the torches out', true); }
+    else if (v[0] === 'rage') { play('laugh'); play('boss'); say(v[3] > 1 ? 'The Lich King is furious. More of the dead rise.' : 'The Lich King grows angry', true); }
     else if (v[0] === 'land') { if (LANDS[v[3]]) heard(LANDS[v[3]], v[1], v[2]); }
     else if (v[0] === 'cast') play(CASTS[v[3]]);
   }
   if (s.ow && !s.over && !tut) { if (!game.giftAt) game.giftAt = now + 1500; else if (now > game.giftAt && menu.hidden) { game.giftAt = 0; game.paused = true; road.newCards(game.sim.gifts); show(road.gifts(game.sim.gifts), true); const l = [...menu.querySelectorAll('button')]; for (const x of l) x.style.pointerEvents = 'none'; setTimeout(() => { for (const x of l) x.style.pointerEvents = ''; }, 500); play('dawn'); } } // the short wait keeps a tap meant for the battlefield off the cards
   if (s.ev.some(v => v[0] === 'dawn')) keepMatch(); // tonight's silver has been paid, so it cannot be earned again from an older save
-  if (s.over) { if (game.solo && !tut) store.drop('match'); if (game.mission) game.won = road.pay(s.over, game.mission); play(s.over.won ? 'dawn' : 'boss'); const gm = game; setTimeout(() => { if (game === gm) { hud.hidden = true; results(s.over); } }, 1400); }
+  if (s.over) { if (game.solo && !tut) store.drop('match'); if (game.mission?.daily) game.prize = daily.finish(s.over, game.mission); else if (game.mission) game.won = road.pay(s.over, game.mission); play(s.over.won ? 'dawn' : 'boss'); const gm = game; setTimeout(() => { if (game === gm) { hud.hidden = true; results(s.over); } }, 1400); }
 }
 
 // --- selection and orders ------------------------------------------------------
@@ -586,7 +625,7 @@ const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent
 function hudTick(now, dt) {
   coach(dt);
   const s = world.s, p = pl(), night = s.ph === 'night'; hud.classList.toggle('night', night);
-  { const can = !night && !!game.solo && !s.over; $('dusk').hidden = !can; $('clock').classList.toggle('can', can); $('dusk').classList.toggle('sure', sure()); set('duskT', sure() ? 'Sure?' : 'Skip'); }
+  { const can = !!game.solo && !s.over && !(night && tut), up = night && !!s.cl; $('dusk').hidden = !can; $('clock').classList.toggle('can', can); $('dusk').classList.toggle('sure', !night && sure()); $('dusk').classList.toggle('sunny', night); $('dusk').classList.toggle('ready', up); $('dusk').setAttribute('aria-label', night ? up ? 'Skip to day' : 'Skip to day, once all monsters are dead' : 'Skip to night'); set('duskT', night ? up ? 'Day' : 'Day' : sure() ? 'Sure?' : 'Skip'); }
   { const on = !!game.solo && !tut && !s.over; $('pace').hidden = !on; if (on) { $('pace').classList.toggle('held', game.held); set('haltT', game.held ? 'Unpause' : ''); $('halt').setAttribute('aria-label', game.held ? 'Unpause' : 'Pause'); set('rate', game.speed + 'x'); $('rate').classList.toggle('on', game.speed > 1); } }
   set('phase', night ? s.of ? `Night ${s.n} of ${s.of}` : `Night ${s.n}` : s.n ? `Day ${s.n + 1}` : 'Day 1'); $('sun').style.width = Math.min(100, s.left / (night ? NIGHT : s.day || DAY) * 100) + '%';
   set('threat', offline ? 'Reconnecting' : night ? (s.left ? `Dawn in ${s.left}s` : `Slay the ${boss() === 'lich' ? game.mission?.guard ? 'Lich King and his giants' : 'Lich King' : game.mission?.guard ? 'behemoths' : 'behemoth'}`) : `Night in ${s.left}s, ${fronts(s).replace(/^the /, '')}`);
@@ -634,9 +673,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) away(
 // --- main loop -----------------------------------------------------------------
 let prev = performance.now(), frames = 0;
 function frame(now) {
+  if (eyes.view.fps < 60 && now - prev < 30) return requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now; if (++frames % 20 === 0) resize();
   if (game) game.tick(dt, onSnap);
-  if (world.still) { if (menu.classList.contains('full') && !menu.hidden) return requestAnimationFrame(frame); world = reel.tick(dt, now, W, H, menu.classList.contains('shade') ? 0 : Math.min(386, W * 0.5)); } // nothing to draw behind a full screen
+  if (world.still) { if (menu.classList.contains('full') && !menu.hidden) return requestAnimationFrame(frame); if (!eyes.view.scenes && reel.t > 1.5) return requestAnimationFrame(frame); world = reel.tick(dt, now, W, H, menu.classList.contains('shade') ? 0 : Math.min(386, W * 0.5)); } // nothing to draw behind a full screen
   else {
     let x = stick ? stick[0] : 0, y = stick ? stick[1] : 0; if (keys.has('a') || keys.has('arrowleft')) x--; if (keys.has('d') || keys.has('arrowright')) x++; if (keys.has('w') || keys.has('arrowup')) y--; if (keys.has('s') || keys.has('arrowdown')) y++;
     const v = 560 / world.cam.z * dt; world.cam.x += x * v; world.cam.y += y * v;

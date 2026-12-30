@@ -92,7 +92,7 @@ test('the numbers in the Academy panel match what happens in a fight', () => {
 });
 test('monsters have beasts and no siege machines; your siege machines are untouched', () => {
   const seen = new Set(); for (let i = 1; i < 8; i++) for (let n = 0; n < 7; n++) { const s = new Sim(i, 4); s.night = n; s.startNight(); for (const q of s.queue) seen.add(q.k); }
-  assert.deepEqual([...seen].sort(), ['acolyte', 'behemoth', 'bones', 'brute', 'ghoul', 'hound', 'lich', 'rider']);
+  assert.deepEqual([...seen].sort(), ['acolyte', 'behemoth', 'bones', 'brute', 'ghoul', 'hound', 'lich', 'rider', 'spear']);
   const f = UNITS.footman; for (const k of ['hound', 'behemoth']) assert.ok(UNITS[k].hp > f.hp && UNITS[k].cd > f.cd && UNITS[k].dmg > f.dmg);
   assert.ok(UNITS.catapult.dmg === 42 && UNITS.ballista.dmg === 34 && BUILDINGS.workshop.trains.length === 2);
   const wins = (k, n) => { const s = new Sim(4, 1); s.left = 9999; s.phase = 'night'; for (let i = 0; i < n; i++) s.addUnit('footman', 0, 27 + i, 14); const b = s.addUnit(k, -1, 28, 10); for (let i = 0; i < 1200 && s.ents.has(b.id); i++) s.step(); return !s.ents.has(b.id); };
@@ -456,4 +456,16 @@ test('squads bought for a run are placed before it starts too, and what is not p
   assert.deepEqual(army().map(u => [u.k, u.x, u.y]), [['footman', s.keep.x + 1.5, s.keep.y + 6.5]]); s.cmd(0, { t: 'shift', w: 'footman0', x: s.keep.x + 2, y: s.keep.y + 6 }); assert.equal(army().length, 1);
   for (let i = 0; i < 20; i++) s.step(); s.snapshot(); assert.equal(army().length, 1); assert.deepEqual(s.gifted.map(g => g.work), ['footman0']); s.cmd(0, { t: 'place' }); s.cmd(0, { t: 'shift', w: 'beds', x: 20, y: 20 }); assert.equal([...s.ents.values()].filter(e => e.k === 'hovel').length, 0, 'too late');
   const t = new Sim(3, 1, 'normal', null, true, { troops: 3 }); t.cmd(0, { t: 'place' }); assert.equal([...t.ents.values()].filter(e => e.k === 'footman' || e.k === 'archer').length, 6);
+});
+
+test('the Lich King raises only skeletons, more of them the angrier he is, and never stops for soldiers', () => {
+  const s = new Sim(7, 1, 'normal', null, true); for (const p of s.players) p.gold = 0; s.phase = 'night'; s.night = 7; s.left = 9999; s.queue = [];
+  const l = s.addUnit('lich', -1, 28, 6), y = l.y, seen = new Set(); s.addUnit('footman', 0, 28, 9); let snuffed = 0;
+  for (let i = 0; i < 700; i++) { if (i === 250) l.hp = l.max * 0.3; s.step(); for (const v of s.events) if (v[0] === 'snuff') snuffed++; s.events = []; for (const e of s.ents.values()) if (e.o === -1) seen.add(e.k); }
+  assert.ok(seen.has('spear') && [...seen].every(k => ['bones', 'lich', 'spear'].includes(k)), [...seen].join()); assert.ok(snuffed > 0, 'his cold wave'); assert.ok(l.y > y + 3, 'kept walking');
+});
+test('the night can only be ended early once every monster is dead', () => {
+  const s = new Sim(3, 1); s.phase = 'night'; s.night = 1; s.left = 40; s.queue = []; const g = s.addUnit('ghoul', -1, 28, 4);
+  s.cmd(0, { t: 'dawn' }); s.step(); assert.equal(s.phase, 'night'); assert.equal(s.snapshot().cl, 0);
+  s.ents.delete(g.id); s.bad = []; assert.equal(s.snapshot().cl, 1); s.cmd(0, { t: 'dawn' }); s.step(); assert.equal(s.phase, 'day');
 });

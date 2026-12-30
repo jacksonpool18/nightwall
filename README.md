@@ -12,6 +12,10 @@ A dark fantasy RTS for iPhone and Samsung/Android phones. Up to four players hol
 | `www/js/render.js`, `art.js` | Drawing |
 | `www/js/main.js` | Touch controls, menus, buttons |
 | `www/js/tutorial.js` | The optional tutorial, step by step |
+| `www/js/lessons.js` | The tutorial menu and its illustrated guides |
+| `www/js/daily.js` | Login rewards, the daily challenge, stars and the streak |
+| `www/js/skins.js` | Looks for the keep, walls and towers |
+| `www/js/visuals.js` | The Visuals settings: presets and sliders |
 | `www/js/net.js`, `server/server.js` | Online play. The server runs the match; phones only send orders |
 | `test/balance.js` | `node test/balance.js 3 2`: a bot match on map 3 with 2 players |
 

@@ -6,7 +6,7 @@ const FOOT = { at: [-0.04, -0.37], r: [0.15, 0.2], head: [0.0, -0.74] };
 const KIND = {
   worker: { of: 'cloth' }, recruit: { of: 'cloth' }, archer: { of: 'cloth' }, nurse: { of: 'cloth' }, mage: { of: 'cloth' }, warlock: { of: 'cloth' }, acolyte: { of: 'cloth' }, footman: { of: 'steel' },
   knight: { of: 'steel', at: [-0.05, -0.8], r: [0.14, 0.14], head: [-0.03, -1.16], also: { of: 'hide', at: [-0.02, -0.44], r: [0.32, 0.08] }, z: 1.15 }, rider: { of: 'cloth', at: [-0.06, -0.78], r: [0.14, 0.15], head: [-0.04, -1.25], also: { of: 'bone', at: [0, -0.44], r: [0.3, 0.08] }, z: 1.15 },
-  ghoul: { of: 'hide', at: [-0.06, -0.42], r: [0.15, 0.17], head: [0.08, -0.7] }, bones: { of: 'bone', at: [0, -0.44], r: [0.14, 0.16], head: [-0.03, -0.82] }, hound: { of: 'hide', at: [-0.12, -0.52], r: [0.4, 0.11], head: 0, z: 1.3 },
+  ghoul: { of: 'hide', at: [-0.06, -0.42], r: [0.15, 0.17], head: [0.08, -0.7] }, bones: { of: 'bone', at: [0, -0.44], r: [0.14, 0.16], head: [-0.03, -0.82] }, spear: { of: 'bone', at: [0, -0.44], r: [0.14, 0.16], head: [-0.03, -0.86] }, hound: { of: 'hide', at: [-0.12, -0.52], r: [0.4, 0.11], head: 0, z: 1.3 },
   behemoth: { of: 'hide', at: [-0.12, -0.86], r: [0.64, 0.32], head: 0, z: 2.2 }, brute: { of: 'hide', at: [-0.06, -0.68], r: [0.27, 0.28], head: [0.14, -1.24], z: 1.6 }, lich: { of: 'cloth', at: [-0.06, -0.8], r: [0.28, 0.44], head: [-0.04, -1.7], z: 1.9 },
   horse: { of: 'hide', at: [-0.02, -0.5], r: [0.32, 0.1], head: 0, z: 1.2 }, bonehorse: { of: 'bone', at: [0, -0.5], r: [0.32, 0.1], head: 0, z: 1.2 },
   catapult: { of: 'wood', at: [0, -0.44], r: [0.56, 0.09], head: 0, z: 1.7 }, ballista: { of: 'wood', at: [0, -0.4], r: [0.42, 0.07], head: 0, z: 1.6 },

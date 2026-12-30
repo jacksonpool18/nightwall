@@ -1,9 +1,11 @@
 // Draws the world from the latest server snapshot.
+import { view } from './visuals.js';
+import { flair, skinOf } from './skins.js';
 import { rig, rigSprite, rigKit } from './rigs.js';
 import { person, hulk, lodged } from './fallen.js';
 import { sprite, cache, shade, skull } from './brush.js';
 import { burn, blaze, holder } from './fire.js';
-import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, CREWS, crewed, sideAngle, edgePoint, FRONT, LURE, crowded } from './sim.js';
+import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, CREWS, crewed, sideAngle, edgePoint, FRONT, LURE, crowded, mood } from './sim.js';
 import { raising } from './raise.js';
 import { badge, badgeAt } from './rank.js';
 import { kitOf, buildingSprite, livePicture, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
@@ -67,6 +69,9 @@ export class World {
       else if (v[0] === 'hit') this.fx.push({ t: 'hit', x: v[1], y: v[2], t0: now, d: 0.18 });
       else if (v[0] === 'parry') { this.fx.push({ t: 'parry', x: v[1], y: v[2], t0: now, d: 0.35 }); const e = this.ents.get(v[3]); if (e) { e.parry = now; e.pby = v[4] || 0; } }
       else if (v[0] === 'die') { this.fx.push({ t: 'die', x: v[1], y: v[2], big: !UNITS[KINDS[v[3]]], t0: now, d: 0.9 }); if (KINDS[v[3]] === 'keep' || KINDS[v[3]] === 'lich') this.shake = 1; }
+      else if (v[0] === 'rise') { this.fx.push({ t: 'dirt', x: v[1], y: v[2], t0: now, d: 0.7 }); this.fx.push({ t: 'boom', x: v[1], y: v[2], c: 2, sm: 1, t0: now, d: 0.6 }); const e = this.ents.get(v[3]); if (e) e.rising = now; }
+      else if (v[0] === 'snuff') { this.fx.push({ t: 'cold', x: v[1], y: v[2], r: v[3], t0: now, d: 0.9 }); this.shake = Math.max(this.shake || 0, 0.25); for (const e of this.ents.values()) if (e.o !== -1 && Math.hypot((e.rx ?? e.x + e.s / 2) - v[1], (e.ry ?? e.y + e.s / 2) - v[2]) < v[3]) e.snuffed = now + v[4] * 1000; }
+      else if (v[0] === 'rage') { this.shake = 1; this.fx.push({ t: 'cold', x: v[1], y: v[2] - 0.6, r: 3.6, c: '150,255,120', t0: now, d: 1.1 }); }
       else if (v[0] === 'boom') this.fx.push({ t: 'boom', x: v[1], y: v[2], c: v[3], t0: now, d: 0.5 });
       else if (v[0] === 'ready') { // someone new: they run out of the door they were trained behind
         let u = null, b = null, ud = 0.8, bd = 3.5; for (const e of this.ents.values()) { if (e.u) { const d = Math.hypot(e.x - v[1], e.y - v[2]); if (e.born === now && e.o === v[3] && d < ud) { ud = d; u = e; } } else if (BUILDINGS[e.k].trains && e.prog === 100) { const d = Math.hypot(e.x + e.s / 2 - v[1], e.y + e.s - v[2]); if (d < bd) { bd = d; b = e; } } }
@@ -128,7 +133,7 @@ export class World {
     const on = e.men?.filter(m => m.on && m.rx != null), m = on?.length && Math.random() < 0.8 ? on[Math.floor(Math.random() * on.length)] : e, vx = e.x - e.px, vy = e.y - e.py, L = Math.hypot(vx, vy) || 1, big = f.big || e.k === 'behemoth' || f.wide ? 2.2 : f.hoof || e.k === 'hound' ? 1.8 : 1.3;
     l.push({ x: m.rx - vx / L * 0.22 * big + (Math.random() - 0.5) * 0.2, y: m.ry - vy / L * 0.16 + (Math.random() - 0.5) * 0.08, dx: -vx / L * 0.4, t0: now, d: 1100 + Math.random() * 700, big, a: (e.vis ?? 1) * (0.72 + Math.random() * 0.25) });
   }
-  murk() { return this.pace > 0.042 ? 90 : 280; } // a phone that is struggling gets less dust
+  murk() { return (this.pace > (view.fps < 60 ? 0.06 : 0.042) ? 90 : 280) * view.dust; } // a phone that is struggling gets less dust
   // A fight churns up thick clouds that hang over it. Some of it is behind the fighters and some, thinner, in front.
   brawl(e, now, dt) {
     const f = FIG[e.k], n = e.men ? e.up + 1 : 1, l = this.dusts ||= []; e.churn = (e.churn || 0) + dt * (3 + Math.min(6, n) * 0.8); if (e.churn < 1) return; e.churn = 0; if (l.length > this.murk()) return;
@@ -150,6 +155,7 @@ export class World {
     });
   }
   bury(e) {
+    if (view.gore < 0.05 || !e.stuck && view.gore < 1 && (e.id * 0.618) % 1 > view.gore) return;
     const i = Math.floor(e.ry) * N + Math.floor(e.rx); if (!(i >= 0 && i < N * N) || (e.stuck ? this.at[i] : this.gore[i] > 5)) return; const full = (e.stuck ? 0 : ++this.gore[i]) > 4, reach = 1.7; // a heap of this many is plenty for one spot
     // They are painted on sharp sheets of 8 by 8 tiles, made where the fighting is; past 16 sheets, straight onto the ground.
     for (let b = Math.floor((e.ry - reach) / 8); b <= Math.floor((e.ry + reach) / 8); b++) for (let a = Math.floor((e.rx - reach) / 8); a <= Math.floor((e.rx + reach) / 8); a++) {
@@ -166,10 +172,10 @@ export class World {
         for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#5a4833' : '#4a3a2a'; g.beginPath(); g.ellipse(-0.27 + i * 0.067, 0.1 + r() * 0.04, 0.05, 0.028, 0, 0, 7); g.fill(); }
       } else { for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = r() * 0.16; g.fillStyle = i % 2 ? '#4a3a2a' : '#5a4833'; g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.6, 0.045, 0.028, a, 0, 7); g.fill(); } g.rotate(Math.atan2(-0.55 + Math.sin(e.a) * 0.3, -Math.cos(e.a))); bolt(g, 0.72, true); }
       g.restore(); return; }
-    const turn = e.nth || 0, pose = turn % 3, f = FIG[e.k], r = rng(e.id * 131 + 7 + turn * 7919), machine = e.k === 'catapult' || e.k === 'ballista', bony = e.k === 'bones' || e.k === 'lich' || e.k === 'rider', size = f.big ? 1.7 : f.hoof || f.wide ? 1.3 : 1;
+    const turn = e.nth || 0, pose = turn % 3, f = FIG[e.k], r = rng(e.id * 131 + 7 + turn * 7919), machine = e.k === 'catapult' || e.k === 'ballista', bony = e.k === 'bones' || e.k === 'spear' || e.k === 'lich' || e.k === 'rider', size = f.big ? 1.7 : f.hoof || f.wide ? 1.3 : 1;
     g.save(); g.setTransform(P * e.sc, 0, 0, P * e.sc, (e.rx - ox) * P, (e.ry - oy) * P); g.lineCap = g.lineJoin = 'round';
     if (!machine) { // blood: a pool, then drops thrown the way they fell
-      const c = e.o >= 0 ? '#701516' : { ghoul: '#33381c', acolyte: '#1f3a34', bones: '#4a4438', lich: '#16463d', rider: '#4a4438' }[e.k] || '#430f16', n = bony ? 7 : 16; g.fillStyle = c;
+      const c = e.o >= 0 ? '#701516' : { ghoul: '#33381c', acolyte: '#1f3a34', bones: '#4a4438', spear: '#4a4438', lich: '#16463d', rider: '#4a4438' }[e.k] || '#430f16', n = bony ? 7 : 16; g.fillStyle = c;
       g.globalAlpha = 0.62; if (!bony) for (let j = 0; j < 5; j++) { // dry bones leave no pool, which would look like a shadow
         g.beginPath(); g.ellipse((r() - 0.5) * 0.4 * size, (r() - 0.5) * 0.2 * size, (0.16 + r() * 0.2) * size, (0.08 + r() * 0.1) * size, r() * 3, 0, 7); g.fill(); }
       for (let j = 0; j < n; j++) { const a = r() * 6.28, d = (0.3 + r() * r() * 0.75) * size, w = 0.02 + r() * 0.045; g.globalAlpha = 0.45 + r() * 0.35; g.beginPath(); g.ellipse(Math.cos(a) * d - e.away * 0.12, Math.sin(a) * d * 0.62, w * (1 + r()), w * 0.8, a, 0, 7); g.fill(); }
@@ -191,14 +197,14 @@ export class World {
       const at = (x, y, sc, draw, a = way2) => { g.save(); g.translate(x, y); g.scale(w * sc, sc * 0.88); g.rotate(a); draw(); g.restore(); };
       const flat = pose === 1, lie = flat ? (r() - 0.5) * 0.4 : way2, steed = legs => at(0, 0, 1, () => hulk(g, r, { flat, legs, mid: [0, -0.55], body: () => put(g, steedSprite(e.k, e.o, e.id), 0, 0), eyes: [[0.6, -0.87, 0.034]], lid: '#8a8070', dry: 1 }), lie);
       const relic = e.o >= 0 && !f.big && !f.hoof && !chief && way > 0.82; // most leave a body; some only what they carried
-      const doll = { leg: f.leg || d.leg, skin: d.skin, sleeve: e.k === 'bones' || e.k === 'lich' ? 0 : d.bare ? d.skin : d.metal || shade(d.coat || '#777777', 0.75), robe: d.robe, bare: d.bare, wide: d.wide }, free = e.k !== 'bones' && (['ghoul', 'lich', 'archer'].includes(e.k) || r() < 0.55); // whether the weapon is still in the hand
+      const doll = { leg: f.leg || d.leg, skin: d.skin, sleeve: e.k === 'bones' || e.k === 'spear' || e.k === 'lich' ? 0 : d.bare ? d.skin : d.metal || shade(d.coat || '#777777', 0.75), robe: d.robe, bare: d.bare, wide: d.wide }, free = e.k !== 'bones' && e.k !== 'spear' && (['ghoul', 'lich', 'archer'].includes(e.k) || r() < 0.55); // whether the weapon is still in the hand
       if (!relic) {
         if (e.k === 'knight') steed([[-0.36, -0.22, 0.2, 0.34], -0.36, 0.085, '#3f322b', '#1a1412', 0.36]);
         else if (e.k === 'rider') steed([[-0.36, -0.22, 0.2, 0.34], -0.36, 0.06, '#a89f86', '#4a4438', 0.36]);
         if (f.hoof === 1 || f.hoof === 2) at(-w * 0.12, 0.44, 0.95, () => person(g, r, { body: top(body, 0.6), clip: [-0.34, 0.2] }, { ...doll, hip: 0.02, neckAt: 0.62 }, [0, -0.36], pose), r() * 6.283); // the rider, thrown clear
         else if (e.k === 'hound') at(0, 0, 1, () => hulk(g, r, { flat, legs: [[-0.46, -0.3, 0.2, 0.36], -0.34, 0.1, '#5a5060', '#e6dec6', 0.36], mid: [0, -0.55], body: () => put(g, body, 0, 0), head: () => put(g, arm, 0, 0), neck: [0.36, -0.62], eyes: [[0.65, -0.74, 0.036]], lid: '#857a88', tongue: [0.76, -0.48] }), lie);
         else if (e.k === 'behemoth') at(0, 0, 1, () => hulk(g, r, { flat, legs: [[-0.7, -0.46, 0.3, 0.54], -0.5, 0.22, '#5c5452', '#d9d0b8', 0.52], mid: [0, -0.8], body: () => put(g, body, 0, 0), head: () => put(g, arm, 0, 0), neck: [0.46, -0.9], eyes: [[0.855, -0.93, 0.062]], lid: '#8a7a5c', tongue: [0.86, -0.52] }), lie);
-        else if (e.k === 'bones') { const q = heapSprite((e.id + turn) % 5); at(0, 0.06, 1, () => put(g, q, 0, 0), (r() - 0.5) * 0.5); } // a skeleton falls apart into a heap
+        else if (e.k === 'bones' || e.k === 'spear') { const q = heapSprite((e.id + turn) % 5); at(0, 0.06, 1, () => put(g, q, 0, 0), (r() - 0.5) * 0.5); } // a skeleton falls apart into a heap
         else at(0, 0, 1.04, () => person(g, r, { body, arm: free ? arm : null }, doll, f.at, pose));
       }
       // what is still sticking out of them: often for monsters, seldom for your own
@@ -311,6 +317,8 @@ export class World {
   figure(g, e, now) {
     if (e.cap) return; // no commander any more
     if (FIG[e.k].wheels && !e.solo) { e.solo = 1; this.crew(g, e, now); this.figure(g, e, now); this.crew(g, e, now, true); e.solo = 0; return; }
+    if (e.rising) { const p = (now - e.rising) / 900; if (p >= 1) e.rising = 0; else if (!e.climb) { e.climb = 1; g.save(); g.beginPath(); g.rect(e.rx - 3, e.ry - 4, 6, 4.12); g.clip(); g.translate(0, (1 - p) ** 2 * 1.3); this.figure(g, e, now); g.restore(); e.climb = 0; return; } }
+    if (e.k === 'lich' && !e.court) { e.court = 1; court(g, e, now, false); this.figure(g, e, now); court(g, e, now, true); e.court = 0; return; }
     if (e.men && !e.solo) { // drawn at the leader's own spot, with the leader's own wounds
       const { rx, ry, parry, hurt, hp, max } = e; e.rx += e.bx || 0; e.ry += e.by || 0; e.solo = 1; e.hurt = e.sting; e.hp = e.own; e.max = 1; if (e.pby) e.parry = 0; this.figure(g, e, now); Object.assign(e, { rx, ry, parry, hurt, hp, max, solo: 0 }); return; }
     const s = size(e.k), b = alpha(e.k) ? 1.14 : 1; g.save(); g.translate(e.rx, e.ry); g.scale(s * b, s); g.translate(-e.rx, -e.ry); (this.crowd && e.men || e.ice > 0.03 && (e.men || e.o < 0)) && !(now - e.parry < 400) ? this.leader(g, e, now) : this.unit(g, e, now); g.restore(); }
@@ -318,7 +326,7 @@ export class World {
     const f = FIG[e.k], a = e.swing ? (now - e.swing) / 1000 / f.t : 1, how = style(e.k, e.id, e.o), walk = e.moving ? Math.sin((e.gait ?? now / (f.hoof ? 75 : 95)) + e.ph) : 0, glee = f.hand && e.moving && a >= 1, breath = f.wheels ? Math.abs(Math.sin((e.roll || 0) * 8)) * 0.013 : e.moving ? Math.abs(walk) * bounce(e.k) : Math.sin(now / 600 + e.ph) * 0.012;
     const m = a < 1 ? MOVES[how](a) : REST, [turn, push, lift = 0] = m, team = e.o;
     const seen = (e.vis ?? 1) * (e.door ? Math.min(1, (now - e.door.t0) / 150) : 1); if (seen < 0.03) return; // out in the dark: only what glows is drawn, later, over the night
-    if (e.cast > 0.06) { const L = f.big ? 1.5 : f.hoof || f.wide ? 1.15 : 0.8; g.save(); g.translate(e.rx, e.ry); g.rotate(e.castA); g.fillStyle = `rgba(0,0,0,${0.5 * e.cast * seen})`; g.beginPath(); g.ellipse(L * 0.62, 0, L * 0.72, f.big || f.hoof ? 0.24 : 0.14, 0, 0, 7); g.fill(); g.restore(); }
+    if (e.cast > 0.06 && view.light > 0.5) { const L = f.big ? 1.5 : f.hoof || f.wide ? 1.15 : 0.8; g.save(); g.translate(e.rx, e.ry); g.rotate(e.castA); g.fillStyle = `rgba(0,0,0,${0.5 * e.cast * seen})`; g.beginPath(); g.ellipse(L * 0.62, 0, L * 0.72, f.big || f.hoof ? 0.24 : 0.14, 0, 0, 7); g.fill(); g.restore(); }
     g.globalAlpha = seen;
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(e.rx, e.ry, UNITS[e.k].boss ? 0.65 : f.big ? 0.7 : f.hoof ? 0.55 : f.wide ? 0.45 : 0.27, f.big ? 0.2 : 0.13, 0, 0, 7); g.fill();
     if (e.fl) for (const [bit, c] of [[1, '#8fdcff'], [2, '#ff8a4a'], [4, '#c9d6e6']]) if (e.fl & bit) { g.strokeStyle = c; g.lineWidth = 0.06; g.beginPath(); g.ellipse(e.rx, e.ry, 0.3 + bit * 0.05, 0.14 + bit * 0.025, 0, 0, 7); g.stroke(); }
@@ -372,13 +380,14 @@ export class World {
     if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
     if (e.k !== 'wall' && e.k !== 'gate') g.drawImage(gloom(), e.x + e.s * 0.55, e.y + e.s * 0.36, e.s * 0.72 + 0.65, e.s * 0.7); // it throws a shadow to the right
-    if (BUILDINGS[e.k].auto) put(g, this.look(e), e.x, e.y); else { const [p, life] = livePicture(e.k, e.o, this.fort(e.k), kindOfWall(e)); put(g, p, e.x, e.y); if (life.length) { g.save(); g.translate(e.x, e.y); enliven(g, life, performance.now(), e.ph); g.restore(); } }
+    if (BUILDINGS[e.k].auto) put(g, this.look(e), e.x, e.y); else { const [p, life] = view.life ? livePicture(e.k, e.o, this.fort(e.k), kindOfWall(e)) : [buildingSprite(e.k, e.o, this.fort(e.k), kindOfWall(e)), []]; put(g, p, e.x, e.y); if (life.length && view.life) { g.save(); g.translate(e.x, e.y); enliven(g, life, performance.now(), e.ph); g.restore(); } }
     if (BUILDINGS[e.k].auto) { // the material it gathers rises from it
       const kind = this.t[e.y * N + e.x]; g.save(); g.translate(e.x, e.y); rig(kind).live(g, performance.now() / 1000 + e.ph); g.restore(); const t = (performance.now() / 1300 + e.ph) % 1; g.globalAlpha = 1 - t; g.fillStyle = kind === GOLD ? '#ffc83c' : kind === ELIXIR ? '#ff7ae6' : '#d0a478'; g.beginPath(); g.arc(e.x + 0.5, e.y - 1.1 - t * 0.6, 0.12, 0, 7); g.fill(); g.globalAlpha = 1;
     }
+    if (view.life) flair(g, skinOf(e.k, e.o), e.x, e.y, e.s, performance.now(), e.ph);
     if (e.open) drawDoor(g, e, performance.now(), this.fort(e.k));
     if (torch(e)) { const x = e.x + 0.3, y = e.y - 0.38 - taller('wall', this.fort('wall')), p = holder(0.34); g.drawImage(p.c, x - p.ax, y + 0.08 - p.ay, p.w, p.h); burn(g, x, y, 1.05, performance.now() / 1000 + e.ph); }
-    const [hx, hy] = HEARTH[e.k]?.[this.fort(e.k)] || []; if (hx) { const t = performance.now() / 1000 + e.ph; for (let i = 0; i < 3; i++) { const q = (t * 0.16 + i / 3) % 1; g.globalAlpha = Math.min(1, q * 5) * (1 - q) * 0.38; g.fillStyle = '#8b8582'; g.beginPath(); g.arc(e.x + hx + Math.sin(t * 0.7 + i * 2) * 0.05 + q * q * 0.35, e.y + hy - q * 0.95, 0.07 + q * 0.17, 0, 7); g.fill(); } g.globalAlpha = 1; } // supper on the fire
+    const [hx, hy] = HEARTH[e.k]?.[this.fort(e.k)] || []; if (hx && view.life) { const t = performance.now() / 1000 + e.ph; for (let i = 0; i < 3; i++) { const q = (t * 0.16 + i / 3) % 1; g.globalAlpha = Math.min(1, q * 5) * (1 - q) * 0.38; g.fillStyle = '#8b8582'; g.beginPath(); g.arc(e.x + hx + Math.sin(t * 0.7 + i * 2) * 0.05 + q * q * 0.35, e.y + hy - q * 0.95, 0.07 + q * 0.17, 0, 7); g.fill(); } g.globalAlpha = 1; } // supper on the fire
     if (e.k === 'keep') rooftop(g, e, e.o < 0 ? this.my : e.o, (g, m, now) => this.unit(g, m, now), performance.now(), this.fort('keep') > 2);
     if (CREWS[e.k]) lookout(g, e, e.o, (g, m, now) => this.unit(g, m, now), performance.now(), taller(e.k, this.fort(e.k)), this.fort(e.k));
     if (e.k === 'workshop') { g.save(); g.translate(e.x, e.y); FORGE(g); forge(g, 0, 0, performance.now(), e.ph, e.q?.length > 0); g.restore(); }
@@ -388,7 +397,7 @@ export class World {
   bars(g, e, now) {
     if (e.u && !UNITS[e.k].boss) return; // units show their wounds instead
     const sel = this.sel.has(e.id), hurt = e.hp < e.max && (sel || now - e.hurt < 2500 || !e.u);
-    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.3 : ['brute', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? 1.5 : CREWS[e.k] ? 1.55 : 1.15) - (e.u || e.prog < 100 ? 0 : taller(e.k, this.fort(e.k)));
+    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.62 : ['brute', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? 1.5 : CREWS[e.k] ? 1.55 : 1.15) - (e.u || e.prog < 100 ? 0 : taller(e.k, this.fort(e.k)));
     if (!e.u && e.prog < 100) { g.fillStyle = '#120e0d'; g.fillRect(x, y, w, 0.13); g.fillStyle = '#e8c06a'; g.fillRect(x, y, w * e.prog / 100, 0.13); return; }
     if (hurt || (sel && e.u)) { const f = e.hp / e.max; g.fillStyle = '#120e0d'; g.fillRect(x - 0.03, y - 0.03, w + 0.06, 0.15); g.fillStyle = e.o === -1 ? '#d8483a' : e.k === 'auto' ? '#e8c06a' : f > 0.5 ? '#8fcf6a' : f > 0.25 ? '#e8b84a' : '#e0563f'; g.fillRect(x, y, w * f, 0.09); }
   }
@@ -396,6 +405,8 @@ export class World {
   effects(g, now) {
     this.fx = this.fx.filter(f => now < f.t0 + f.d * 1000);
     for (const f of this.fx) {
+      if (f.t === 'cold') { const p = (now - f.t0) / 1000 / f.d; if (p > 0 && p < 1) { const R = f.r * (1 - (1 - p) ** 2); g.globalAlpha = (1 - p) * (f.c ? 0.4 : 0.55); g.drawImage(soft(f.c || '120,220,210'), f.x - R * 1.25, f.y - R * 0.95, R * 2.5, R * 1.9); g.globalAlpha = 1; } continue; } // the wave that puts torches out
+
       const p = (now - f.t0) / 1000 / f.d; if (p < 0) continue;
       if (f.t === 'shot') {
         const [, x0, y0, x1, y1, k] = f.a, x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p - Math.sin(p * 3.14) * (k === 4 ? 1 + Math.hypot(x1 - x0, y1 - y0) * 0.36 : f.rain ? 1.3 : k ? 0.2 : 0.4), a = f.rain ? Math.atan2(y1 - y0 - Math.cos(p * 3.14) * 4.1, x1 - x0) : Math.atan2(y1 - y0, x1 - x0);
@@ -439,12 +450,12 @@ export class World {
       }
       if (e.u) { if (e.o >= 0) { // a torch each: dropped low in a fight, lit again a moment after it ends
           if ((e.swing && now - e.swing < 400 && e.k !== 'worker' && e.k !== 'nurse') || now - e.hurt < 400) e.fought = now;
-          const busy = e.fought && now - e.fought < 2200, was = e.busy; e.busy = busy; if (was && !busy) { e.relit = now; if (this.dark > 0.5) this.lit.push(e); }
-          const flare = e.relit && now - e.relit < 700 ? Math.sin((now - e.relit) / 700 * Math.PI) * 0.45 : 0; e.torch = (e.torch ?? 1) + ((busy ? (e.k === 'mage' || e.k === 'warlock' ? 0.78 : 0.38) : 1) - (e.torch ?? 1)) * Math.min(1, dt * (busy ? 9 : 5)); const q = e.torch + flare;
-          L.push([e.rx, e.ry - 0.3, 1.75 * reach(e) * (0.3 + 0.7 * q) * fl(TOGETHER, 1), 0.35 + 0.4 * Math.min(1, q), spellLight(e) || '255,165,80', (spellLight(e) ? 0.4 : 0.24) * q, 1.9 * reach(e)]); } else if (e.k === 'lich') L.push([e.rx + e.face * 0.7, e.ry - 1.4, 4 * fl(e), 0.85, '60,230,190', 0.45]); continue; }
+          const busy = e.fought && now - e.fought < 2200, was = e.busy; e.busy = busy || e.snuffed > now; if (was && !e.busy) { e.relit = now; if (this.dark > 0.5) this.lit.push(e); }
+          const flare = e.relit && now - e.relit < 700 ? Math.sin((now - e.relit) / 700 * Math.PI) * 0.45 : 0; e.torch = (e.torch ?? 1) + ((e.snuffed > now ? 0 : busy ? (e.k === 'mage' || e.k === 'warlock' ? 0.78 : 0.38) : 1) - (e.torch ?? 1)) * Math.min(1, dt * (e.busy ? 9 : 5)); const q = e.torch + flare;
+          L.push([e.rx, e.ry - 0.3, 1.75 * reach(e) * (0.3 + 0.7 * q) * fl(TOGETHER, 1), 0.35 + 0.4 * Math.min(1, q), spellLight(e) || '255,165,80', (spellLight(e) ? 0.4 : 0.24) * q, 1.9 * reach(e)]); } else if (e.k === 'lich') { const m = mood(e); L.push([e.rx + e.face * 0.7, e.ry - 1.4, (4 + m * 0.8) * fl(e), 0.85, m > 1 ? '150,255,120' : '60,230,190', 0.14 + m * 0.03]); } if (e.rising && now - e.rising < 1400) L.push([e.rx, e.ry, 1.8, 0.9 * (1 - (now - e.rising) / 1400), '60,230,190', 0.4]); continue; }
       if (e.k === 'workshop' && e.prog === 100) { L.push([e.x + 2.52, e.y + 2.7, 2.4 * fl(e, 2.4), 0.9, '255,110,35', 0.17]); }
       if (e.open) { const l = doorLight(e, now); if (l) L.push(l); }
-      const r = e.prog < 100 ? 2 : torch(e) ? 1.9 : BUILDINGS[e.k].light * (e.k === 'keep' ? 0.72 : e.s > 1 ? 0.78 : 0.52), mid = e.s / 2; if (r) L.push([e.x + mid, e.y + mid + (e.s > 1 ? 0.35 : -0.2), r * fl(e, e.s === 1 ? 1.8 : 1), 1, (e.k === 'auto' ? rig(this.t[e.y * N + e.x]).lamp : LAMP[e.k]) || '255,150,70', e.prog < 100 ? 0.12 : e.s > 1 ? 0.27 : 0.17]);
+      const r = e.prog < 100 ? 2 : torch(e) ? 1.9 : BUILDINGS[e.k].light * (e.k === 'keep' ? 0.72 : e.s > 1 ? 0.78 : 0.52), mid = e.s / 2; if (r && !(e.snuffed > now)) L.push([e.x + mid, e.y + mid + (e.s > 1 ? 0.35 : -0.2), r * fl(e, e.s === 1 ? 1.8 : 1), 1, (e.k === 'auto' ? rig(this.t[e.y * N + e.x]).lamp : LAMP[e.k]) || '255,150,70', e.prog < 100 ? 0.12 : e.s > 1 ? 0.27 : 0.17]);
     }
     for (let i = 0; i < N * N; i++) if (this.t[i] === ELIXIR) L.push([i % N + 0.5, Math.floor(i / N) + 0.4, 1.7, 0.55, '240,90,215', 0.3 + Math.sin(now / 500 + i) * 0.05]);
     for (const [k, x, y, rad, left] of this.s?.z || []) if (k === 5) { const f = this.dropping(x, y), q = f ? Math.min(1, (now - f.t0) / 800) ** 3 : 1; L.push([x, y, rad * 1.35 * (0.3 + 0.7 * q), 0.95 * q, '90,255,120', 0.3 * q]); } else if (k === 1) { const f = this.dropping(x, y); if (!f || now - f.t0 > FALL * 1000) L.push([x, y, rad * 2.2 * (0.5 + 0.5 * Math.min(1, left / 1.6)) * fl({ ph: x }, 2.5), 1, '255,120,45', 0.34 * Math.min(1, left / 1.6)]); } else L.push([x, y, rad * 1.9 * fl({ ph: x }, k === 1 ? 2.5 : 1), 1, ['120,230,130', '255,110,40', '130,190,235'][k], k === 2 ? 0.07 : 0.55]);
@@ -479,7 +490,7 @@ export class World {
     for (const [x, y, rad, a, c, gl, own] of this.lamps) { if (own) continue;
       const cx = x * Z + ox, cy = y * Z + oy, r = rad * Z; if (cx < -r || cy < -r || cx > w + r || cy > h + r) continue;
       l.globalAlpha = a; l.drawImage(blob('255,255,255'), (cx - r) / q, (cy - r) / q, 2 * r / q, 2 * r / q);
-      if (gl) { g.globalAlpha = Math.min(1, gl * (0.12 + this.dark * 0.85)); const R = r * 0.72; g.drawImage(blob(c), cx - R, cy - R, R * 2, R * 2); }
+      if (gl && view.light > 0.15) { g.globalAlpha = Math.min(1, gl * (0.12 + this.dark * 0.85)); const R = r * 0.72; g.drawImage(blob(c), cx - R, cy - R, R * 2, R * 2); }
     }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = true; g.drawImage(lc, 0, 0, W * q, H * q);
     if (b > 0.01) { g.globalAlpha = 0.16 * b; g.fillStyle = '#c01818'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
@@ -544,7 +555,7 @@ const LAMP = { keep: '255,160,80', hovel: '255,170,90', store: '255,165,80', bar
 const spellLight = e => e.k === 'mage' ? (glow('mage', e.o, e.id) === FIG.mage.glow ? '90,165,255' : glow('mage', e.o, e.id)) : e.k === 'warlock' ? glow('warlock', e.o, e.id) : '';
 // Everyone is a little smaller than drawn. A commander is as tall as the squad and stands out by the banner and a thin gold edge.
 const bounce = k => k === 'ghoul' ? 0.11 : 0.05;
-const SHARP = 104, MAN = 0.68, alpha = k => !!(SQUAD[k] && UNITS[k].foe), small = k => k === 'ghoul' ? 0.57 : MAN, size = k => SQUAD[k] ? UNITS[k].foe ? ALPHA[k] || 1 : MAN : 0.85;
+const SHARP = 104, MAN = 0.68, alpha = k => !!(SQUAD[k] && UNITS[k].foe), small = k => k === 'ghoul' ? 0.57 : MAN, size = k => SQUAD[k] ? UNITS[k].foe ? ALPHA[k] || 1 : MAN : UNITS[k].boss ? 1.08 : 0.85;
 const ALPHA = { ghoul: 0.82, rider: 0.92, hound: 0.98 }, SPIKES = { // where each spine grows from the back, top to bottom: x, y, angle. They get longer on the way down.
   ghoul: { from: 0.1, to: 0.34, at: [[-0.05, -0.62, -1.95], [-0.13, -0.59, -2.2], [-0.19, -0.52, -2.5], [-0.215, -0.44, -2.8], [-0.2, -0.35, -3.02], [-0.17, -0.26, -3.2]] },
   bones: { from: 0.09, to: 0.28, at: [[-0.05, -0.6, -2.1], [-0.08, -0.53, -2.35], [-0.09, -0.46, -2.6], [-0.09, -0.39, -2.85], [-0.07, -0.31, -3.05]] },
@@ -580,6 +591,17 @@ const spirit = (g, x, y, now, ph) => {
   for (const [c, w] of [['#151217', 0.055], ['#777686', 0.026]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < 4; i++) { const X = x - 0.25 + i * 0.167; g.moveTo(X, y - 0.3); g.lineTo(X, y + 0.3); } g.stroke(); }
   for (let i = 0; i < 3; i++) { const q = (t * 0.45 + i * 0.33) % 1; g.globalAlpha = (1 - q) * 0.7; g.fillStyle = '#c9d8ff'; g.beginPath(); g.arc(x + Math.sin(t * 2 + i * 2.1) * 0.14, y - 0.5 - q * 0.75, 0.035 * (1 - q * 0.5), 0, 7); g.fill(); } g.globalAlpha = 1;
 };
+// The Lich King's company: cold mist round his feet and souls that circle him, more and wilder the angrier he is.
+const court = (g, e, now, near) => {
+  const t = now / 1000 + e.ph, m = mood(e), c = m > 1 ? '150,255,120' : '70,240,200', seen = e.vis ?? 1; if (seen < 0.05) return;
+  if (!near) { g.globalAlpha = 0.5 * seen; for (let i = 0; i < 6; i++) { const a = t * 0.35 + i * 1.047, R = 0.8 + Math.sin(t + i) * 0.12; g.drawImage(blob('120,200,190'), e.rx + Math.cos(a) * 0.85 - R, e.ry + Math.sin(a) * 0.28 - R * 0.42, R * 2, R * 0.84); } g.globalAlpha = 1; }
+  const n = 3 + m * 2; g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) { const a = t * (1 + m * 0.35) + i * 6.2832 / n, z = Math.sin(a); if (z > 0 !== near) continue; const x = e.rx + Math.cos(a) * (1.25 + m * 0.15), y = e.ry - 1.25 + z * 0.4 + Math.sin(t * 1.7 + i * 2) * 0.22;
+    for (let j = 6; j > 0; j--) { const b = a - j * 0.11, X = e.rx + Math.cos(b) * (1.25 + m * 0.15), Y = e.ry - 1.25 + Math.sin(b) * 0.4 + Math.sin(t * 1.7 + i * 2 - j * 0.1) * 0.22, R = 0.2 - j * 0.022; g.globalAlpha = seen * (0.32 - j * 0.045); g.drawImage(blob(c), X - R, Y - R, R * 2, R * 2); }
+    g.globalAlpha = seen * 0.6; g.drawImage(blob(c), x - 0.2, y - 0.2, 0.4, 0.4); g.globalAlpha = seen; g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(225,255,244,${0.9 * seen})`; g.beginPath(); g.arc(x, y, 0.085, Math.PI, 0); g.lineTo(x + 0.055, y + 0.11); g.lineTo(x, y + 0.07); g.lineTo(x - 0.055, y + 0.11); g.closePath(); g.fill(); g.fillStyle = '#06251e'; for (const q of [-1, 1]) { g.beginPath(); g.ellipse(x + q * 0.034, y - 0.005, 0.018, 0.026, 0, 0, 7); g.fill(); } g.beginPath(); g.ellipse(x, y + 0.052, 0.014, 0.022, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'lighter'; }
+  if (m && near) for (let i = 0; i < 9; i++) { const q = (t * 0.8 + i * 0.111) % 1, a = i * 2.4; g.globalAlpha = seen * (1 - q) * 0.8; const R = 0.1 * (1.3 - q); g.drawImage(blob(c), e.rx + Math.cos(a) * 0.4 + e.face * 0.05 - R, e.ry - 2.1 - q * (0.7 + m * 0.35) - R, R * 2, R * 2); } // anger burns off his crown
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+};
 const TOGETHER = { ph: 0 };
 let dim = null; // one soft patch of shade, stretched to fit
 function gloom() { if (dim) return dim; const c = dim = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), v = g.createRadialGradient(48, 48, 6, 48, 48, 48); v.addColorStop(0, 'rgba(8,4,16,.62)'); v.addColorStop(0.55, 'rgba(8,4,16,.4)'); v.addColorStop(1, 'rgba(8,4,16,0)'); g.fillStyle = v; g.fillRect(0, 0, 96, 96); return c; }
@@ -590,7 +612,7 @@ const torch = e => e.k === 'wall' && e.prog === 100 && (e.x + e.y) % 3 === 0;
 // Glowing spots on each monster: [x, y, size, colour, is it an eye].
 const RED = '255,62,42', ORANGE = '255,110,50', TEAL = '80,250,205';
 const GLINT = {
-  ghoul: [[0.165, -0.645, 0.026, RED, 1], [0.252, -0.637, 0.022, RED, 1]], bones: [[0.03, -0.76, 0.024, ORANGE, 1], [0.12, -0.76, 0.02, ORANGE, 1]],
+  ghoul: [[0.165, -0.645, 0.026, RED, 1], [0.252, -0.637, 0.022, RED, 1]], bones: [[0.03, -0.76, 0.024, ORANGE, 1], [0.12, -0.76, 0.02, ORANGE, 1]], spear: [[0.03, -0.76, 0.026, TEAL, 1], [0.12, -0.76, 0.022, TEAL, 1]],
   rider: [[0.05, -1.19, 0.024, ORANGE, 1], [0.132, -1.18, 0.02, ORANGE, 1], [0.61, -0.87, 0.03, RED, 1]], hound: [[0.65, -0.74, 0.034, RED, 1], [0.76, -0.5, 0.02, ORANGE]],
   acolyte: [[0.035, -0.78, 0.024, TEAL, 1], [0.11, -0.78, 0.024, TEAL, 1], [0.29, -1, 0.022, TEAL], [0.37, -1, 0.022, TEAL], [0.02, -0.5, 0.018, TEAL], [0.02, -0.37, 0.018, TEAL], [0.02, -0.24, 0.018, TEAL]],
   brute: [[0.26, -1.13, 0.034, RED, 1], [0.37, -1.13, 0.03, RED, 1], [-0.11, -0.75, 0.024, ORANGE]], behemoth: [[0.86, -0.93, 0.052, RED, 1], ...[0, 1, 2, 3].map(i => [-0.32 + i * 0.16, -0.8, 0.028, ORANGE])],

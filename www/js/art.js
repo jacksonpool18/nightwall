@@ -1,4 +1,5 @@
 // All art is drawn in code and cached as sprites, so it stays sharp on any screen.
+import { coat, skinOf } from './skins.js';
 import { homely } from './homely.js';
 import { living, lively, still, record, recording } from './alive.js';
 import { burn, shaft } from './fire.js';
@@ -190,13 +191,18 @@ const build = (g, k, c, lv, v) => STAGES[k] ? k === 'wall' || k === 'gate' ? upr
 const frameOf = k => { const s = BUILDINGS[k].size, up = STAGES[k] ? 3.1 : 1.9; return [s + 1, s + 0.38 + up, 0.4, up]; }, tag = (k, team, lv, v) => k + team + (lv ? '+' + lv + (k === 'wall' ? '.' + v : '') : ''), meadow = (g, k, lv) => { const s = BUILDINGS[k].size; if (s > 1) grass(g, s, STAGES[k] ? s * (2 + lv) : s * 4); };
 const LIFE = new Map(); // what moves on each building, by picture
 const paintAll = (g, k, team, lv, v) => { const c = TEAM[team] || '#a93434'; build(g, k, c, lv, v); if (STAGES[k]) { meadow(g, k, lv); trim(g, k, c, lv, v); } else { PROPS[k]?.(g); meadow(g, k, lv); homely(g, k, c); } };
-export function buildingSprite(k, team, lv = 0, v = 0) { return sprite('b' + tag(k, team, lv, v), ...frameOf(k), g => paintAll(g, k, team, lv, v), 0.8); }
+// In the look the player chose for the keep, or for walls and towers.
+const coats = new Map(), dressUp = (s, k, team, key) => { const id = skinOf(k, team); if (!id) return s; const q = id + '|' + key; let c = coats.get(q); if (!c) { if (coats.size > 60) coats.delete(coats.keys().next().value); coats.set(q, c = coat(s, id)); } return c; };
+export function undress() { coats.clear(); }
+export function buildingSprite(k, team, lv = 0, v = 0) { return dressUp(bare1(k, team, lv, v), k, team, 'b' + tag(k, team, lv, v)); }
+export const skinned = (k, id, lv = 1) => coat(bare1(k, 0, lv, 0), id);
+function bare1(k, team, lv, v) { return sprite('b' + tag(k, team, lv, v), ...frameOf(k), g => paintAll(g, k, team, lv, v), 0.8); }
 // The same picture without the parts that move, and the list of those.
-export function livePicture(k, team, lv = 0, v = 0) { const key = 'l' + tag(k, team, lv, v), p = sprite(key, ...frameOf(k), g => LIFE.set(key, record(g, () => paintAll(g, k, team, lv, v))), 0.8); return [p, LIFE.get(key)]; }
+export function livePicture(k, team, lv = 0, v = 0) { const key = 'l' + tag(k, team, lv, v), p = sprite(key, ...frameOf(k), g => LIFE.set(key, record(g, () => paintAll(g, k, team, lv, v))), 0.8); return [dressUp(p, k, team, key), LIFE.get(key)]; }
 // The same building taken apart for the builders: the plain walls and roof, and every object that belongs on them.
 export function kitOf(k, team, lv = 0, v = 0) {
   const c = TEAM[team] || '#a93434', at = frameOf(k);
-  return { walls: sprite('w' + tag(k, team, lv, v), ...at, g => { bare(() => build(g, k, c, lv, v)); meadow(g, k, lv); }, 0.8), bits: parts(...at, g => build(g, k, c, lv, v), g => trim(g, k, c, lv, v)) };
+  return { walls: dressUp(sprite('w' + tag(k, team, lv, v), ...at, g => { bare(() => build(g, k, c, lv, v)); meadow(g, k, lv); }, 0.8), k, team, 'w' + tag(k, team, lv, v)), bits: parts(...at, g => build(g, k, c, lv, v), g => trim(g, k, c, lv, v)) };
 }
 export function treeSprite(v) { // three pines, a dead tree, a broad oak
   return sprite('tree' + v, 2.4, 2.9, 1.2, 2.4, g => {
