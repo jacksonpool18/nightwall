@@ -330,6 +330,7 @@ function onSnap(s) {
     else if (v[0] === 'ready') { if (v[3] === world.my) { const [sx, sy] = world.toScreen(v[1], v[2]), near = sx > 0 && sy > 0 && sx < W && sy < H; play('march', near ? 1 : 0.55, near ? (sx / W - 0.5) * 1.3 : 0); } }
     else if (v[0] === 'door') { const b = world.ents.get(v[1]); if (b && v[2] === world.my) { const [sx, sy] = world.toScreen(b.x + b.s / 2, b.y + b.s), near = sx > 0 && sy > 0 && sx < W && sy < H; play('door', near ? 1 : 0.55, near ? (sx / W - 0.5) * 1.3 : 0); } }
     else if (v[0] === 'built') play('built');
+    else if (v[0] === 'bolt') { heard('cry', v[1], v[2]); setTimeout(() => heard('yell', v[1], v[2], 0.7), 260); } else if (v[0] === 'eaten') { heard('cry', v[1], v[2]); heard('gurgle', v[1], v[2]); }
     else if (v[0] === 'hit' || v[0] === 'parry' || v[0] === 'boom') heard(v[0] === 'boom' ? 'blast' : v[0], v[1], v[2]);
     else if (v[0] === 'shot') { heard(SHOTS[v[5]] || 'arrow', v[1], v[2]); const land = LANDS[v[5]]; if (land && !v[7]) { const w = world; setTimeout(() => { if (world === w && !game?.still) heard(land, v[3], v[4], v[5] === 3 && !v[6] ? 0.6 : 1); }, v[5] === 4 ? 700 : v[5] < 4 ? 320 : 200); } }
     else if (v[0] === 'die') { const k = KINDS[v[3]], u = UNITS[k]; heard(u ? DIE[k] || 'cry' : 'crumble', v[1], v[2]); }

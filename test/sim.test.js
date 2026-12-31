@@ -482,3 +482,26 @@ test('the night can only be ended early once every monster is dead', () => {
   s.cmd(0, { t: 'dawn' }); s.step(); assert.equal(s.phase, 'night'); assert.equal(s.snapshot().cl, 0);
   s.ents.delete(g.id); s.bad = []; assert.equal(s.snapshot().cl, 1); s.cmd(0, { t: 'dawn' }); s.step(); assert.equal(s.phase, 'day');
 });
+// --- villagers
+const quietly = (s, n) => { for (let i = 0; i < n; i++) { s.queue = []; s.step(); s.snapshot(); } };
+test('villagers walk about by day, stay inside the walls, and are home when night falls', () => {
+  const s = new Sim(12, 1), K = s.keep; s.addBuilding('hovel', 0, K.x + 6, K.y, true); s.addBuilding('hovel', 0, K.x - 5, K.y, true);
+  for (let x = K.x - 9; x <= K.x + 11; x++) for (let y = K.y - 6; y <= K.y + 10; y++) if (x === K.x - 9 || x === K.x + 11 || y === K.y - 6 || y === K.y + 10) { s.t[y * N + x] = 0; if (!s.at[y * N + x]) s.addBuilding(x === K.x + 1 ? 'gate' : 'wall', 0, x, y, true); }
+  quietly(s, 600); assert.equal(s.folk.length, 7); assert.ok(s.folk.some(v => v.st === 'walk'));
+  for (let i = 0; i < 40; i++) { quietly(s, 20); for (const v of s.folk) assert.ok(v.x > K.x - 9 && v.x < K.x + 12 && v.y > K.y - 6 && v.y < K.y + 11, 'inside'); }
+  assert.equal(s.players[0].used, 4); // they take no beds from the troops
+  s.left = 5; quietly(s, 20 * 14); assert.equal(s.phase, 'night'); assert.ok(s.folk.every(v => v.st === 'in')); assert.ok(s.folk.filter(v => s.ents.get(v.home)?.k === 'hovel').length >= 7); assert.equal(s.snapshot().vl.length, 0);
+});
+test('when a hovel falls its villagers run to the keep, and a monster that catches one stops to eat, once a night', () => {
+  const s = new Sim(12, 1), K = s.keep, h = s.addBuilding('hovel', 0, K.x + 8, K.y + 1, true); quietly(s, 400); s.left = 5; quietly(s, 20 * 14); const n = s.folk.length; assert.ok(n >= 5);
+  const inside = s.folk.filter(v => v.home === h.id).length; assert.ok(inside > 0); s.kill(h); assert.equal(s.folk.filter(v => v.st === 'flee').length, inside);
+  const v = s.folk.find(v => v.st === 'flee'), u = s.addUnit('brute', -1, v.x, v.y), other = s.folk.filter(o => o !== v); for (const o of other) { o.st = 'in'; } s.snapshot(); s.queue = []; s.step();
+  assert.ok(!s.folk.includes(v)); assert.ok(s.events.some(e => e[0] === 'eaten' && e[3] === v.id)); const at = [u.x, u.y]; quietly(s, 30); assert.ok(Math.hypot(u.x - at[0], u.y - at[1]) < 0.6, 'it stands still while it eats');
+  const w = s.folk[0]; w.st = 'flee'; w.x = u.x; w.y = u.y; w.tx = K.x + 2; w.ty = K.y + 5; w.path = null; quietly(s, 2); assert.ok(s.folk.includes(w), 'one is enough');
+  quietly(s, 20 * 12); assert.ok(s.folk.every(v => v.st === 'in'));
+});
+test('villagers clear the dead away by day, and the lost are replaced', () => {
+  const s = new Sim(12, 1), K = s.keep; quietly(s, 300); for (let i = 0; i < 6; i++) s.kill(s.addUnit('ghoul', -1, K.x - 4 + i * 1.5, K.y + 8)); assert.ok(s.mess.length > 3); let tidy = 0, swept = 0;
+  for (let i = 0; i < 20 * 40; i++) { s.queue = []; s.step(); for (const e of s.snapshot().ev) { if (e[0] === 'tidy') tidy++; if (e[0] === 'swept') swept++; } } assert.equal(s.mess.length, 0); assert.ok(tidy > 1); assert.equal(swept, 1);
+  s.folk.length = 1; s.left = 60; quietly(s, 200); assert.equal(s.folk.length, 3);
+});

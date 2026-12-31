@@ -17,6 +17,7 @@ import { doorOf, openDoor, shutDoor, doorLight, drawDoor, puff } from './doors.j
 import { HEARTH } from './homely.js';
 import { enliven } from './alive.js';
 import { FLIGHT, along, arrow, burning } from './blaze.js';
+import { THIN, folkSprite, looks, crew, lie } from './villagers.js';
 import { taller } from './stages.js';
 import { rooftop, lookout, loose } from './rooftop.js';
 import { FORGE } from './art.js';
@@ -26,14 +27,14 @@ import { mine, FIG, style, glow, worn, remainsOf, harm, dress, banner, gemOf, bo
 export class World {
   constructor(map, my) {
     this.my = my; this.seed = map.seed; this.t = Uint8Array.from(map.t, Number); this.ents = new Map(); this.at = new Int32Array(N * N);
-    this.s = null; this.swings = []; this.hurts = []; this.lit = []; this.falling = []; this.any = {}; this.field = new Map(); this.gore = new Uint8Array(N * N); this.fx = []; this.scorch = []; this.frozen = []; this.dark = 0; this.sel = new Set(); this.pings = []; this.aim = null; this.ghost = null; this.shake = 0;
+    this.s = null; this.swings = []; this.hurts = []; this.lit = []; this.falling = []; this.any = {}; this.folk = new Map(); this.dead = []; this.wiping = []; this.field = new Map(); this.gore = new Uint8Array(N * N); this.fx = []; this.scorch = []; this.frozen = []; this.dark = 0; this.sel = new Set(); this.pings = []; this.aim = null; this.ghost = null; this.shake = 0;
     this.cam = { x: N / 2, y: N / 2, z: 38 }; this.ground = paintGround(this.t, map.seed, map.keeps); this.miniBase = null;
-    warm(my, Object.keys(BUILDINGS).map(k => () => buildingSprite(k, my)));
+    warm(my, [...Object.keys(BUILDINGS).map(k => () => buildingSprite(k, my)), ...crew()]);
     const r = rng(map.seed + 5); this.vary = Uint8Array.from({ length: N * N }, () => r() * 256);
   }
   snap(s, now) {
     this.swings.length = this.hurts.length = 0; this.s = s; mine.picks = s.wk?.[3][0] || 0; this.ahead(s); for (const [i, k] of s.tc) { this.t[i] = k; this.miniBase = null; }
-    const seen = new Set(); this.at.fill(0);
+    const seen = new Set(); this.at.fill(0); this.people(s, now);
     for (const a of s.e) {
       const id = a[0], k = KINDS[a[1]], isU = !!UNITS[k]; let e = this.ents.get(id);
       if (!e) { e = { id, k, u: isU, o: a[2], face: 1, rx: isU ? a[3] / 100 : a[3], ry: isU ? a[4] / 100 : a[4], born: now, ph: id * 1.7 }; this.ents.set(id, e); }
@@ -72,6 +73,8 @@ export class World {
       else if (v[0] === 'parry') { this.fx.push({ t: 'parry', x: v[1], y: v[2], t0: now, d: 0.35 }); const e = this.ents.get(v[3]); if (e) { e.parry = now; e.pby = v[4] || 0; } }
       else if (v[0] === 'die') { this.fx.push({ t: 'die', x: v[1], y: v[2], big: !UNITS[KINDS[v[3]]], t0: now, d: 0.9 }); if (KINDS[v[3]] === 'keep' || KINDS[v[3]] === 'lich') this.shake = 1; }
       else if (v[0] === 'trap') { const k = TRAP_KEYS[v[3]], t = this.s?.tr?.find(t => t[2] + 0.5 === v[1] && t[3] + 0.5 === v[2]); if (!v[4]) this.fx.push({ t: 'dirt', x: v[1], y: v[2], t0: now, d: 0.4 }); else { if (t) (this.sprung ||= new Map()).set(t[0], now); if (k === 'pot') { this.fx.push({ t: 'boom', x: v[1], y: v[2], c: 5, t0: now, d: 0.6 }); this.fx.push({ t: 'dirt', x: v[1], y: v[2], t0: now, d: 0.6 }); this.shake = Math.max(this.shake || 0, 0.15); } else this.fx.push({ t: 'hit', x: v[1], y: v[2], t0: now, d: 0.2 }); } }
+      else if (v[0] === 'tidy') this.wipe(v[1], v[2], 2.1, now, v[3] * 1000); else if (v[0] === 'swept') this.wipe(0, 0, 99, now, 2500);
+      else if (v[0] === 'eaten') { this.bury({ poor: 1, id: v[3], rx: v[1], ry: v[2], sc: 1, nth: this.eaten = (this.eaten || 0) + 1 }); this.fx.push({ t: 'hit', x: v[1], y: v[2], t0: now, d: 0.25 }); }
       else if (v[0] === 'rise') { if (v[4] != null) this.fx.push({ t: 'call', x: v[4], y: v[5] - 1.6, x1: v[1], y1: v[2], t0: now, d: 0.75 }); this.fx.push({ t: 'dirt', x: v[1], y: v[2], t0: now, d: 0.7 }); this.fx.push({ t: 'boom', x: v[1], y: v[2], c: 2, sm: 1, t0: now, d: 0.6 }); const e = this.ents.get(v[3]); if (e) e.rising = now; }
       else if (v[0] === 'snuff') { this.fx.push({ t: 'cold', x: v[1], y: v[2], r: v[3], t0: now, d: 0.9 }); this.shake = Math.max(this.shake || 0, 0.25); for (const e of this.ents.values()) if (e.o !== -1 && Math.hypot((e.rx ?? e.x + e.s / 2) - v[1], (e.ry ?? e.y + e.s / 2) - v[2]) < v[3]) e.snuffed = now + v[4] * 1000; }
       else if (v[0] === 'rage') { this.shake = 1; this.fx.push({ t: 'cold', x: v[1], y: v[2] - 0.6, r: 3.6, c: '150,255,120', t0: now, d: 1.1 }); }
@@ -118,7 +121,7 @@ export class World {
     for (const o of list) {
       const e = o.of || o.e, m = o.m || e; if (e?.u) { if (o.e && e.cap || e.rising) continue; const seen = (e.vis ?? 1) * (o.m?.since ? Math.min(1, (now - o.m.since) / 500) : 1) * (e.door ? Math.min(1, (now - e.door.t0) / 150) : 1); if (seen < 0.05) continue; const z = o.m ? small(m.k) : size(m.k), lead = !o.m;
         L.push({ s: this.frame(m, this.step(m, e, now), this.dark > 0.55 && spellLight(e) && (lead || e.torch > 0.6) ? 1 : 0, lead && alpha(e.k), harm(m)), x: m.rx + (lead ? (e.bx || 0) : 0), y: m.ry + (lead ? (e.by || 0) : 0) + 0.02, sx: z * m.face, sy: z, a: seen, far: true }); }
-      else if (e) continue; else L.push({ s: o.sp, x: o.x, y: o.y, sx: o.sc, sy: o.sc, a: 1, far: true });
+      else if (e) continue; else if (o.v) { if (o.v.pic) L.push({ s: o.v.pic, x: o.v.rx, y: o.v.ry + 0.01, sx: THIN * o.v.face, sy: THIN, a: o.v.gone ? 0 : 1, far: true }); } else L.push({ s: o.sp, x: o.x, y: o.y, sx: o.sc, sy: o.sc, a: 1, far: true });
     }
     const x0 = -ox / Z, y0 = -oy / Z, x1 = x0 + w / Z, y1 = y0 + h / Z; for (const e of this.ents.values()) if (!e.u && e.x < x1 + 9 && e.x + e.s > x0 - 9 && e.y < y1 + 8 && e.y + e.s > y0 - 1) {
       const wall = e.k === 'wall' || e.k === 'gate', p = this.look(e); L.push({ s: p, x: e.x, y: e.y + e.s - 0.06, lift: e.s, sx: 1, sy: Math.max(0.05, e.prog / 100), a: 1, deep: e.s, wide: e.s, far: !wall }); }
@@ -169,16 +172,45 @@ export class World {
       g.save(); g.globalAlpha = Math.min(1, e.vis ?? 1); g.translate(e.rx, e.ry); g.scale(e.away * e.sc, e.sc); g.rotate(-1.5 * p * p); for (const f of FIG[e.k].over ? [bodySprite, armSprite, shieldSprite] : [bodySprite, shieldSprite, armSprite]) { const s = f(e.k, e.o, e.id); if (s) put(g, s, 0, 0); } g.restore(); return true;
     });
   }
+  // Where the villagers are; they come out of a door and go in by one.
+  people(s, now) {
+    const here = new Set();
+    for (const [id, X, Y, st] of s.vl || []) { const x = X / 100, y = Y / 100; let v = this.folk.get(id); here.add(id);
+      if (!v || Math.hypot(v.x - x, v.y - y) > 3) this.folk.set(id, v = { id, x, y, rx: x, ry: y, face: 1, gait: id * 1.7, born: now });
+      v.gone = 0; v.px = v.rx; v.py = v.ry; const dx = x - v.x; v.moving = Math.hypot(dx, y - v.y) > 0.02; if (Math.abs(dx) > 0.02) v.face = dx > 0 ? 1 : -1; v.x = x; v.y = y; v.t0 = now; v.st = st; }
+    const ate = new Set(s.ev.filter(v => v[0] === 'eaten').map(v => v[3]));
+    for (const [id, v] of this.folk) if (!here.has(id)) { if (ate.has(id) || v.gone && now - v.gone > 260) this.folk.delete(id); else { v.gone ||= now; v.moving = false; } }
+  }
+  villager(g, v, now) {
+    const p = v.st === 1 ? 13 + Math.floor(now / 330 + v.id) % 2 : v.moving ? (v.st === 2 ? 7 : 1) + Math.floor(v.gait / 6.2832 * 6) % 6 : 0;
+    g.globalAlpha = Math.min(1, (now - v.born) / 220) * (v.gone ? Math.max(0, 1 - (now - v.gone) / 240) : 1); g.save(); g.translate(v.rx, v.ry - (v.moving ? Math.abs(Math.sin(v.gait)) * 0.02 : 0)); g.scale(v.face, 1); put(g, v.pic = folkSprite(looks(v.id), p), 0, 0, THIN); g.restore(); g.globalAlpha = 1;
+  }
+  // Villagers at work: the bodies round this spot fade from the ground while they are bent over it, and the sheet goes once it is empty.
+  wipe(x, y, rad, now, ms) {
+    const l = this.dead.filter(d => rad < 99 ? Math.hypot(d.x - x, d.y - y) < rad : !d.stuck); if (!l.length) return; const gone = new Set(l); this.dead = this.dead.filter(d => !gone.has(d)); this.wiping.push({ l, t0: now, ms, n: 0 });
+    for (const d of l) { const i = Math.floor(d.y) * N + Math.floor(d.x); this.gore[i] = 0; }
+  }
+  sweep(now) {
+    this.wiping = this.wiping.filter(w => {
+      const n = Math.min(10, Math.floor((now - w.t0) / w.ms * 10)); if (n <= w.n) return true; const left = 10 - w.n, a = n >= 10 ? 1 : (n - w.n) / left; w.n = n;
+      const m = this.mop ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), f = q.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, '#000'); f.addColorStop(0.72, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = f; q.fillRect(0, 0, 64, 64); return c; })();
+      for (const d of w.l) for (const [k, sheet] of this.field) { const X = d.x - k % 7 * 8, Y = d.y - Math.floor(k / 7) * 8, R = d.r; if (X < -R || Y < -R || X > 8 + R || Y > 8 + R) continue; const P = sheet.width / 8, g = sheet.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = a; g.drawImage(m, (X - R) * P, (Y - R) * P, 2 * R * P, 2 * R * P); g.restore(); }
+      if (n < 10) return true;
+      const busy = [...this.dead, ...this.wiping.filter(o => o !== w).flatMap(o => o.l)]; for (const [k, sheet] of this.field) { const X = k % 7 * 8, Y = Math.floor(k / 7) * 8; if (!busy.some(d => d.x > X - 1.8 && d.x < X + 9.8 && d.y > Y - 1.8 && d.y < Y + 9.8)) { sheet.width = sheet.height = 1; this.field.delete(k); } }
+      return false;
+    });
+  }
   bury(e) {
     if (view.gore < 0.05 || !e.stuck && view.gore < 1 && (e.id * 0.618) % 1 > view.gore) return;
-    const i = Math.floor(e.ry) * N + Math.floor(e.rx); if (!(i >= 0 && i < N * N) || (e.stuck ? this.at[i] : this.gore[i] > 5)) return; const full = (e.stuck ? 0 : ++this.gore[i]) > 4, reach = 1.7; // a heap of this many is plenty for one spot
-    // They are painted on sharp sheets of 8 by 8 tiles, made where the fighting is; past 16 sheets, straight onto the ground.
+    const i = Math.floor(e.ry) * N + Math.floor(e.rx); if (!(i >= 0 && i < N * N) || (e.stuck ? this.at[i] : this.gore[i] > 5)) return; const full = (e.stuck ? 0 : ++this.gore[i]) > 4, reach = 1.7; this.dead.push({ stuck: e.stuck, x: e.rx, y: e.ry, r: e.stuck || e.poor ? 0.9 : FIG[e.k].big || FIG[e.k].wide || FIG[e.k].hoof || FIG[e.k].wreck ? 1.65 : 1.15 }); // a heap of this many is plenty for one spot
+    // They are painted on sharp sheets of 8 by 8 tiles, made where the fighting is; past 16 sheets, the next ones are coarser.
     for (let b = Math.floor((e.ry - reach) / 8); b <= Math.floor((e.ry + reach) / 8); b++) for (let a = Math.floor((e.rx - reach) / 8); a <= Math.floor((e.rx + reach) / 8); a++) {
-      if (a < 0 || b < 0 || a > 6 || b > 6) continue; const key = b * 7 + a; let sheet = this.field.get(key); if (!sheet && this.field.size < 16) { sheet = document.createElement('canvas'); sheet.width = sheet.height = 8 * SHARP; this.field.set(key, sheet); }
-      if (sheet) this.lay(sheet.getContext('2d'), SHARP, a * 8, b * 8, e, full); else { const g = this.ground.getContext('2d'); g.save(); g.beginPath(); g.rect(a * 384, b * 384, 384, 384); g.clip(); this.lay(g, this.ground.width / N, 0, 0, e, full); g.restore(); }
+      if (a < 0 || b < 0 || a > 6 || b > 6) continue; const key = b * 7 + a; let sheet = this.field.get(key); if (!sheet) { sheet = document.createElement('canvas'); sheet.width = sheet.height = 8 * (this.field.size < 16 ? SHARP : 40); this.field.set(key, sheet); }
+      this.lay(sheet.getContext('2d'), sheet.width / 8, a * 8, b * 8, e, full);
     }
   }
   lay(g, P, ox, oy, e, full) {
+    if (e.poor) { g.save(); g.setTransform(P, 0, 0, P, (e.rx - ox) * P, (e.ry - oy) * P); if (!full) lie(g, e.id, e.nth); g.restore(); return; }
     if (e.stuck) { const r = rng(e.id * 31 + 5); g.save(); g.setTransform(P, 0, 0, P, (e.rx - ox) * P, (e.ry - oy) * P); g.lineCap = g.lineJoin = 'round';
       if (e.stuck === 4) { // thrown earth, then the top half of the boulder
         for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 0.24 + r() * r() * 0.5, w = 0.03 + r() * 0.06; g.fillStyle = ['#4a3a2a', '#5a4833', '#3b2e22'][i % 3]; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.6 + 0.05, w, w * 0.6, a, 0, 7); g.fill(); } g.globalAlpha = 1;
@@ -272,7 +304,8 @@ export class World {
       const s = e.u ? 0 : e.s; if ((e.u ? e.rx : e.x + s) < x0 || (e.u ? e.rx : e.x) > x1 || (e.u ? e.ry : e.y + s) < y0 || (e.u ? e.ry : e.y) > y1 + 2) continue;
       list.push({ y: e.u ? e.ry + (e.by || 0) : e.y + s - 0.1, e }); if (e.men) for (const m of e.men) if (m.on) list.push({ y: m.ry, m, of: e });
     }
-    this.findLights(now, dt);
+    for (const v of this.folk.values()) { const f = Math.min(1.15, (now - v.t0) / 100); v.rx = v.px + (v.x - v.px) * f; v.ry = v.py + (v.y - v.py) * f; if (v.moving) v.gait += dt * (v.st === 2 ? 17 : 9); if (v.rx > x0 && v.rx < x1 && v.ry > y0 && v.ry < y1) list.push({ y: v.ry, v }); }
+    this.sweep(now); this.findLights(now, dt);
     this.topple(g, now);
     for (const [id, k, x, y, n, good, wait] of this.s?.tr || []) if (x > x0 && x < x1 && y > y0 && y < y1) { const f = this.sprung?.get(id), up = f ? Math.max(0, 1 - (now - f) / 700) : 0; drawTrap(g, TRAP_KEYS[k], x + 0.5, y + 0.5, up, !!good, now, wait); }
     // burnt ground, then working spells and medipacks
@@ -301,7 +334,7 @@ export class World {
     for (const { e } of list) if (e?.u) for (let j = 0; j < 3; j++) for (let i = -1; i < 2; i++) hides.add((Math.floor(e.ry) + j) * N + Math.floor(e.rx) + i);
     if (this.ghost) for (const [x, y] of this.ghost.at) for (let j = 0; j < BUILDINGS[this.ghost.k].size + 2; j++) for (let i = 0; i < BUILDINGS[this.ghost.k].size; i++) hides.add((y + j) * N + x + i);
     list.sort((a, b) => a.y - b.y);
-    this.pace = (this.pace || 0.017) * 0.97 + Math.min(0.2, (now - (this.lastDraw || now)) / 1000) * 0.03; this.lastDraw = now; this.dusty(g, now); haste.until = performance.now() + 9; this.spare = 3; this.chips = 4; this.crowd = list.reduce((n, o) => n + !!o.e?.men, 0) > 36; this.shadows(g, list, now, { w, h, Z, ox, oy, dpr }); for (const o of list) o.m ? this.man(g, o.m, o.of, now) : o.e ? (o.e.u ? this.figure(g, o.e, now) : this.building(g, o.e)) : o.tree !== false && hides.has(o.tree) ? (g.globalAlpha = 0.4, put(g, o.sp, o.x, o.y, o.sc), g.globalAlpha = 1) : put(g, o.sp, o.x, o.y, o.sc);
+    this.pace = (this.pace || 0.017) * 0.97 + Math.min(0.2, (now - (this.lastDraw || now)) / 1000) * 0.03; this.lastDraw = now; this.dusty(g, now); haste.until = performance.now() + 9; this.spare = 3; this.chips = 4; this.crowd = list.reduce((n, o) => n + !!o.e?.men, 0) > 36; this.shadows(g, list, now, { w, h, Z, ox, oy, dpr }); for (const o of list) o.v ? this.villager(g, o.v, now) : o.m ? this.man(g, o.m, o.of, now) : o.e ? (o.e.u ? this.figure(g, o.e, now) : this.building(g, o.e)) : o.tree !== false && hides.has(o.tree) ? (g.globalAlpha = 0.4, put(g, o.sp, o.x, o.y, o.sc), g.globalAlpha = 1) : put(g, o.sp, o.x, o.y, o.sc);
     haste.until = Infinity; this.dusty(g, now, true); this.effects(g, now);
     for (const z of this.frozen) { const k = Math.min(1, (now - z.t0) / 500, Math.max(0, z.left / 0.8), Math.max(0, 1 - (now - z.end - 200) / 300)); if (k > 0) snow(g, z.x, z.y, z.rad, k, now); }
     this.lights(g, w, h, Z, ox, oy, dpr);
@@ -475,6 +508,7 @@ export class World {
       if (e.open) { const l = doorLight(e, now); if (l) L.push(l); }
       const r = e.prog < 100 ? 2 : torch(e) ? 1.9 : BUILDINGS[e.k].light * (e.k === 'keep' ? 0.72 : e.s > 1 ? 0.78 : 0.52), mid = e.s / 2; if (r && !(e.snuffed > now)) L.push([e.x + mid, e.y + mid + (e.s > 1 ? 0.35 : -0.2), r * fl(e, e.s === 1 ? 1.8 : 1), 1, (e.k === 'auto' ? rig(this.t[e.y * N + e.x]).lamp : LAMP[e.k]) || '255,150,70', e.prog < 100 ? 0.12 : e.s > 1 ? 0.27 : 0.17]);
     }
+    for (const v of this.folk.values()) if (!v.gone) L.push([v.rx, v.ry - 0.2, 1.15, 0.4, '255,170,95', 0, 0, v.id]); // a candle, no more
     for (let i = 0; i < N * N; i++) if (this.t[i] === ELIXIR) L.push([i % N + 0.5, Math.floor(i / N) + 0.4, 1.7, 0.55, '240,90,215', 0.3 + Math.sin(now / 500 + i) * 0.05]);
     for (const [k, x, y, rad, left] of this.s?.z || []) if (k === 5) { const f = this.dropping(x, y), q = f ? Math.min(1, (now - f.t0) / 800) ** 3 : 1; L.push([x, y, rad * 1.35 * (0.3 + 0.7 * q), 0.95 * q, '90,255,120', 0.3 * q]); } else if (k === 1) { const f = this.dropping(x, y); if (!f || now - f.t0 > FALL * 1000) L.push([x, y, rad * 2.2 * (0.5 + 0.5 * Math.min(1, left / 1.6)) * fl({ ph: x }, 2.5), 1, '255,120,45', 0.34 * Math.min(1, left / 1.6)]); } else L.push([x, y, rad * 1.9 * fl({ ph: x }, k === 1 ? 2.5 : 1), 1, ['120,230,130', '255,110,40', '130,190,235'][k], k === 2 ? 0.07 : 0.55]);
     for (const f of this.fx) { const p = (now - f.t0) / 1000 / f.d; if (p < 0 || p > 1) continue; // bolts light the ground they cross

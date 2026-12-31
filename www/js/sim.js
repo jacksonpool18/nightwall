@@ -1,11 +1,12 @@
 // Nightwall rules engine. No DOM and no network: it runs in the browser for solo
 // games and on the server for online games. Positions are in tiles.
+import { FOLK, foundFolk, stepFolk, folkSnap, scatter, soil } from './folk.js';
 
 export const N = 56;            // map is N x N tiles
 export const DT = 1 / 20;       // seconds per simulation step
 export const DAY = 85, NIGHT = 50, NIGHTS = 7;
 export const GROUND = 0, TREE = 1, GOLD = 2, ROCK = 3, ROAD = 4, ELIXIR = 5;
-export const LEVELS = { beginner: 0.35, easy: 0.8, normal: 0.94, hard: 1.14, brutal: 1.25, doom: 1.4 }; // set from test/rates.js so each wins about as often as ODDS says
+export const LEVELS = { beginner: 0.35, easy: 0.8, normal: 0.98, hard: 1.17, brutal: 1.29, doom: 1.52 }; // set from test/rates.js so each wins about as often as ODDS says
 const CHIEF = 900; // health of a mission's lesser boss
 const CARRY = 8, GATHER_TIME = 3.6, QUEUE_MAX = 5;
 
@@ -329,7 +330,7 @@ export class Sim {
     this.low = 1; this.lost = 0; this.traps = []; this.trapId = 0; this.graves = []; this.over = null; this.events = []; this.tileChanges = []; this.kills = 0;
     this.players = Array.from({ length: playerCount }, () => ({ gold: 220, wood: 180, elixir: 0, used: 0, cap: 0, blade: 0, plate: 0, shot: 0, frame: 0, power: 0, haste: 0, mana: 0, altars: 0, tents: 0, medCd: 0, flag: null, stock: {} }));
     for (const p of this.players) { p.gold += 80 * boon.stores; p.wood += 80 * boon.stores; p.elixir += 30 * boon.stores; for (const b in STOCK) for (const k in STOCK[b]) if (boon[b]) p.stock[k] = STOCK[b][k] * boon[b]; }
-    this.air = []; this.zones = []; this.queue = []; this.dirty = true; this.flow = new Float32Array(N * N); this.lure = new Float32Array(N * N).fill(1e9);
+    foundFolk(this, seed); this.air = []; this.zones = []; this.queue = []; this.dirty = true; this.flow = new Float32Array(N * N); this.lure = new Float32Array(N * N).fill(1e9);
     this.keeps = (mission?.keeps || [[N / 2, N / 2]]).map(([x, y]) => this.addBuilding('keep', -2, x - 2, y - 2, true)); this.keep = this.keeps[0];
     this.players.forEach((_, p) => {
       for (let i = 0; i < 4 + 2 * boon.workers; i++) {
@@ -507,7 +508,7 @@ export class Sim {
 
   // Distance-to-keep field for monsters. Buildings can be crossed at a price: they get smashed.
   buildFlow() {
-    this.spread(this.flow, this.keeps);
+    this.flowNo = (this.flowNo || 0) + 1; this.spread(this.flow, this.keeps);
     // The same again toward the scarecrows, which monsters prefer while one is close enough.
     this.crows = [...this.ents.values()].filter(e => !e.u && e.done && e.hp > 0 && BUILDINGS[e.k].lure); this.spread(this.lure, this.crows);
     this.dirty = false;
@@ -536,7 +537,7 @@ export class Sim {
     const slow = u.slowT > this.time ? u.slowBy : 1; if (u.o !== FOE || !u.iceT) return slow; const q = Math.max(0, (this.time - u.iceT) / THAW); if (q >= 1) return slow;
     const low = UNITS[u.k].boss ? 0.5 : 0.08; return Math.min(slow, low + (1 - low) * q * q);
   }
-  pace(u) { return UNITS[u.k].speed * this.cold(u) * (u.rageT > this.time ? 1.3 : 1) * (u.o >= 0 && u.k !== 'worker' ? 1 + 0.12 * this.gifts.boots : 1) * (u.lone ? 1.5 : 1); }
+  pace(u) { return UNITS[u.k].speed * this.cold(u) * (u.rageT > this.time ? 1.3 : 1) * (u.o >= 0 && u.k !== 'worker' ? 1 + 0.12 * this.gifts.boots : 1) * (u.lone ? 1.5 : 1) * (u.feast && this.time < u.feast + FOLK.full ? FOLK.slow : 1); }
   // Nobody starts at a sprint: from standing it takes RUNUP seconds to reach full speed. Changing targets on the run costs
   // nothing, and neither does a short pause; only standing still for longer than BREATH uses the momentum up.
   speed(u) { const r = u.k === 'worker' ? 1 : u.run || 0; return this.pace(u) * (0.25 + 0.75 * r * r * (3 - 2 * r)); }
@@ -670,7 +671,7 @@ export class Sim {
     const stood = u.o >= 0 && this.phase === 'night' ? alive(u) : 0;
     let who = this.reach(u, x, y);
     while (amt > 1e-9 && who.length) { const n = wide ? Math.ceil(who.length / 2) : 1, part = amt / n; for (const i of who.slice(0, n)) { const d = Math.min(part, u.m[i]); u.m[i] = u.m[i] - d < 1e-6 ? 0 : u.m[i] - d; amt -= d; } who = who.filter(i => u.m[i] > 0); }
-    u.hp = u.m.reduce((n, h) => n + h, 0); for (let i = stood - alive(u); i > 0; i--) this.body(u); if (u.hp > 0 && !(u.m[0] > 0)) u.cap = alive(u); // no leader left to rally them: the dead stay dead
+    u.hp = u.m.reduce((n, h) => n + h, 0); for (let i = stood - alive(u); i > 0; i--) this.body(u); if (this.even(u)) soil(this, u.x, u.y); if (u.hp > 0 && !(u.m[0] > 0)) u.cap = alive(u); // no leader left to rally them: the dead stay dead
   }
   // Heals the wounded first, worst first; then, while the leader lives, brings the fallen back one by one.
   heal(u, amt) {
@@ -691,12 +692,12 @@ export class Sim {
   }
   kill(e) {
     const [x, y] = this.mid(e); this.ents.delete(e.id); this.events.push(['die', r2(x), r2(y), KINDS.indexOf(e.k)]);
-    if (e.o === FOE) this.kills++;
+    if (e.o === FOE) this.kills++; if (e.u) soil(this, e.x, e.y);
     if (e.u && e.o >= 0 && this.phase === 'night' && (e.k === 'worker' || e.k === 'engineer' || e.lone)) this.body(e);
     if (!e.u && e.done && !['wall', 'gate', 'scarecrow', 'auto'].includes(e.k)) this.lost++;
     if (!e.u) {
       for (let j = e.y; j < e.y + e.s; j++) for (let i = e.x; i < e.x + e.s; i++) this.at[j * N + i] = 0;
-      this.dirty = true;
+      this.dirty = true; scatter(this, e);
       for (const it of e.q) this.refund(it);
       if (e.k === 'keep') this.finish(false);
     }
@@ -742,6 +743,7 @@ export class Sim {
     return best;
   }
   thinkFoe(u, dt) {
+    if (u.feast > this.time) { u.still = 0; return; } // busy eating
     u.think -= dt;
     let e = u.tg && this.ents.get(u.tg);
     if (u.think <= 0) {
@@ -1073,7 +1075,7 @@ export class Sim {
       } else if (e.lone) this.rejoin(e, dt); else this.thinkUnit(e, dt);
       if (this.over) return;
     }
-    this.separate(); this.countSupply();
+    stepFolk(this, dt, N); this.separate(); this.countSupply();
   }
   // Dropped spells and medipacks that are still working.
   runZones(dt) {
@@ -1269,7 +1271,7 @@ export class Sim {
       if (x.u) e.push([x.id, k, x.o, Math.round(x.x * 100), Math.round(x.y * 100), Math.ceil(x.hp), x.max, x.act > 0 ? 1 : 0, x.load ? x.loadK : 0, x.ord.t === 'idle' ? 1 : 0, (x.slowT > this.time ? 1 : 0) | (x.rageT > this.time ? 2 : 0) | (x.wardT > this.time ? 4 : 0) | (x.healT > this.time ? 8 : 0) | (x.iceT > this.time ? 16 : 0) | (x.fireT > this.time ? 32 : 0), x.lone ? -1 : x.cap || 0, x.aim || 0, this.due.has(x.id) ? 1 : 0, this.even(x) ? x.m.map((h, i) => Math.ceil(h / share(x, i) * 35 - 1e-6).toString(36)).join('') : 0]);
       else e.push([x.id, k, x.o, x.x, x.y, Math.ceil(x.hp), x.max, x.done ? 100 : Math.floor(x.prog * 100), x.q.map(q => [q.k, q.p]), x.q[0] ? Math.floor(x.q[0].at * 100) : 0, x.rally ? [r2(x.rally.x), r2(x.rally.y)] : 0, x.healT > this.time ? 1 : 0, x.guard || 0, x.fit ? r2(x.fit) : 0]);
     }
-    const s = { time: r2(this.time), ph: this.phase, n: this.night, of: this.endless ? 0 : this.nights, left: Math.ceil(this.left), day: this.day, om: this.tonight(), cl: this.players.length === 1 && this.quiet() ? 1 : 0, ow: this.owed, wk: WORK_KEYS.map(k => [this.works[k], this.jobs[k] ? r2(this.jobs[k]) : 0]), tr: this.traps.map(t => [t.id, TRAP_KEYS.indexOf(t.k), t.x, t.y, t.n, t.by ? 1 : 0, t.at > this.time ? 1 : 0]), half: this.gifts.mason, sides: this.sides, pl: this.players.map(p => [p.gold, p.wood, p.used, p.cap, p.blade, p.plate, Math.floor(p.mana), p.altars, p.tents, Math.ceil(p.medCd), p.elixir, TECH_KEYS.map(k => p[k]), p.flag ? [r2(p.flag.x), r2(p.flag.y)] : 0, SPELL_KEYS.map(k => p.stock[k] || 0)]), z: this.zones.map(z => [SPELL_KEYS.indexOf(z.k), r2(z.x), r2(z.y), z.r, r2(z.end - this.time)]), e, ev: this.events, tc: this.tileChanges, over: this.over };
+    const s = { time: r2(this.time), ph: this.phase, n: this.night, of: this.endless ? 0 : this.nights, left: Math.ceil(this.left), day: this.day, om: this.tonight(), cl: this.players.length === 1 && this.quiet() ? 1 : 0, ow: this.owed, wk: WORK_KEYS.map(k => [this.works[k], this.jobs[k] ? r2(this.jobs[k]) : 0]), tr: this.traps.map(t => [t.id, TRAP_KEYS.indexOf(t.k), t.x, t.y, t.n, t.by ? 1 : 0, t.at > this.time ? 1 : 0]), half: this.gifts.mason, sides: this.sides, pl: this.players.map(p => [p.gold, p.wood, p.used, p.cap, p.blade, p.plate, Math.floor(p.mana), p.altars, p.tents, Math.ceil(p.medCd), p.elixir, TECH_KEYS.map(k => p[k]), p.flag ? [r2(p.flag.x), r2(p.flag.y)] : 0, SPELL_KEYS.map(k => p.stock[k] || 0)]), z: this.zones.map(z => [SPELL_KEYS.indexOf(z.k), r2(z.x), r2(z.y), z.r, r2(z.end - this.time)]), vl: folkSnap(this), e, ev: this.events, tc: this.tileChanges, over: this.over };
     this.events = []; this.tileChanges = [];
     return s;
   }

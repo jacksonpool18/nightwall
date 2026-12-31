@@ -11,7 +11,7 @@ export const TEAM = ['#5f97e0', '#e0a63c', '#b277dc', '#45bda3'];
 // Outfits: a unit's number picks one of these looks, and each piece of the look is drawn from a short list.
 // Team colour always fills the coat, shield or sash, so sides stay easy to tell apart.
 const LOOKS = 20, DRESSED = new Set(['recruit', 'footman', 'archer', 'knight']);
-const SKIN = ['#f0c9a4', '#d9b08c', '#b98258', '#8a5a3a', '#5e3d2a'], HAIR = ['#2a1d17', '#5a3a22', '#a5672f', '#d8b56a', '#8e8a84'];
+export const SKIN = ['#f0c9a4', '#d9b08c', '#b98258', '#8a5a3a', '#5e3d2a'], HAIR = ['#2a1d17', '#5a3a22', '#a5672f', '#d8b56a', '#8e8a84'];
 const outfit = v => { const r = rng(v * 7919 + 13); return l => l[Math.floor(r() * l.length)]; };
 const STEEL = [['#c9cdd2', '#a9adb3', '#757981'], ['#c2a46e', '#a88c5a', '#74603c'], ['#8f959f', '#737985', '#50555e']], TRIM = ['#efe5cd', '#d9a93f', '#2b2430', '#b3463c'];
 const LOOK = {
@@ -94,7 +94,7 @@ const robe = (g, c, h = 0.6, w = 0.24, foot = -0.1) => { // hangs from round sho
 };
 const cape = (g, c, h = 0.6) => { poly(g, c, -0.13, -h, -0.32, -0.1, -0.22, -0.16, -0.14, -0.07, -0.04, -0.14, 0.05, -h); folds(g, -0.32, 0, -h * 0.8, -0.14, 3); };
 const belt = (g, c, y, w = 0.4) => { box(g, c, -w / 2, y, w, 0.055); box(g, '#e6c25a', 0.02, y - 0.008, 0.07, 0.07); box(g, '#3a2a1c', 0.04, y + 0.012, 0.03, 0.03); };
-const face = (...a) => softly(() => visage(...a));
+export const face = (...a) => softly(() => visage(...a));
 function visage(g, skin, x, y, o = {}) {
   if (o.hair) { if (o.long) flow(g, o.hair, x - 0.16, y - 0.06, x - 0.2, y + 0.08, x - 0.17, y + 0.21, x - 0.08, y + 0.19, x - 0.05, y + 0.04); flow(g, o.hair, x - 0.17, y + 0.03, x - 0.185, y - 0.06, x - 0.13, y - 0.16, x - 0.02, y - 0.185, x + 0.07, y - 0.14, x + 0.03, y + 0.02, x - 0.08, y + 0.12); }
   flow(g, skin, x - 0.115, y, x - 0.1, y - 0.09, x - 0.01, y - 0.128, x + 0.09, y - 0.095, x + (o.fine ? 0.114 : 0.122), y - 0.03, x + (o.fine ? 0.128 : 0.156), y + (o.fine ? 0.03 : 0.024), x + (o.fine ? 0.115 : 0.122), y + 0.05, x + (o.fine ? 0.1 : 0.106), y + 0.1, x + 0.03, y + 0.136, x - 0.07, y + 0.095); swell(g, x + 0.03, y + 0.05, 0.05, 0.035, 0.14); swell(g, x + 0.06, y - 0.03, 0.055, 0.03, -0.2); if (!o.fine) dot(g, shade(skin, 0.86), x - 0.055, y + 0.01, 0.024, 0.034);
@@ -102,7 +102,7 @@ function visage(g, skin, x, y, o = {}) {
   dot(g, '#f6f1e6', x + 0.055, y - 0.025, 0.027, 0.022); dot(g, '#1d1512', x + 0.066, y - 0.024, 0.014); line(g, shade(o.hair || '#3a2618', 0.8), 0.018, x + 0.02, y - 0.066, x + 0.09, y - 0.06);
   if (o.beard) { flow(g, o.hair, x - 0.09, y + 0.01, x - 0.03, y + 0.05, x + 0.05, y + 0.052, x + 0.125, y + 0.055, x + 0.105, y + 0.14, x + 0.04, y + 0.19, x - 0.05, y + 0.13); } else line(g, 'rgba(60,20,20,.7)', 0.014, x + 0.05, y + 0.07, x + 0.1, y + 0.066);
 }
-const limb = (g, c, hand, ...p) => { rod(g, c, 0.09, ...p); const n = p.length; line(g, 'rgba(10,5,18,.4)', 0.02, p[n - 2] - 0.04, p[n - 1] - 0.03, p[n - 2] + 0.03, p[n - 1] - 0.05); dot(g, hand, p[n - 2], p[n - 1], 0.052); };
+export const limb = (g, c, hand, ...p) => { rod(g, c, 0.09, ...p); const n = p.length; line(g, 'rgba(10,5,18,.4)', 0.02, p[n - 2] - 0.04, p[n - 1] - 0.03, p[n - 2] + 0.03, p[n - 1] - 0.05); dot(g, hand, p[n - 2], p[n - 1], 0.052); };
 const plates = (g, m, w = 0.16, top = -0.62, h = 0.3) => { // a breastplate with a ridge, rivets and shoulder guards
   poly(g, m[1], -w, top, w, top, w * 1.05, top + h * 0.6, w * 0.8, top + h, -w * 0.8, top + h, -w * 1.05, top + h * 0.6); swell(g, w * 0.7, top + h * 0.55, w * 0.7, h * 0.6, -0.34); swell(g, -w * 0.4, top + h * 0.3, w * 0.4, h * 0.3, 0.35);
   line(g, m[0], 0.016, 0.02, top + 0.03, 0.02, top + h - 0.03); for (const x of [-w * 0.75, w * 0.75]) for (const y of [0.07, h - 0.07]) dot(g, m[0], x, top + y, 0.013); for (let i = 0; i < 2; i++) line(g, 'rgba(14,8,20,.45)', 0.014, -w * 0.85, top + h * (0.62 + i * 0.18), w * 0.85, top + h * (0.62 + i * 0.18));
