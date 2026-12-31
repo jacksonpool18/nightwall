@@ -19,7 +19,7 @@ const crack = (g, x, y, s = 1) => { // a jagged split, wide in the middle, with 
 const missing = whole((g, x, y, w = 0.2) => { box(g, '#1f181e', x, y, w, 0.12); box(g, '#3a3338', x + 0.015, y + 0.05, w - 0.03, 0.07); line(g, 'rgba(255,246,226,.35)', 0.016, x, y + 0.13, x + w, y + 0.13); }, true); // a brick has fallen out
 const fresh = (g, x, y, n = 3) => { if (look() === 'brutal') return; for (let i = 0; i < n; i++) { const a = x + (i % 2) * 0.13 + Math.floor(i / 2) * 0.05, b = y + Math.floor(i / 2) * 0.1; box(g, '#1f181e', a - 0.01, b - 0.01, 0.14, 0.1); box(g, ['#a8785c', '#b98a6a', '#9a6a52'][i % 3], a, b, 0.12, 0.08); } }; // mended with new brick
 const gild = (g, x, y, w) => { box(g, '#24222a', x, y - 0.02, w, 0.1); box(g, GOLD, x, y, w, 0.055); box(g, '#fff0b0', x, y, w, 0.018); };
-const ridge = (g, x, y, w, h) => { const m = x + w / 2; if (special() || look() === 'snow') return; line(g, '#5a4218', 0.075, x - 0.14, y, m, y - h, x + w + 0.14, y); line(g, GOLD, 0.045, x - 0.14, y, m, y - h, x + w + 0.14, y); dot(g, '#5a4218', m, y - h - 0.04, 0.075); dot(g, GOLD, m, y - h - 0.04, 0.055); };
+export const ridge = (g, x, y, w, h) => { const m = x + w / 2; if (special() || look() === 'snow') return; line(g, '#5a4218', 0.075, x - 0.14, y, m, y - h, x + w + 0.14, y); line(g, GOLD, 0.045, x - 0.14, y, m, y - h, x + w + 0.14, y); dot(g, '#5a4218', m, y - h - 0.04, 0.075); dot(g, GOLD, m, y - h - 0.04, 0.055); };
 // An upper floor: pale plaster between dark beams.
 function framed(g, x, y, w, h, n = 3) {
   const r = rng(Math.round(x * 91 + y * 57 + w * 13) + 9); side(g, x + w, y, h, deep(w), (d, H) => { g.fillStyle = '#cdbd9b'; g.fillRect(0, 0, d, H); for (const p of [[0.03, 0, 0.03, H], [d - 0.03, 0, d - 0.03, H], [0, 0.03, d, 0.03], [0, H - 0.03, d, H - 0.03], [0.04, H - 0.05, d - 0.04, 0.06]]) { line(g, '#2a1a14', 0.085, ...p); line(g, '#6b4a32', 0.058, ...p); } });
@@ -41,7 +41,7 @@ const hung = (g, x, y, W, H, sh, lv, r) => whole(g => { g.save(); g.translate(x,
 const chimney = (g, x, y, h, w = 0.22) => { stone(g, x, y, w, h, 0.04, 1); box(g, '#1d1819', x + 0.04, y - 0.05, w - 0.08, 0.04); };
 const sling = living('load', whole((g, x, y) => still('load')(g, x, y)));
 const crane = whole((g, x, y, load) => { line(g, '#2a1a14', 0.1, x, y + 0.5, x, y - 0.32); line(g, '#8a6440', 0.065, x, y + 0.5, x, y - 0.32); line(g, '#2a1a14', 0.1, x, y - 0.3, x + 0.56, y - 0.3); line(g, '#a57a4e', 0.065, x, y - 0.3, x + 0.56, y - 0.3); line(g, '#6b4a2e', 0.05, x, y, x + 0.3, y - 0.3); dot(g, '#4d4f55', x + 0.5, y - 0.28, 0.06); if (load) sling(g, x + 0.5, y - 0.26); else line(g, '#d9d0b8', 0.02, x + 0.5, y - 0.26, x + 0.5, y + 0.1); });
-const banner = living('banner', whole((g, x, y, c, h = 0.55, w = 0.24) => { box(g, '#4a3526', x - 0.03, y - 0.04, w + 0.06, 0.045); poly(g, c, x, y, x + w, y, x + w, y + h, x + w / 2, y + h - 0.12, x, y + h); line(g, 'rgba(255,246,226,.45)', 0.02, x + 0.03, y + 0.02, x + 0.03, y + h - 0.06); dot(g, GOLD, x + w / 2, y + h * 0.38, w * 0.24); }));
+export const banner = living('banner', whole((g, x, y, c, h = 0.55, w = 0.24) => { box(g, '#4a3526', x - 0.03, y - 0.04, w + 0.06, 0.045); poly(g, c, x, y, x + w, y, x + w, y + h, x + w / 2, y + h - 0.12, x, y + h); line(g, 'rgba(255,246,226,.45)', 0.02, x + 0.03, y + 0.02, x + 0.03, y + h - 0.06); dot(g, GOLD, x + w / 2, y + h * 0.38, w * 0.24); }));
 const rack = whole(g => { rod(g, '#6f5136', 0.05, 2.0, 2.86, 2.72, 2.86); rod(g, '#6f5136', 0.05, 2.0, 2.52, 2.72, 2.52); for (let i = 0; i < 4; i++) { rod(g, '#8a6b48', 0.028, 2.1 + i * 0.17, 2.92, 2.1 + i * 0.17, 2.3); poly(g, '#d4d8dd', 2.06 + i * 0.17, 2.32, 2.1 + i * 0.17, 2.16, 2.14 + i * 0.17, 2.32); } });
 const target = whole((g, x, y) => { for (const s of [-1, 1]) rod(g, '#6b4a2e', 0.035, x, y - 0.35, x + s * 0.13, y); dot(g, '#a9423a', x, y - 0.32, 0.16); dot(g, '#efe5cd', x, y - 0.32, 0.105); dot(g, '#a9423a', x, y - 0.32, 0.05); line(g, '#c9b79a', 0.018, x + 0.03, y - 0.34, x + 0.24, y - 0.42); });
 
@@ -169,10 +169,4 @@ export function dress(g, k, c, lv) {
   barrel(g, 0.02, b + 0.02, 0.1); crate(g, s - 0.2, b + 0.03, 0.2); if (lv < 2) { moss(g, s - 0.5, b - 0.12); return; }
   flowers(g, 0.2, b - 0.08, 0.3); flowers(g, s - 0.54, b - 0.08, 0.3); for (const x of [-0.12, s + 0.02]) { lamp(g, x, b); lantern(g, x + 0.13, b - 0.5); }
   if (lv > 2) for (const x of [-0.22, s + 0.26]) { mast(g, x, b + 0.05); banner(g, x - 0.1, b - 0.93, c, 0.5, 0.2); }
-}
-// What the upgrades add around an auto collector.
-export function rigged(g, c, lv) {
-  if (!lv) return; const f = [0, 1.02]; line(g, '#3a2620', 0.07, -0.1, f[1], 1.1, f[1]); line(g, '#a57a4e', 0.04, -0.1, f[1], 1.1, f[1]); bucket(g, -0.12, 1.12); moss(g, 0.9, 0.94);
-  if (lv > 1) { lantern(g, 1.12, 0.5); rod(g, '#6b4a2e', 0.04, 1.02, 1.0, 1.02, 0.32); band(g, -0.04, 0.9, 1.08); }
-  if (lv > 2) { gild(g, -0.06, 0.82, 1.12); banner(g, -0.22, 0.42, c, 0.4, 0.18); rod(g, '#6b4a2e', 0.04, -0.13, 1.0, -0.13, 0.4); }
 }

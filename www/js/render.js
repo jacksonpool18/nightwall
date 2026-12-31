@@ -430,7 +430,7 @@ export class World {
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
     if (BUILDINGS[e.k].auto) put(g, this.look(e), e.x, e.y); else { const [p, life, jut] = view.life ? livePicture(e.k, e.o, e.lv, kindOfWall(e)) : [buildingSprite(e.k, e.o, e.lv, kindOfWall(e)), []]; put(g, p, e.x, e.y); if (jut && this.daylight > 0.05 && view.light > 0.5) { g.globalAlpha = this.daylight; put(g, facade(jut, p, S, this.hour), e.x, e.y); g.globalAlpha = 1; } if (life.length && view.life) { g.save(); g.translate(e.x, e.y); enliven(g, life, performance.now(), e.ph); g.restore(); } }
     if (BUILDINGS[e.k].auto) { // the material it gathers rises from it
-      const kind = this.t[e.y * N + e.x]; g.save(); g.translate(e.x, e.y); rig(kind).live(g, performance.now() / 1000 + e.ph); g.restore(); const t = (performance.now() / 1300 + e.ph) % 1; g.globalAlpha = 1 - t; g.fillStyle = kind === GOLD ? '#ffc83c' : kind === ELIXIR ? '#ff7ae6' : '#d0a478'; g.beginPath(); g.arc(e.x + 0.5, e.y - 1.1 - t * 0.6, 0.12, 0, 7); g.fill(); g.globalAlpha = 1;
+      const kind = this.t[e.y * N + e.x]; g.save(); g.translate(e.x, e.y); rig(kind).live(g, performance.now() / 1000 + e.ph, e.lv); g.restore(); const t = (performance.now() / 1300 + e.ph) % 1; g.globalAlpha = 1 - t; g.fillStyle = kind === GOLD ? '#ffc83c' : kind === ELIXIR ? '#ff7ae6' : '#d0a478'; g.beginPath(); g.arc(e.x + 0.5, e.y - 1.1 - t * 0.6, 0.12, 0, 7); g.fill(); g.globalAlpha = 1;
     }
     if (view.life) flair(g, skinOf(e.k, e.o), e.x, e.y, e.s, performance.now(), e.ph);
     if (e.open) drawDoor(g, e, performance.now(), e.lv);
@@ -445,7 +445,7 @@ export class World {
   bars(g, e, now) {
     if (e.u && !UNITS[e.k].boss) return; // units show their wounds instead
     const sel = this.sel.has(e.id), hurt = e.hp < e.max && (sel || now - e.hurt < 2500 || !e.u);
-    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.62 : ['brute', 'golem', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? 1.5 : CREWS[e.k] ? 1.55 : 1.15) - (e.u || e.prog < 100 ? 0 : taller(e.k, e.lv));
+    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.62 : ['brute', 'golem', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? e.lv > 1 ? 1.95 : 1.5 : CREWS[e.k] ? 1.55 : 1.15) - (e.u || e.prog < 100 ? 0 : taller(e.k, e.lv));
     if (!e.u && e.prog < 100) { g.fillStyle = '#120e0d'; g.fillRect(x, y, w, 0.13); g.fillStyle = '#e8c06a'; g.fillRect(x, y, w * e.prog / 100, 0.13); return; }
     if (hurt || (sel && e.u)) { const f = e.hp / e.max; g.fillStyle = '#120e0d'; g.fillRect(x - 0.03, y - 0.03, w + 0.06, 0.15); g.fillStyle = e.o === -1 ? '#d8483a' : e.k === 'auto' ? '#e8c06a' : f > 0.5 ? '#8fcf6a' : f > 0.25 ? '#e8b84a' : '#e0563f'; g.fillRect(x, y, w * f, 0.09); }
   }
