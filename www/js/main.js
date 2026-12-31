@@ -1,11 +1,12 @@
 import { rig } from './rigs.js';
 import { hosted, keepFresh, checkNew } from './install.js';
 import { SERVER, VERSION } from './config.js';
-import { WORKS, WORK_KEYS, WORK_MAX, WORK_TIME, CREWS, nextCrew, OMENS, OMEN_KEYS, priceOf, RIG, SPELL_KEYS, TRAPS, TRAP_KEYS, HAND, NIGHTS, GUARDS, N, KINDS, UNITS, BUILDINGS, TECH, TECH_KEYS, TECH_MAX, techStat, SPELLS, DAY, NIGHT, isResource, SIDES, sideAngle, edgePoint, Sim, scrap, breakable, salvage, GOLD, ELIXIR, SQUAD, chiefCost } from './sim.js';
+import { WORKS, WORK_KEYS, WORK_MAX, GROW, growth, CREWS, nextCrew, OMENS, OMEN_KEYS, priceOf, RIG, SPELL_KEYS, TRAPS, TRAP_KEYS, HAND, NIGHTS, GUARDS, N, KINDS, UNITS, BUILDINGS, TECH, TECH_KEYS, TECH_MAX, techStat, SPELLS, DAY, NIGHT, isResource, SIDES, sideAngle, edgePoint, Sim, scrap, breakable, salvage, GOLD, ELIXIR, SQUAD, chiefCost } from './sim.js';
 import { World } from './render.js';
 import { Reel } from './reel.js';
 import { Tutorial } from './tutorial.js';
 import { LocalGame, OnlineGame, defaultServer, SPEEDS } from './net.js';
+import { rigIcon } from './rigs.js';
 import { TEAM, icon, me, resetIcons } from './art.js';
 import { play, wake, sound, setLevel, tick as airs } from './sound.js';
 import * as road from './campaign.js';
@@ -295,6 +296,7 @@ function hint() { // one nudge at a time for a first game
   if (!shut('academy') && !has('academy')) return 'An academy gives cheap, quick upgrades';
   if (has('sanctum') && !has('mage') && p10() < 25) return 'Mages need elixir. Pick collectors and slide some to pink';
   if (!has('hut') && mine(e => !e.u && e.prog === 100 && e.k !== 'auto' && e.hp < e.max * 0.7).length) return 'A builder hut slowly repairs buildings near it';
+  if (!mine(e => !e.u && e.lv).length) return 'Tap any building to upgrade it';
   if (!has('scarecrow')) return 'A lure lantern draws monsters to where your archers wait';
   return `Attack coming from ${fronts(s)}. Tap Defend to be ready`;
 }
@@ -449,8 +451,8 @@ const act = {
   idle() { const l = mine(e => e.k === 'worker' && e.idle); if (!l.length) return; const i = l.findIndex(e => world.sel.has(e.id)), e = l[(i + 1) % l.length]; choose([e]); look([e]); },
   // Bar: first tap picks them, a second tap goes to them.
   army() { group(army()); }, kind(k) { group(mine(e => e.k === k)); },
-  work(k) { workTip = k; }, unwork() { workTip = ''; }, doWork() { if (workTip === 'roof') { const K = roofNow(); if (K) game.cmd({ t: 'guard', id: K.id }); } else game.cmd({ t: 'work', k: workTip }); workTip = ''; },
-  menu(m) { workTip = ''; const was = mode; choose([]); razing = null; trapping = null; placing = null; casting = null; world.aim = null; mode = was === m ? '' : m; }, tab(t) { tab = t; },
+  grow() { ask = 'raise'; }, raise(k) { const one = selected()[0]; if (one && ready(one)) { game.cmd({ t: 'raise', ids: several(one, k).ids }); play('latch'); } ask = ''; }, tools() { ask = 'tools'; }, doTools() { game.cmd({ t: 'work', k: 'picks' }); ask = ''; },
+  menu(m) { const was = mode; choose([]); razing = null; trapping = null; placing = null; casting = null; world.aim = null; mode = was === m ? '' : m; }, tab(t) { tab = t; },
   fetch(w) { arranging.on = arranging.on === w ? null : w; const g = arranging.on && brought(w); if (g && !g.out) { const [a, b] = boxOf(g); world.cam.x = g.x + a / 2; world.cam.y = g.y + b / 2 + 1; } }, turn() { const g = brought('walls'), [w, h] = boxOf(g); putAt(g, g.x + w / 2, g.y + h / 2, g.up ? 0 : 1); },
   placeRest() { const l = waiting(); game.cmd({ t: 'place' }); arranging.on = null; goUp(l); play('built'); if (waiting().length) say('No room for the rest', true); }, unplace() { game.cmd({ t: 'unplace' }); arranging.on = null; }, ready() { waiting().length ? sureSkip() : setOut(); },
   trap(k) { choose([]); razing = null; placing = null; casting = null; world.aim = null; mode = ''; trapping = k; },
@@ -540,18 +542,26 @@ function tip(one) {
   }
   if (h !== tipKey) { tipKey = h; $('tip').innerHTML = h; }
 }
-// The Upgrades screen: things that make the whole base better, wherever the camera is. A tap explains, a second one buys.
-let workTip = '';
-const roofNow = () => [...world.ents.values()].find(e => e.k === 'keep');
-function worksCard(poor) {
-  const wk = world.s.wk, K = roofNow(), g = K && nextCrew('keep', K.guard), at = k => wk[WORK_KEYS.indexOf(k)];
-  if (workTip === 'roof' && g && !K.fit) return [about(g, 1, poor(g) ? '<i class="warn">Not enough yet</i>' : ''), txt('unwork', 'Back') + (poor(g) ? '' : txt('doWork', 'Upgrade', 'yes')), 2];
-  if (WORKS[workTip]) {
-    const d = WORKS[workTip], [lv, busy] = at(workTip), say = v => d.add ? `+${d.add * v}` : `+${Math.round(d.gain * v * 100)}%`;
-    if (!busy && lv < WORK_MAX) { const it = { ...d, cost: d.costs[lv], info: `${lv === WORK_MAX - 1 && d.last || d.info} ${lv ? `Now ${say(lv)}, then ${say(lv + 1)}` : say(1)} ${d.stat}.` }; return [about(it, 1, poor(it) ? '<i class="warn">Not enough yet</i>' : `level ${lv + 1} of ${WORK_MAX}`) + `<div class="grow"><img src="${icon(d.icon, lv)}" alt="Now"><i></i><img src="${icon(d.icon, lv + 1)}" alt="Next"></div>`, txt('unwork', 'Back') + (poor(it) ? '' : txt('doWork', 'Upgrade', 'yes')), 2]; }
-  }
-  const h = WORK_KEYS.map(k => { const d = WORKS[k], [lv, busy] = at(k), full = lv >= WORK_MAX, it = { ...d, look: lv, short: busy ? `${Math.ceil(busy)}s` : `${d.short} ${lv}/${WORK_MAX}`, cost: full || busy ? [0, 0] : d.costs[lv] }; return btn('work', k, it, full || busy || poor(it)); }).join('');
-  return ['<b>Upgrades</b> For your whole base', h + (g ? btn('work', 'roof', { ...g, short: K.fit ? `${Math.ceil(K.fit)}s` : g.short, cost: K.fit ? [0, 0] : g.cost }, K.fit || poor(g)) : ''), 4];
+// Upgrades are bought on the building itself. The first tap shows what the next level gives; walls and anything else you
+// have several of can go up together, nearest first, for as long as the money lasts.
+const ready = e => !e.u && usable(e) && e.prog === 100 && !e.rise && e.lv < WORK_MAX, kin = k => k === 'gate' ? 'wall' : k;
+function stretch(one) { // the walls and gates joined to this one
+  const got = new Set([one]), todo = [one]; while (todo.length) { const e = todo.pop(); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const o = world.ents.get(world.at[(e.y + j) * N + e.x + i]); if (o && !o.u && kin(o.k) === 'wall' && !got.has(o)) { got.add(o); todo.push(o); } } } return [...got];
+}
+function several(one, which) { // who goes up, lowest level first and then nearest, and what we can pay for
+  const l = (which === 'one' ? [one] : which === 'row' ? stretch(one) : [...world.ents.values()].filter(e => !e.u && kin(e.k) === kin(one.k))).filter(ready).sort((a, b) => (b === one) - (a === one) || a.lv - b.lv || Math.hypot(a.x - one.x, a.y - one.y) - Math.hypot(b.x - one.x, b.y - one.y));
+  const p = pl(), have = [p[0], p[1], p[10]], sum = [0, 0, 0], ids = []; for (const e of l) { const c = GROW[e.k].costs[e.lv]; if (c.every((v, i) => sum[i] + (v || 0) <= have[i])) { c.forEach((v, i) => { sum[i] += v || 0; }); ids.push(e.id); } }
+  return { all: l.length, ids, sum, one: GROW[one.k].costs[one.lv] };
+}
+const INK = ['', '#d0a478', '#f59be8'], inks = c => c.map((v, i) => v ? `<i${INK[i] ? ` style="color:${INK[i]}"` : ''}>${v}</i>` : '').join('');
+function raiseCard(one, d) {
+  const lv = one.lv, a = several(one, 'one'), walls = kin(one.k) === 'wall', row = walls && several(one, 'row'), all = several(one, 'all'), can = a.ids.length;
+  const it = { ...d, name: `${d.name}, level ${lv + 1} of ${WORK_MAX}`, cost: [0, 0], info: `${GROW[one.k].says}. ${lv ? `Now ${growth(one.k, lv)}. Next: ` : 'Gives '}${growth(one.k, lv + 1)}.` };
+  const pick = (which, label, v) => `<button data-a="raise" data-k="${which}" class="txt yes"><span>${label}${v.ids.length < v.all ? ` ${v.ids.length} of ${v.all}` : v.all > 1 ? ` (${v.all})` : ''}<br>${inks(v.sum)}</span></button>`;
+  const h = [can ? pick('one', walls || all.all > 1 ? 'Just this' : 'Upgrade', a) : `<button class="txt poor" data-a="unask"><span>Costs<br>${inks(a.one)}</span></button>`];
+  if (row && can && row.all > 1 && row.all < all.all) h.push(pick('row', 'This wall', row)); if (can && all.all > 1) h.push(pick('all', walls ? 'All walls' : 'All', all));
+  const pic = v => one.k === 'auto' ? rigIcon(world.t[one.y * N + one.x], v) : icon(one.k, v);
+  return [about(it, 1, can ? '' : '<i class="warn">Not enough yet</i>') + `<div class="grow"><img src="${pic(lv)}" alt="Now"><i></i><img src="${pic(lv + 1)}" alt="Next"></div>`, txt('unask', 'Back') + h.join('')];
 }
 function buildCard(poor) {
   const have = new Set([...world.ents.values()].filter(e => e.prog === 100).map(e => e.k));
@@ -575,7 +585,7 @@ function bar() { // your whole force along the bottom, one button per kind
   const all = mine(e => e.u), idle = all.filter(e => e.k === 'worker' && e.idle).length, a = all.filter(e => e.k !== 'worker'), on = l => l.length && l.length === world.sel.size && l.every(e => world.sel.has(e.id));
   const t = (act, k, label, num, cls) => `<button data-a="${act}" data-k="${k}" class="txt ${cls} ${num !== '' ? 'num' : ''}"><span>${label}</span>${num !== '' ? `<b>${num}</b>` : ''}</button>`;
   const busy = world.sel.size || mode || trapping || placing || razing || rallying || casting;
-  let h = `<button data-a="clear" class="x ${busy ? 'live' : ''}" aria-label="Clear selection and close menus"></button>` + t('menu', 'build', 'Build', '', mode === 'build' ? 'go on' : 'go') + t('menu', 'train', 'Train', '', mode === 'train' ? 'go on' : 'go') + t('menu', 'works', 'Upgrade', '', mode === 'works' ? 'go on' : 'go') + t('raze', '', 'Demolish', '', razing ? 'on' : '') + (idle ? t('idle', '', 'Idle', idle, '') : '') + (a.length ? t('army', '', 'Select all', a.length, on(a) ? 'on' : '') : '');
+  let h = `<button data-a="clear" class="x ${busy ? 'live' : ''}" aria-label="Clear selection and close menus"></button>` + t('menu', 'build', 'Build', '', mode === 'build' ? 'go on' : 'go') + t('menu', 'train', 'Train', '', mode === 'train' ? 'go on' : 'go') + t('raze', '', 'Demolish', '', razing ? 'on' : '') + (idle ? t('idle', '', 'Idle', idle, '') : '') + (a.length ? t('army', '', 'Select all', a.length, on(a) ? 'on' : '') : '');
   for (const k of Object.keys(UNITS)) { const l = all.filter(e => e.k === k); if (l.length) h += `<button data-a="kind" data-k="${k}" class="${l.every(e => world.sel.has(e.id)) ? 'on' : ''}" aria-label="${l.length} ${UNITS[k].name}" style="background-image:url(${icon(k)})"><b>${l.length}</b><span>${UNITS[k].short || UNITS[k].name}</span><u style="width:${Math.ceil(l.reduce((n, e) => n + e.hp, 0) / l.reduce((n, e) => n + e.max, 0) * 20) * 5}%"></u></button>`; }
   if (h !== barKey && !pressed) { barKey = h; const x = $('bar').scrollLeft; $('bar').innerHTML = h; $('bar').scrollLeft = x; rail(); }
 }
@@ -597,7 +607,7 @@ function card() {
   else if (mode === 'train') {
     const have = new Set([...world.ents.values()].filter(e => usable(e) && e.prog === 100).map(e => e.k)), ks = Object.keys(BUILDINGS).filter(b => have.has(b)).flatMap(b => BUILDINGS[b].trains || []);
     who = '<b>Train</b> Pick who joins you'; n = 5; h = ks.map(k => btn('any', k, UNITS[k], poor(UNITS[k]) || p[2] + UNITS[k].supply > p[3])).join('');
-  } else if (mode === 'works') { [who, h, n] = worksCard(poor); } else if (mode === 'build') { who = '<b>Build</b> The nearest collector will do it'; n = tab === 'def' ? 4 : 5; h = buildCard(poor); }
+  } else if (mode === 'build') { who = '<b>Build</b> The nearest collector will do it'; n = tab === 'def' ? 4 : 5; h = buildCard(poor); }
   else if (one && one.u && one.o === world.my) {
     const kinds = {}; for (const e of sel) kinds[e.k] = (kinds[e.k] || 0) + 1; const ks = Object.entries(kinds); who = ks.length > 3 ? `<b>${sel.length} units</b>` : ks.map(([k, c]) => `${c > 1 ? c + ' ' : ''}<b>${c > 1 ? UNITS[k].many || UNITS[k].name + 's' : UNITS[k].name}</b>`).join(', ');
     if (sel.length === 1 && SQUAD[one.k]) { const n = one.up + (one.cap ? 0 : 1); who += one.cap ? ` ${n} left, ${one.due ? 'commander on the way' : 'commander lost'}` : ` ${n} of ${SQUAD[one.k]}`; }
@@ -608,19 +618,27 @@ function card() {
     else if (ask) { who = `<b>${ask === 'attack' ? 'Attack' : 'Defend'}</b> Where?`; n = 3; h = (ask === 'attack' ? txt('near', 'Closest enemy', 'no') : txt('fort', 'Main fort', 'yes')) + txt('flag', p[12] ? 'Rally point' : 'Set rally point', ask === 'attack' ? 'no' : 'yes') + txt('unask', 'Back'); }
     else { n = 5; h = txt('attack', 'Attack', 'no') + txt('defend', 'Defend', 'yes') + txt('stop', 'Hold here') + txt('back', 'Fall back'); const lost = sel.filter(e => e.cap && !e.due); h = lost.length ? `<button data-a="chief" class="txt go"><span>${lost.length > 1 ? lost.length + ' commanders' : 'New commander'}<br><i>${lost.reduce((a, e) => a + chiefCost(e.k), 0)}</i></span></button>` + h : h + txt('clear', 'Done'); }
   } else if (one && usable(one)) {
-    const d = named(one.k, one.x, one.y); let note = one.prog < 100 ? 'under construction' : d.auto ? world.fort('auto') > 2 ? 'never runs out' : `${one.hp} left to gather` : one.hp < one.max ? Math.round(one.hp / one.max * 100) + '% health' : '';
+    const d = named(one.k, one.x, one.y); let note = one.prog < 100 ? 'under construction' : d.auto ? `${one.hp} left to gather` : one.hp < one.max ? Math.round(one.hp / one.max * 100) + '% health' : '';
     if (one.prog === 100) { h = (d.trains || []).map(k => btn('train', k, UNITS[k], poor(UNITS[k]) || p[2] + UNITS[k].supply > p[3])).join('') + (d.research || []).map(k => { // level reached, plus any lined up, sets the next price
         const got = p[11][TECH_KEYS.indexOf(k)], next = got + one.q.filter(q => q[0] === k).length, t = TECH[k];
         return next >= TECH_MAX ? btn('research', k, { ...t, short: `${t.short} ${got}/${TECH_MAX}`, cost: [0, 0] }, got >= TECH_MAX) : btn('research', k, { ...t, short: `${t.short} ${got}/${TECH_MAX}`, cost: t.costs[next] }, poor({ cost: t.costs[next] }));
       }).join('');
       const q = one.q.filter(x => x[1] === world.my).length; if (q) { note += `${note ? ', ' : ''}${one.q.length} in line`; h += txt('cancel', 'Undo'); } if (d.trains) h += txt('rally', one.k === 'keep' ? 'Rally point' : 'Rally'); }
     if (CREWS[one.k] && one.prog === 100) note = [CREWS[one.k][one.guard || 0].note, one.fit ? 'upgrading' : '', note].filter(Boolean).join(', ');
-    who = about(d, 1, note);
+    if (one.prog === 100 && one.lv) note = [`level ${one.lv}`, note].filter(Boolean).join(', '); who = about(d, 1, note);
     if (one.prog === 100 && (one.k === 'keep' || CREWS[one.k])) { const g = nextCrew(one.k, one.guard);
       if (ask === 'guard' && g && !one.fit) { who = about(g); h = txt('unask', 'Not now') + (poor(g) ? '' : txt('fitGuard', 'Upgrade', 'yes')); if (poor(g)) who = about(g, 1, '<i class="warn">Not enough yet</i>'); }
       else if (g && !one.fit) h += btn('guard', one.k === 'tower' ? one.guard ? 'fire' : 'archer' : one.k === 'spire' ? one.guard ? 'frost' : 'mage' : one.guard ? 'fire' : 'ballista', g, poor(g)); }
     if (one.k === 'wall' && one.o === world.my) h = btn('gate', 'gate', { ...named('gate', 0, 0), short: 'Add gate' }, poor(named('gate', 0, 0))) + h;
-    if (one.o === world.my) h += txt('demolish', 'Tear down'); n = d.research ? 4 : Math.max(1, h.split('<button').length - 1);
+    if (one.prog === 100 && ask === 'raise' && ready(one)) [who, h] = raiseCard(one, d);
+    else if (one.k === 'keep' && ask === 'tools' && !world.s.wk[3][1] && world.s.wk[3][0] < WORK_MAX) {
+      const w = WORKS.picks, lv = world.s.wk[3][0], it = { ...w, cost: w.costs[lv], info: `${w.info} ${lv ? `Now +${Math.round(w.gain * lv * 100)}%, then ` : ''}+${Math.round(w.gain * (lv + 1) * 100)}% ${w.stat}.` };
+      who = about(it, 1, poor(it) ? '<i class="warn">Not enough yet</i>' : `level ${lv + 1} of ${WORK_MAX}`); h = txt('unask', 'Back') + (poor(it) ? '' : txt('doTools', 'Upgrade', 'yes'));
+    } else if (one.prog === 100 && ask !== 'guard') {
+      const c = one.lv < WORK_MAX && GROW[one.k].costs[one.lv]; if (one.rise) h = `<button class="txt poor" data-a="unask"><span>Upgrading<br>${Math.ceil(one.rise)}s</span></button>` + h; else if (c) h = `<button data-a="grow" class="txt go"><span>Upgrade<br>${inks(c)}</span></button>` + h;
+      if (one.k === 'keep') { const [lv, busy] = world.s.wk[3], w = WORKS.picks, full = lv >= WORK_MAX; h += btn('tools', 'worker', { ...w, look: lv, short: busy ? `${Math.ceil(busy)}s` : `Picks ${lv}/${WORK_MAX}`, cost: full || busy ? [0, 0] : w.costs[lv] }, full || busy); }
+    }
+    if (one.o === world.my && !ask) h += txt('demolish', 'Tear down'); n = d.research ? 5 : Math.max(1, h.split('<button').length - 1);
   } else if (one) who = `<b>${(UNITS[one.k] || BUILDINGS[one.k]).name}</b> ${one.o === -1 ? 'Enemy' : esc(game.names[one.o] || '')}`;
   const key = who + h; if (key !== cardKey) { cardKey = key; $('who').innerHTML = who; $('card').innerHTML = h; $('card').style.setProperty('--n', Math.min(5, n)); }
   tip(one && !placing && !casting && !mode ? one : null);

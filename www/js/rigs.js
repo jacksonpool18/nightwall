@@ -68,3 +68,8 @@ const RIGS = {
 export const rig = kind => RIGS[kind] || RIGS[GOLD];
 export const rigSprite = (kind, team, lv = 0) => { const r = RIGS[kind] ? kind : GOLD; return sprite('rig' + r + '.' + team + '+' + lv, 1.9, 3.2, 0.45, 1.9, g => { RIGS[r].still(g, TEAM[team] || '#a93434'); rigged(g, TEAM[team] || '#a93434', lv); }, 0.8); };
 export const rigKit = (kind, team, lv = 0) => { const r = RIGS[kind] ? kind : GOLD, c = TEAM[team] || '#a93434', at = [1.9, 3.2, 0.45, 1.9], draw = g => RIGS[r].still(g, c); return { walls: sprite('wrig' + r + '.' + team, ...at, g => bare(() => draw(g)), 0.8), bits: parts(...at, draw, g => rigged(g, c, lv)) }; };
+
+const icons = new Map();
+export function rigIcon(kind, lv) { // small picture for the upgrade panel
+  const r = RIGS[kind] ? kind : GOLD, key = r + '+' + lv; if (icons.has(key)) return icons.get(key); const c = document.createElement('canvas'); c.width = c.height = 192; const g = c.getContext('2d'), C = TEAM[0]; g.scale(2, 2); g.translate(32, 56); g.scale(33, 33); g.lineCap = 'round'; RIGS[r].still(g, C); rigged(g, C, lv); const u = c.toDataURL(); icons.set(key, u); return u;
+}

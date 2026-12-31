@@ -5,7 +5,7 @@ import { land, inLook, look, rock, mossy, timber, logs, ends, palisade, crownToo
 import { homely } from './homely.js';
 import { living, lively, still, record, recording } from './alive.js';
 import { burn, shaft } from './fire.js';
-import { STAGES, taller } from './stages.js';
+import { STAGES, taller, footing, dress } from './stages.js';
 import { UNITS, BUILDINGS, SPELLS, TRAPS, rng } from './sim.js';
 import { trapIcon } from './traps.js';
 import { cube, whole, behind, jut, jutting, bare, parts, skull, sprite, cache, poly, box, dot, line, rod, shade } from './brush.js';
@@ -197,14 +197,14 @@ export const spikes = (g, x, y, w, n, tall = 1) => { if (['iron', 'crystal', 'oa
   poly(g, '#a3a6b3', m - B * 0.5, q, m - B, k, m, q - H, m - B * 0.12, k + 0.012, m - B * 0.1, q); poly(g, '#53545f', m - B * 0.1, q, m - B * 0.12, k + 0.012, m, q - H, m + B, k, m + B * 0.5, q); line(g, 'rgba(244,247,255,.75)', 0.009, m - B * 0.8, k - 0.008, m - 0.004, q - H * 0.88);
 } };
 
-// What the base-wide upgrades add to walls, gates, towers and the keep: iron bands, then spikes and steel plates edged with gold.
+// What the upgrades add to walls, gates, towers and the keep: iron bands, then spikes and steel plates edged with gold.
 export const band = (g, x, y, w) => { box(g, '#24222a', x, y, w, 0.12); box(g, '#5b5a66', x, y, w, 0.04); for (let i = 0; i < Math.max(2, Math.round(w / 0.22)); i++) dot(g, '#b4b3bf', x + 0.09 + i * (w - 0.18) / Math.max(1, Math.round(w / 0.22) - 1), y + 0.075, 0.024); };
 export const plate = (g, x, y, w, h) => { box(g, '#24222a', x, y, w, h); box(g, '#6f7a8d', x + 0.025, y + 0.025, w - 0.05, h - 0.05); poly(g, '#93a0b5', x + 0.025, y + 0.025, x + w * 0.55, y + 0.025, x + w * 0.3, y + h - 0.025, x + 0.025, y + h - 0.025); for (const [a, b] of [[0.06, 0.06], [w - 0.06, 0.06], [0.06, h - 0.06], [w - 0.06, h - 0.06]]) dot(g, '#d9dde6', x + a, y + b, 0.02); };
 // Buildings with levels draw themselves, stage by stage; the rest have one look. v tells neighbouring walls apart.
-const build = (g, k, c, lv, v) => STAGES[k] ? k === 'wall' || k === 'gate' ? upright(() => STAGES[k].base(g, c, lv, v)) : STAGES[k].base(g, c, lv, v) : B[k](g, c), trim = (g, k, c, lv, v) => { if (STAGES[k]) return STAGES[k].more(g, c, lv, v); PROPS[k]?.(g); homely(g, k, c); };
+const build = (g, k, c, lv, v) => STAGES[k] ? k === 'wall' || k === 'gate' ? upright(() => STAGES[k].base(g, c, lv, v)) : STAGES[k].base(g, c, lv, v) : (footing(g, k, lv), B[k](g, c)), trim = (g, k, c, lv, v) => { if (STAGES[k]) return STAGES[k].more(g, c, lv, v); PROPS[k]?.(g); homely(g, k, c); dress(g, k, c, lv); };
 const frameOf = k => { const s = BUILDINGS[k].size, up = STAGES[k] ? 3.1 : 1.9; return [s + 1, s + 0.38 + up, 0.4, up]; }, tag = (k, team, lv, v) => k + team + (lv ? '+' + lv : '') + (k === 'wall' && v ? '.' + v : ''), meadow = (g, k, lv) => { const s = BUILDINGS[k].size; if (s > 1) grass(g, s, STAGES[k] ? s * (2 + lv) : s * 4); };
 const LIFE = new Map(), JUT = new Map(); // what moves on each building, and what stands out from its walls, by picture
-const paintAll = (g, k, team, lv, v) => { const c = TEAM[team] || '#a93434'; build(g, k, c, lv, v); if (STAGES[k]) { meadow(g, k, lv); trim(g, k, c, lv, v); } else { PROPS[k]?.(g); meadow(g, k, lv); homely(g, k, c); } };
+const paintAll = (g, k, team, lv, v) => { const c = TEAM[team] || '#a93434'; build(g, k, c, lv, v); if (STAGES[k]) { meadow(g, k, lv); trim(g, k, c, lv, v); } else { PROPS[k]?.(g); meadow(g, k, lv); homely(g, k, c); dress(g, k, c, lv); } };
 // In the look the player chose for the keep, or for walls and towers. The whole building is built in it: see mason.js for
 // what its walls, battlements and roofs are made of, and themes.js for what stands behind and in front.
 const whichever = (k, layer, g, lv, v, id) => { if (id) (k === 'wall' || k === 'gate' ? upright : f => f())(() => decorate(g, id, k, lv, v, layer)); };

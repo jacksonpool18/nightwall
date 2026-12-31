@@ -1,6 +1,6 @@
 // Keeps the match you are in, so it can be picked up later. Everything the engine knows is written out as plain text:
 // each object once, with links between them, so what pointed at the same thing still does afterwards.
-import { Sim } from './sim.js';
+import { Sim, GROW, WORK_MAX } from './sim.js';
 const FORMAT = 1, SKIP = new Set(['rand', 'good', 'bad', 'flow', 'lure', 'events', 'tileChanges']); // worked out afresh, or already shown
 const LISTS = { Uint8Array, Uint16Array, Int16Array, Int32Array, Float32Array };
 export function pack(root) {
@@ -25,5 +25,7 @@ export function freeze(sim) { const o = {}; for (const k of Object.keys(sim)) if
 export function thaw(d, level) {
   if (d?.f !== FORMAT) return null; const o = unpack(d.sim), s = new Sim(o.seed, o.players.length, level, o.plan, o.endless, o.boons);
   for (const k of ['works', 'gifts', 'boons']) o[k] = { ...s[k], ...o[k] }; o.players = o.players.map((p, i) => ({ ...s.players[i], ...p }));
-  Object.assign(s, o); s.rand.at(d.rand); s.good = []; s.bad = []; for (const e of s.ents.values()) (e.o === -1 ? s.bad : s.good).push(e); s.dirty = true; s.buildFlow(); s.countSupply(); return s;
+  const older = !('rigs' in o); if (older) for (const k in o.jobs) if (k !== 'picks') { o.works[k] = Math.min(WORK_MAX, o.works[k] + 1); delete o.jobs[k]; }
+  Object.assign(s, o); if (older) for (const e of s.ents.values()) if (!e.u) { e.lv = e.k === 'auto' ? 0 : s.works[GROW[e.k].from] || 0; e.rise = 0; } // saved when levels still belonged to the whole base
+  s.rand.at(d.rand); s.good = []; s.bad = []; for (const e of s.ents.values()) (e.o === -1 ? s.bad : s.good).push(e); s.dirty = true; s.buildFlow(); s.countSupply(); return s;
 }

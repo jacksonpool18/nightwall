@@ -42,7 +42,7 @@ export class World {
         e.px = e.lx ?? e.rx; e.py = e.ly ?? e.ry; e.x = a[3] / 100; e.y = a[4] / 100; e.t0 = now; if (a[7] && (!e.act || now - e.swing > FIG[k].t * 1000)) { e.swing = now; this.swings.push(e); } e.act = a[7]; e.load = a[8]; e.idle = a[9]; e.fl = a[10];
         const dx = e.x - e.px; e.moving = Math.hypot(dx, e.y - e.py) > 0.03; if (Math.abs(dx) > 0.03) e.face = dx > 0 ? 1 : -1;
       } else {
-        e.x = a[3]; e.y = a[4]; e.s = BUILDINGS[k].size; e.prog = a[7]; e.q = a[8]; e.qp = a[9]; e.rally = a[10]; e.mend = a[11]; e.guard = a[12]; e.fit = a[13];
+        e.x = a[3]; e.y = a[4]; e.s = BUILDINGS[k].size; e.prog = a[7]; e.q = a[8]; e.qp = a[9]; e.rally = a[10]; e.mend = a[11]; e.guard = a[12]; e.fit = a[13]; e.lv = a[14]; e.rise = a[15];
         for (let j = e.y; j < e.y + e.s; j++) for (let i = e.x; i < e.x + e.s; i++) this.at[j * N + i] = id;
       }
       if (e.hp > a[5]) { e.hurt = now; if (isU) this.hurts.push(e); } e.hp = a[5]; e.max = a[6]; seen.add(id); if (isU) { e.lone = a[11] < 0; e.due = a[13]; } if (isU && SQUAD[k] && !e.lone) { e.aim = a[12] ? (a[12] - 17) / 16 * Math.PI : null; if (a[11] && !e.cap && e.men) { this.drop({ ...e, rx: e.rx + (e.bx || 0), ry: e.ry + (e.by || 0) }, now); e.lost = now; } e.cap = a[11]; e.each = a[14]; this.muster(e, now); }
@@ -420,26 +420,24 @@ export class World {
   }
   // While an upgrade is on its way, paint its new look, so nothing stutters when it is done.
   rise(ids, wait = 0) { this.going ||= new Map(); for (const id of ids) this.going.set(id, performance.now() + wait * 1000); }
-  ahead(s) { if (!s.wk) return; this.soon ||= {}; for (const k in SHOWN) { const [lv, busy] = s.wk[SHOWN[k]]; if (!busy || k === 'auto' || this.soon[k] > lv) continue; this.soon[k] = lv + 1; warm(this.my, Array.from({ length: k === 'wall' ? 4 : 1 }, (_, v) => () => livePicture(k, this.my, lv + 1, v))); } }
-  look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o, this.fort('auto')) : buildingSprite(e.k, e.o, this.fort(e.k), kindOfWall(e)); }
-  // How far the base-wide upgrade that shows on this building has come.
-  fort(k) { const i = SHOWN[k]; return i == null ? 0 : this.s?.wk?.[i][0] || 0; }
+  ahead(s) { this.soon ||= {}; for (const a of s.e) { const k = KINDS[a[1]], lv = a[14]; if (!BUILDINGS[k] || !a[15] || k === 'auto' || this.soon[k] > lv) continue; this.soon[k] = lv + 1; warm(this.my, Array.from({ length: k === 'wall' ? 4 : 1 }, (_, v) => () => livePicture(k, this.my, lv + 1, v))); } }
+  look(e) { return BUILDINGS[e.k].auto ? rigSprite(this.t[e.y * N + e.x], e.o, e.lv) : buildingSprite(e.k, e.o, e.lv, kindOfWall(e)); }
   building(g, e) {
     // A free building set down in the preparation stage builds itself in a moment. It is only a show: the building is done already.
-    const show = this.going?.get(e.id); if (show != null) { const p = (performance.now() - show) / 1000 / RISE * 100; if (e.showing !== show) { e.showing = show; e.site = null; } if (p >= 100 || e.prog < 100) { this.going.delete(e.id); e.site = null; } else { const kind = this.t[e.y * N + e.x], real = e.prog; e.prog = Math.max(0, p); e.quick = RISE; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o, this.fort('auto')) : kitOf(e.k, e.o, this.fort(e.k), kindOfWall(e))); e.prog = real; e.quick = 0; return; } }
-    if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o, this.fort('auto')) : kitOf(e.k, e.o, this.fort(e.k), kindOfWall(e))); return; }
+    const show = this.going?.get(e.id); if (show != null) { const p = (performance.now() - show) / 1000 / RISE * 100; if (e.showing !== show) { e.showing = show; e.site = null; } if (p >= 100 || e.prog < 100) { this.going.delete(e.id); e.site = null; } else { const kind = this.t[e.y * N + e.x], real = e.prog; e.prog = Math.max(0, p); e.quick = RISE; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o, e.lv) : kitOf(e.k, e.o, e.lv, kindOfWall(e))); e.prog = real; e.quick = 0; return; } }
+    if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o, e.lv) : kitOf(e.k, e.o, e.lv, kindOfWall(e))); return; }
     if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
-    if (BUILDINGS[e.k].auto) put(g, this.look(e), e.x, e.y); else { const [p, life, jut] = view.life ? livePicture(e.k, e.o, this.fort(e.k), kindOfWall(e)) : [buildingSprite(e.k, e.o, this.fort(e.k), kindOfWall(e)), []]; put(g, p, e.x, e.y); if (jut && this.daylight > 0.05 && view.light > 0.5) { g.globalAlpha = this.daylight; put(g, facade(jut, p, S, this.hour), e.x, e.y); g.globalAlpha = 1; } if (life.length && view.life) { g.save(); g.translate(e.x, e.y); enliven(g, life, performance.now(), e.ph); g.restore(); } }
+    if (BUILDINGS[e.k].auto) put(g, this.look(e), e.x, e.y); else { const [p, life, jut] = view.life ? livePicture(e.k, e.o, e.lv, kindOfWall(e)) : [buildingSprite(e.k, e.o, e.lv, kindOfWall(e)), []]; put(g, p, e.x, e.y); if (jut && this.daylight > 0.05 && view.light > 0.5) { g.globalAlpha = this.daylight; put(g, facade(jut, p, S, this.hour), e.x, e.y); g.globalAlpha = 1; } if (life.length && view.life) { g.save(); g.translate(e.x, e.y); enliven(g, life, performance.now(), e.ph); g.restore(); } }
     if (BUILDINGS[e.k].auto) { // the material it gathers rises from it
       const kind = this.t[e.y * N + e.x]; g.save(); g.translate(e.x, e.y); rig(kind).live(g, performance.now() / 1000 + e.ph); g.restore(); const t = (performance.now() / 1300 + e.ph) % 1; g.globalAlpha = 1 - t; g.fillStyle = kind === GOLD ? '#ffc83c' : kind === ELIXIR ? '#ff7ae6' : '#d0a478'; g.beginPath(); g.arc(e.x + 0.5, e.y - 1.1 - t * 0.6, 0.12, 0, 7); g.fill(); g.globalAlpha = 1;
     }
     if (view.life) flair(g, skinOf(e.k, e.o), e.x, e.y, e.s, performance.now(), e.ph);
-    if (e.open) drawDoor(g, e, performance.now(), this.fort(e.k));
-    if (torch(e)) { const x = e.x + 0.3, y = e.y - 0.38 - taller('wall', this.fort('wall')), p = holder(0.34); g.drawImage(p.c, x - p.ax, y + 0.08 - p.ay, p.w, p.h); burn(g, x, y, 1.05, performance.now() / 1000 + e.ph); }
-    const [hx, hy] = HEARTH[e.k]?.[this.fort(e.k)] || []; if (hx && view.life) { const t = performance.now() / 1000 + e.ph; for (let i = 0; i < 3; i++) { const q = (t * 0.16 + i / 3) % 1; g.globalAlpha = Math.min(1, q * 5) * (1 - q) * 0.38; g.fillStyle = '#8b8582'; g.beginPath(); g.arc(e.x + hx + Math.sin(t * 0.7 + i * 2) * 0.05 + q * q * 0.35, e.y + hy - q * 0.95, 0.07 + q * 0.17, 0, 7); g.fill(); } g.globalAlpha = 1; } // supper on the fire
-    if (e.k === 'keep') rooftop(g, e, e.o < 0 ? this.my : e.o, (g, m, now) => this.unit(g, m, now), performance.now(), this.fort('keep') > 2);
-    if (CREWS[e.k]) lookout(g, e, e.o, (g, m, now) => this.unit(g, m, now), performance.now(), taller(e.k, this.fort(e.k)), this.fort(e.k));
+    if (e.open) drawDoor(g, e, performance.now(), e.lv);
+    if (torch(e)) { const x = e.x + 0.3, y = e.y - 0.38 - taller('wall', e.lv), p = holder(0.34); g.drawImage(p.c, x - p.ax, y + 0.08 - p.ay, p.w, p.h); burn(g, x, y, 1.05, performance.now() / 1000 + e.ph); }
+    const [hx, hy] = HEARTH[e.k]?.[e.lv] || []; if (hx && view.life) { const t = performance.now() / 1000 + e.ph; for (let i = 0; i < 3; i++) { const q = (t * 0.16 + i / 3) % 1; g.globalAlpha = Math.min(1, q * 5) * (1 - q) * 0.38; g.fillStyle = '#8b8582'; g.beginPath(); g.arc(e.x + hx + Math.sin(t * 0.7 + i * 2) * 0.05 + q * q * 0.35, e.y + hy - q * 0.95, 0.07 + q * 0.17, 0, 7); g.fill(); } g.globalAlpha = 1; } // supper on the fire
+    if (e.k === 'keep') rooftop(g, e, e.o < 0 ? this.my : e.o, (g, m, now) => this.unit(g, m, now), performance.now(), e.lv > 2);
+    if (CREWS[e.k]) lookout(g, e, e.o, (g, m, now) => this.unit(g, m, now), performance.now(), taller(e.k, e.lv), e.lv);
     if (e.k === 'workshop') { g.save(); g.translate(e.x, e.y); FORGE(g); forge(g, 0, 0, performance.now(), e.ph, e.q?.length > 0); g.restore(); }
     if (BUILDINGS[e.k].lure) spirit(g, e.x + 0.64, e.y - 0.44, performance.now(), e.ph);
     if (e.mend) { const t = (performance.now() / 1100 + e.ph) % 1, x = e.x + e.s * 0.72, y = e.y - t * 0.5; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(x - 0.13, y - 0.04, 0.26, 0.08); g.fillRect(x - 0.04, y - 0.13, 0.08, 0.26); g.globalAlpha = 1; } // being repaired
@@ -447,7 +445,7 @@ export class World {
   bars(g, e, now) {
     if (e.u && !UNITS[e.k].boss) return; // units show their wounds instead
     const sel = this.sel.has(e.id), hurt = e.hp < e.max && (sel || now - e.hurt < 2500 || !e.u);
-    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.62 : ['brute', 'golem', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? 1.5 : CREWS[e.k] ? 1.55 : 1.15) - (e.u || e.prog < 100 ? 0 : taller(e.k, this.fort(e.k)));
+    const w = e.u ? (e.max > 200 ? 1 : 0.6) : e.s * 0.8, x = e.u ? e.rx - w / 2 : e.x + e.s * 0.1, y = e.u ? e.ry - size(e.k) * (e.k === 'lich' ? 2.62 : ['brute', 'golem', 'knight', 'rider', 'catapult', 'ballista'].includes(e.k) ? 1.6 : e.k === 'behemoth' ? 1.95 : 1.2) : e.y - (e.k === 'keep' ? 1.45 : e.s > 1 ? 0.55 : BUILDINGS[e.k].lure ? 1.6 : BUILDINGS[e.k].auto ? 1.5 : CREWS[e.k] ? 1.55 : 1.15) - (e.u || e.prog < 100 ? 0 : taller(e.k, e.lv));
     if (!e.u && e.prog < 100) { g.fillStyle = '#120e0d'; g.fillRect(x, y, w, 0.13); g.fillStyle = '#e8c06a'; g.fillRect(x, y, w * e.prog / 100, 0.13); return; }
     if (hurt || (sel && e.u)) { const f = e.hp / e.max; g.fillStyle = '#120e0d'; g.fillRect(x - 0.03, y - 0.03, w + 0.06, 0.15); g.fillStyle = e.o === -1 ? '#d8483a' : e.k === 'auto' ? '#e8c06a' : f > 0.5 ? '#8fcf6a' : f > 0.25 ? '#e8b84a' : '#e0563f'; g.fillRect(x, y, w * f, 0.09); }
   }
@@ -655,7 +653,6 @@ const court = (g, e, now, near) => {
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
 };
 const TOGETHER = { ph: 0 };
-const SHOWN = { keep: 0, wall: 1, gate: 1, tower: 2, spire: 2, auto: 3, hut: 4, barracks: 5, hovel: 6 }; // which upgrade shows on which building
 const kindOfWall = e => (e.x * 7 + e.y * 13 + ((e.x * e.y) >> 1)) % 4;
 const RISE = 1.8; // seconds
 const torch = e => e.k === 'wall' && e.prog === 100 && (e.x + e.y) % 3 === 0;

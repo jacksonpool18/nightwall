@@ -1,7 +1,7 @@
-// How a building looks at each level of its upgrade for the whole base: bare at 0, then bigger, better built and more lived in, up to 3.
+// How a building looks at each of its levels: bare at 0, then bigger, better built and more lived in, up to 3.
 // `base` is walls and roofs, `more` is what people have added since. Doors, posts and the building's own tiles never move.
 import { whole, poly, box, dot, line, rod, shade } from './brush.js';
-import { rng } from './sim.js';
+import { rng, BUILDINGS } from './sim.js';
 import { rock, look, crest, special } from './mason.js';
 import { side, deep, stone, teeth, roof, planks, door, lit, flag, torch, barrel, crate, sack, crossed, band, spikes, plate } from './art.js';
 import { living, lively, still } from './alive.js';
@@ -156,7 +156,21 @@ export const STAGES = {
     },
   },
 };
-// What the picks upgrade adds around an auto collector.
+// The buildings that keep one shape: a footing under them that gets broader and better cut, then lamps, beds of flowers and tall banners.
+export function footing(g, k, lv) { // behind the walls, so the building stands on it
+  if (!lv) return; const s = BUILDINGS[k].size, o = 0.05 + lv * 0.05, y = s - 0.42, b = s + 0.06 + lv * 0.03, R = rng(s * 7 + lv);
+  poly(g, 'rgba(16,8,28,.3)', -o, b + 0.03, s + o + 0.14, b + 0.03, s + o + 0.14, y + 0.12, s + o, y); poly(g, lv > 1 ? '#a19d95' : '#8b8378', -o + 0.14, y, s + o - 0.14, y, s + o, b - 0.12, -o, b - 0.12);
+  box(g, '#24222a', -o - 0.015, b - 0.135, s + o * 2 + 0.03, 0.155); const n = Math.round(s * (lv > 1 ? 4 : 5)), w = (s + o * 2) / n; for (let i = 0; i < n; i++) { const c = 118 + R() * 26 + lv * 6; box(g, `rgb(${c | 0},${c - 5 | 0},${c - 12 | 0})`, -o + i * w + 0.01, b - 0.12, w - 0.02, 0.125); box(g, 'rgba(255,246,226,.28)', -o + i * w + 0.01, b - 0.12, w - 0.02, 0.022); }
+  if (lv > 2) { box(g, '#5a4218', -o, b - 0.15, s + o * 2, 0.05); box(g, GOLD, -o, b - 0.15, s + o * 2, 0.034); }
+}
+const lamp = whole((g, x, y) => { rod(g, '#4a3526', 0.045, x, y, x, y - 0.62); rod(g, '#4a3526', 0.032, x, y - 0.6, x + 0.13, y - 0.6); }), mast = whole((g, x, y) => { rod(g, '#4a3526', 0.045, x, y, x, y - 1.02); dot(g, GOLD, x, y - 1.05, 0.045); });
+export function dress(g, k, c, lv) {
+  if (!lv) return; const s = BUILDINGS[k].size, b = s + 0.1 + lv * 0.03; if (s < 2) { if (lv > 1) flowers(g, 0.02, b + 0.02, 0.24); if (lv > 2) flowers(g, 0.74, b + 0.02, 0.24); return; }
+  barrel(g, 0.02, b + 0.02, 0.1); crate(g, s - 0.2, b + 0.03, 0.2); if (lv < 2) { moss(g, s - 0.5, b - 0.12); return; }
+  flowers(g, 0.2, b - 0.08, 0.3); flowers(g, s - 0.54, b - 0.08, 0.3); for (const x of [-0.12, s + 0.02]) { lamp(g, x, b); lantern(g, x + 0.13, b - 0.5); }
+  if (lv > 2) for (const x of [-0.22, s + 0.26]) { mast(g, x, b + 0.05); banner(g, x - 0.1, b - 0.93, c, 0.5, 0.2); }
+}
+// What the upgrades add around an auto collector.
 export function rigged(g, c, lv) {
   if (!lv) return; const f = [0, 1.02]; line(g, '#3a2620', 0.07, -0.1, f[1], 1.1, f[1]); line(g, '#a57a4e', 0.04, -0.1, f[1], 1.1, f[1]); bucket(g, -0.12, 1.12); moss(g, 0.9, 0.94);
   if (lv > 1) { lantern(g, 1.12, 0.5); rod(g, '#6b4a2e', 0.04, 1.02, 1.0, 1.02, 0.32); band(g, -0.04, 0.9, 1.08); }

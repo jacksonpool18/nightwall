@@ -1,4 +1,4 @@
-import { WORK_KEYS, WORK_MAX, GIFTS, Sim, BUILDINGS, N, canPlace, sideAngle } from '../www/js/sim.js';
+import { WORK_MAX, GIFTS, Sim, BUILDINGS, N, canPlace, sideAngle } from '../www/js/sim.js';
 
 // A plain, unhurried player: one decision a second, no micro.
 export function bot(sim, p) {
@@ -31,7 +31,7 @@ export function bot(sim, p) {
   if (sim.owed) { const l = Object.keys(GIFTS).filter(k => sim.gifts[k] < GIFTS[k].max); sim.cmd(p, { t: 'gift', k: l[Math.floor(sim.rand() * l.length)] }); }
   sim.cmd(p, { t: 'chief', ids: my.filter(e => e.cap).map(e => e.id) }); // replace fallen commanders
   if (ws.length + sim.keep.q.length < 14) { if (sim.keep.q.length < 2) sim.cmd(p, { t: 'train', id: sim.keep.id, k: 'worker' }); }
-  const rich = pl.gold > 150 && pl.wood > 150; if (rich && has('barracks') && has('workshop')) { const w = WORK_KEYS.filter(k => k !== 'hut' && k !== 'walls' && sim.works[k] < WORK_MAX && !sim.jobs[k]).sort((a, b) => sim.works[a] - sim.works[b])[0]; if (w) sim.cmd(p, { t: 'work', k: w }); sim.cmd(p, { t: 'guard', id: sim.keep.id }); }
+  const rich = pl.gold > 150 && pl.wood > 150; if (rich && has('barracks') && has('workshop')) { const w = [...sim.ents.values()].filter(b => ['keep', 'tower', 'spire', 'barracks', 'hovel'].includes(b.k) && b.done && !b.rise && b.lv < WORK_MAX).sort((a, b) => a.lv - b.lv || a.id - b.id)[0]; if (w && sim.works.picks >= Math.min(w.lv, WORK_MAX)) sim.cmd(p, { t: 'raise', ids: [w.id] }); else sim.cmd(p, { t: 'work', k: 'picks' }); sim.cmd(p, { t: 'guard', id: sim.keep.id }); }
   for (const b of my) {
     if (rich && (b.k === 'tower' || b.k === 'spire') && b.done) sim.cmd(p, { t: 'guard', id: b.id });
     if (b.k === 'barracks' && b.done && b.q.length < 3) sim.cmd(p, { t: 'train', id: b.id, k: has('archer') > has('footman') + has('pike') ? has('pike') * 2 < has('footman') ? 'pike' : 'footman' : 'archer' });

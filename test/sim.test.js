@@ -1,7 +1,7 @@
 import { ODDS, PRIZE, nightly, omenFor, worth, MISSIONS } from '../www/js/missions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GUARDS, FIT, Sim, SQUAD, alive, chiefCost, N, UNITS, TECH, BUILDINGS, techStat, BOONS, priceOf, salvage, OMENS, LEVELS, crewed, CREWS, WORKS, WORK_KEYS, WORK_MAX, WORK_TIME, TRAPS } from '../www/js/sim.js';
+import { GUARDS, FIT, Sim, SQUAD, alive, chiefCost, N, UNITS, TECH, BUILDINGS, techStat, BOONS, priceOf, salvage, OMENS, LEVELS, crewed, CREWS, WORKS, WORK_MAX, WORK_TIME, GROW, growth, UPTIME, TRAPS } from '../www/js/sim.js';
 import { play } from './bot.js';
 
 test('doing nothing loses the keep', () => { const s = play(1, 1, false); assert.equal(s.over?.won, false); });
@@ -177,10 +177,11 @@ test('auto collectors wear out after 250, cannot be mended, and monsters leave t
   const w = new Sim(4, 1); for (let x = 0; x < N; x++) if (w.t[20 * N + x] !== 1) w.t[20 * N + x] = 1; const a = w.addBuilding('auto', 0, 28, 20, true); assert.ok(!w.blocked(28, 20, 1), 'walked past'); assert.ok(w.blocked(28, 20)); assert.ok(a);
 });
 
-test('with every picks upgrade auto collectors last for good, slower, and use nothing up', () => {
-  const s = new Sim(4, 1), P = s.players[0]; let i = 0; while (s.t[i] !== 2) i++; const b = s.addBuilding('auto', 0, i % N, Math.floor(i / N), true); for (const e of [...s.ents.values()]) if (e.k === 'worker') s.kill(e); s.left = 99999; b.hp = 60;
-  s.works.picks = 2; s.finishWork('picks'); assert.equal(b.hp, 250); const g = P.gold, left = s.amt.reduce((a, v) => a + v, 0);
-  for (let n = 0; n < 20 * 600; n++) s.step(); assert.ok(s.ents.has(b.id) && b.hp === 250, 'still there'); assert.ok(Math.abs(P.gold - g - 300) <= 4, `${P.gold - g}`); assert.equal(s.amt.reduce((a, v) => a + v, 0), left); assert.equal(s.t[i], 2);
+test('an upgraded auto collector lasts longer, works faster and still wears out', () => {
+  const dig = lv => { const s = new Sim(4, 1), P = s.players[0]; let i = 0; while (s.t[i] !== 2) i++; const b = s.addBuilding('auto', 0, i % N, Math.floor(i / N), true); for (const e of [...s.ents.values()]) if (e.k === 'worker') s.kill(e);
+    P.gold = P.wood = 999; for (let l = 0; l < lv; l++) { s.cmd(0, { t: 'raise', ids: [b.id] }); assert.ok(b.rise > 0); for (let n = 0; n < UPTIME * 20 + 2; n++) s.thinkBuilding(b, 0.05); assert.equal(b.lv, l + 1); }
+    s.cmd(0, { t: 'raise', ids: [b.id] }); if (lv === 3) assert.ok(!b.rise, 'no fourth level'); b.rise = 0; b.hp = b.max; const g = P.gold, ore = () => s.amt.reduce((a, v, j) => a + (s.t[j] === 2 ? v : 0), 0), left = ore(); let n = 0; for (; s.ents.has(b.id) && n < 20 * 2000; n++) { s.left = 999; s.step(); } return [P.gold - g, n / 20, left - ore()]; };
+  const [a, ta, da] = dig(0), [b, tb, db] = dig(3); assert.equal(a, 250); assert.equal(b, 250 + 3 * GROW.auto.life); assert.ok(tb > ta * 1.5 && tb < ta * 2.8 && tb < 1000, `${ta} ${tb}`); assert.ok(Math.abs(da - db) < 8, `the ground gives as much: ${da} ${db}`);
 });
 
 test('shields sometimes stop blades and arrows, never magic or siege', () => {
@@ -391,11 +392,21 @@ test('towers carry a crew that can be upgraded twice', () => {
   }
 });
 
-test('upgrades for the whole base reach what stands and what is built later', () => {
-  const s = new Sim(3, 1), P = s.players[0], w = s.addBuilding('wall', 0, 20, 20, true), t = s.addBuilding('tower', 0, 22, 20, true), h = s.addBuilding('hovel', 0, 14, 20, true), K = s.keep.max, cap = () => { s.countSupply(); return P.cap; }, before = cap(), W = w.max, T = t.max;
-  w.hp = W / 2; for (const k of WORK_KEYS) for (let l = 0; l < WORK_MAX; l++) { P.gold = P.wood = P.elixir = 999; s.cmd(0, { t: 'work', k }); assert.equal(P.gold, 999 - WORKS[k].costs[l][0]); s.cmd(0, { t: 'work', k }); assert.equal(P.gold, 999 - WORKS[k].costs[l][0], 'one level at a time'); for (let i = 0; i < WORK_TIME * 20 + 2; i++) { s.left = 60; s.step(); } assert.equal(s.works[k], l + 1); }
-  P.gold = 999; s.cmd(0, { t: 'work', k: 'walls' }); s.cmd(0, { t: 'work', k: 'nope' }); assert.equal(P.gold, 999); assert.ok(Math.abs(w.max / W - 2.05) < 0.03 && Math.abs(w.hp / w.max - 0.5) < 0.05, 'damage stays'); assert.ok(t.max > T * 1.5 && s.keep.max > K * 1.7); assert.equal(cap(), before + 6);
-  assert.equal(s.addBuilding('wall', 0, 24, 20, true).max, Math.round(BUILDINGS.wall.hp * 2.05)); assert.deepEqual(s.snapshot().wk[0], [3, 0]);
+test('each building is upgraded by itself, walls together too, and nothing else changes', () => {
+  const s = new Sim(3, 1), P = s.players[0], rich = () => { P.gold = P.wood = P.elixir = 999; }, wait = () => { for (let i = 0; i < UPTIME * 20 + 2; i++) { s.left = 60; s.step(); } }; s.step();
+  const put = Object.keys(GROW).filter(k => !['keep', 'auto'].includes(k)).map((k, i) => s.addBuilding(k, 0, 8 + (i % 5) * 4, 8 + Math.floor(i / 5) * 4, true)); s.addBuilding('hovel', 0, 40, 40, true); assert.deepEqual(Object.keys(GROW).sort(), Object.keys(BUILDINGS).sort(), 'every building can be upgraded');
+  for (const b of [...put, s.keep]) { const M = b.max, d = GROW[b.k]; b.hp = M / 2; for (let l = 0; l < WORK_MAX; l++) { rich(); s.cmd(0, { t: 'raise', ids: [b.id] }); const paid = 999 - P.gold; assert.equal(paid, d.costs[l][0], b.k); s.cmd(0, { t: 'raise', ids: [b.id] }); assert.equal(999 - P.gold, paid, 'one level at a time'); for (let i = 0; i < UPTIME * 20 + 2; i++) s.thinkBuilding(b, 0.05); assert.equal(b.lv, l + 1); assert.ok(growth(b.k, l + 1)); }
+    rich(); s.cmd(0, { t: 'raise', ids: [b.id] }); assert.equal(P.gold, 999); assert.ok(Math.abs(b.max / M - 1 - 3 * (d.hp || 0)) < 0.01 && Math.abs(b.hp / b.max - 0.5) < 0.05, b.k + ': damage stays'); }
+  assert.equal(s.addBuilding('tower', 0, 40, 10, true).lv, 0, 'a new one starts plain');
+  const W = Array.from({ length: 10 }, (_, i) => s.addBuilding('wall', 0, 30 + i, 44, true)), ids = W.map(w => w.id); P.gold = 0; P.wood = 13; s.cmd(0, { t: 'raise', ids: [...ids, ids[0], 99999, 'x'] }); assert.equal(P.wood, 1); assert.equal(W.filter(w => w.rise).length, 6, 'as many as the wood pays for'); wait(); assert.equal(W.filter(w => w.lv === 1).length, 6);
+  rich(); s.cmd(0, { t: 'gate', id: ids[0] }); const g = [...s.ents.values()].find(e => e.k === 'gate' && e.y === 44); assert.equal(g.lv, 1, 'a gate keeps the level of its wall');
+  s.cmd(0, { t: 'raise', ids: 5 }); s.cmd(0, { t: 'raise' }); const foe = s.addUnit('ghoul', -1, 2, 2); s.cmd(0, { t: 'raise', ids: [foe.id] }); assert.ok(!foe.rise);
+  for (let l = 0; l < 3; l++) { rich(); s.cmd(0, { t: 'work', k: 'picks' }); assert.equal(P.gold, 999 - WORKS.picks.costs[l][0]); s.keep.hp = 1e6; for (let i = 0; i < WORK_TIME * 20 + 2; i++) { s.left = 60; s.step(); } assert.equal(s.works.picks, l + 1); } rich(); s.cmd(0, { t: 'work', k: 'walls' }); s.cmd(0, { t: 'work', k: 'nope' }); assert.equal(P.gold, 999);
+});
+
+test('a match saved when upgrades were for the whole base keeps them', async () => {
+  const { freeze, thaw } = await import('../www/js/save.js'), a = new Sim(5, 1), h = a.addBuilding('hovel', 0, 10, 10, true); a.works.beds = 2; a.jobs = { walls: 4 }; delete a.rigs; for (const e of a.ents.values()) { delete e.lv; delete e.rise; }
+  const b = thaw(JSON.parse(JSON.stringify(freeze(a))), 'normal'); assert.equal(b.ents.get(h.id).lv, 2); assert.equal(b.works.walls, 1); assert.deepEqual(b.jobs, {}); b.step(); assert.equal(b.players[0].cap, BUILDINGS.keep.supply + BUILDINGS.hovel.supply + 2 * GROW.hovel.room); assert.ok(b.snapshot().e.every(e => e[1] == null || JSON.stringify(e).indexOf('null') < 0));
 });
 
 test('a mission climbs evenly over about twenty minutes', () => {
@@ -420,8 +431,8 @@ test('building levels bought with silver: everything goes up at that level, and 
   const a = new Sim(12, 1, 'normal', null, true), b = new Sim(12, 1, 'normal', null, true, { built: { keep: 2, walls: 1, beds: 9, junk: 3 } });
   b.cmd(0, { t: 'place' }); assert.equal(b.works.beds, WORK_MAX, 'never above the most'); assert.equal(b.works.junk, undefined); assert.equal(b.keep.max, Math.round(a.keep.max * 1.5));
   assert.equal(b.addBuilding('wall', 0, 10, 10, true).max, Math.round(a.addBuilding('wall', 0, 10, 10, true).max * 1.35));
-  for (const s of [a, b]) { s.addBuilding('hovel', 0, 12, 12, true); s.countSupply(); } assert.equal(b.players[0].cap - a.players[0].cap, BUILDINGS.hovel.supply + 2 * WORKS.beds.add * WORK_MAX, 'one hovel stood already');
-  const P = b.players[0]; P.gold = P.wood = 900; b.cmd(0, { t: 'work', k: 'beds' }); assert.equal(P.gold, 900, 'nothing left to buy');
+  for (const s of [a, b]) { s.addBuilding('hovel', 0, 12, 12, true); s.countSupply(); } assert.equal(b.players[0].cap - a.players[0].cap, BUILDINGS.hovel.supply + 2 * GROW.hovel.room * WORK_MAX, 'one hovel stood already');
+  const P = b.players[0]; P.gold = P.wood = 900; b.cmd(0, { t: 'raise', ids: [[...b.ents.values()].find(e => e.k === 'hovel').id] }); assert.equal(P.gold, 900, 'nothing left to buy');
 });
 
 test('the first level of a building puts one by the main keep, somewhere new each time, on every campaign map', async () => {
