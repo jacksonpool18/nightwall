@@ -49,7 +49,8 @@ const target = whole((g, x, y) => { for (const s of [-1, 1]) rod(g, '#6b4a2e', 0
 const pillar = (g, x, y0, y1, w, lv, dim = 1) => { const c = shade(rock(lv > 1 && !look() ? '#8494ae' : '#8f8a86'), dim); box(g, shade(c, 0.35), x - w / 2 - 0.014, y1, w + 0.028, y0 - y1); box(g, c, x - w / 2, y1, w, y0 - y1); box(g, 'rgba(255,248,232,.35)', x - w / 2, y1, w * 0.28, y0 - y1); box(g, 'rgba(14,6,26,.35)', x + w * 0.2, y1, w * 0.3, y0 - y1); for (const y of [y0 - 0.05, y1]) { box(g, shade(c, 0.4), x - w * 0.8, y - 0.01, w * 1.6, 0.07); box(g, shade(c, 1.15), x - w * 0.8 + 0.012, y, w * 1.6 - 0.024, 0.045); } };
 const back = (g, lv, d) => { poly(g, '#5a4130', 0.06, -1.53 + d, 0.98, -1.53 + d, 1.16, -1.62 + d, 1.16, -1.585 + d, 0.98, -1.495 + d, 0.06, -1.495 + d); for (const x of [0.3, 1.0]) pillar(g, x, -0.92 + d, -1.52 + d, 0.06, lv, 0.6); };
 const gem = lively('gem', whole((g, x, y, r) => { dot(g, '#1a2233', x, y, r * 1.25); dot(g, '#5fb6de', x, y, r); dot(g, '#8fe0ff', x - r * 0.12, y - r * 0.14, r * 0.8); dot(g, '#fff', x - r * 0.3, y - r * 0.32, r * 0.26); }));
-export const canopy = (g, lv, d) => { for (const x of [0.12, 0.88]) pillar(g, x, -0.84 + d, -1.52 + d, 0.085, lv); const e = 0.5 + lv * 0.05, h = crest(e), C = lv ? ['#41639a', '#2b4468'] : SLATE; box(g, '#2a1a14', 0.02, -1.55 + d, 0.96, 0.09); box(g, '#6b4a32', 0.03, -1.535 + d, 0.94, 0.05); roof(g, 0.02, -1.5 + d, 0.96, e, ...C, true); if (look() === 'crystal') return; if (lv > 2) ridge(g, 0.02, -1.5 + d, 0.96, e); poly(g, '#24222a', 0.44, -1.47 - h + d, 0.56, -1.47 - h + d, 0.54, -1.58 - h + d, 0.46, -1.58 - h + d); gem(g, 0.5, -1.62 - h + d, 0.075 + lv * 0.012); };
+const lattice = whole((g, x, y, r) => { dot(g, '#241009', x, y, r); dot(g, '#ffb75e', x, y, r * 0.88); dot(g, '#ffe0a0', x, y, r * 0.5); g.save(); g.beginPath(); g.arc(x, y, r * 0.9, 0, 7); g.clip(); for (const k of [-0.42, 0, 0.42]) { line(g, '#5a1610', r * 0.13, x + k * r, y - r, x + k * r, y + r); line(g, '#5a1610', r * 0.13, x - r, y + k * r, x + r, y + k * r); } g.restore(); }); // a round window with bars of red wood
+export const canopy = (g, lv, d) => { for (const x of [0.12, 0.88]) pillar(g, x, -0.84 + d, -1.52 + d, 0.085, lv); const e = 0.5 + lv * 0.05, h = crest(e), C = lv ? ['#41639a', '#2b4468'] : SLATE; box(g, '#2a1a14', 0.02, -1.55 + d, 0.96, 0.09); box(g, '#6b4a32', 0.03, -1.535 + d, 0.94, 0.05); roof(g, 0.02, -1.5 + d, 0.96, e, ...C, true); if (look() === 'crystal' || look() === 'china') return; if (lv > 2) ridge(g, 0.02, -1.5 + d, 0.96, e); poly(g, '#24222a', 0.44, -1.47 - h + d, 0.56, -1.47 - h + d, 0.54, -1.58 - h + d, 0.46, -1.58 - h + d); gem(g, 0.5, -1.62 - h + d, 0.075 + lv * 0.012); };
 
 export const STAGES = {
   // Four sorts of wall stand side by side (v), so a long one does not repeat itself.
@@ -71,7 +72,7 @@ export const STAGES = {
     },
   },
   tower: {
-    base(g, c, lv) { const l = LIFT.tower[lv]; stone(g, 0.18, -0.35 - l, 0.64, 1.3 + l, 0.1); if (lv) stone(g, 0.1, 0.72, 0.8, 0.23, 0.06, 1); if (lv > 2) stone(g, 0.05, 0.84, 0.9, 0.13, 0.05); stone(g, 0.06, -0.7 - l, 0.88, 0.4, 0.22); teeth(g, 0.06, -0.88 - l, 0.88, 4); lit(g, 0.43, -0.12 - l, 0.14, 0.28); if (lv > 1) lit(g, 0.45, 0.32 - l, 0.1, 0.18); postern(g, 0.5, 0.95, 0.2, 0.34); flag(g, 0.78, -0.92 - l, c); },
+    base(g, c, lv) { const l = LIFT.tower[lv]; stone(g, 0.18, -0.35 - l, 0.64, 1.3 + l, 0.1); if (lv) stone(g, 0.1, 0.72, 0.8, 0.23, 0.06, 1); if (lv > 2) stone(g, 0.05, 0.84, 0.9, 0.13, 0.05); stone(g, 0.06, -0.7 - l, 0.88, 0.4, 0.22); flag(g, 0.78, -0.92 - l, c); teeth(g, 0.06, -0.88 - l, 0.88, 4); lit(g, 0.43, -0.12 - l, 0.14, 0.28); if (lv > 1) lit(g, 0.45, 0.32 - l, 0.1, 0.18); postern(g, 0.5, 0.95, 0.2, 0.34); },
     more(g, c, lv) {
       const l = LIFT.tower[lv]; if (!lv) return; ivy(g, 0.2, 0.2 - l, 0.22, 0.7 + l, 8 + lv * 5); crack(g, 0.68, 0.02, 0.7); ladder(g, 0.72, 1.1, 0.75 + l); for (let i = 0; i < 4; i++) line(g, i % 2 ? '#d8574f' : '#efe5cd', 0.022, 0.03 + i * 0.045, 0.98, 0.02 + i * 0.05, 0.76); poly(g, '#7a5636', -0.02, 1.1, 0.0, 0.86, 0.2, 0.86, 0.2, 1.1);
       if (lv > 1) { for (const [a, b] of [[0.2, 0.08], [0.8, 0.92]]) line(g, '#5a3f2a', 0.06, a, -0.06 - l, b, -0.3 - l); band(g, 0.16, -0.24 - l, 0.68); band(g, 0.16, 0.55, 0.68); lantern(g, 0.12, 0.3); }
@@ -81,7 +82,7 @@ export const STAGES = {
   spire: {
     base(g, c, lv) {
       const l = LIFT.spire[lv]; stone(g, 0.2, -0.3 - l, 0.6, 1.25 + l, 0.1, 1); if (lv) stone(g, 0.12, 0.74, 0.76, 0.21, 0.06); if (lv > 2) stone(g, 0.06, 0.85, 0.88, 0.12, 0.05, 1); stone(g, 0.06, -0.62 - l, 0.88, 0.36, 0.22, 1); back(g, lv, -l); teeth(g, 0.06, -0.8 - l, 0.88, 4, '#a19d97'); canopy(g, lv, -l);
-      whole(g => { dot(g, '#1d181f', 0.5, 0.1 - l, 0.2); dot(g, rock('#a7a299'), 0.5, 0.1 - l, 0.18); dot(g, '#4d494b', 0.5, 0.1 - l, 0.145); })(g); gem(g, 0.5, 0.1 - l, 0.11); box(g, c, 0.2, 0.42, 0.6, 0.1); postern(g, 0.5, 0.95, 0.2, 0.34);
+      whole(g => { dot(g, '#1d181f', 0.5, 0.1 - l, 0.2); dot(g, rock('#a7a299'), 0.5, 0.1 - l, 0.18); dot(g, '#4d494b', 0.5, 0.1 - l, 0.145); })(g); look() === 'china' ? lattice(g, 0.5, 0.1 - l, 0.145) : gem(g, 0.5, 0.1 - l, 0.11); box(g, c, 0.2, 0.42, 0.6, 0.1); postern(g, 0.5, 0.95, 0.2, 0.34);
     },
     more(g, c, lv) {
       const l = LIFT.spire[lv]; if (!lv) return; ivy(g, 0.22, 0.3, 0.24, 0.6, 5 + lv * 5); crack(g, 0.66, 0.0, 0.7); box(g, '#e8e2cc', 0.06, 0.99, 0.045, 0.12); poly(g, '#a8ecff', 0.06, 0.99, 0.083, 0.91, 0.105, 0.99); if (lv > 1) { band(g, 0.18, -0.2 - l, 0.64); band(g, 0.18, 0.55, 0.64); lantern(g, 0.88, 0.3, '#8fe0ff'); for (let i = 0; i < 4; i++) box(g, ['#7a3a4a', '#3a5a7a', '#6a6a3a', '#5a3a7a'][i], 0.74, 1.07 - i * 0.05, 0.19, 0.045); }
@@ -144,7 +145,8 @@ export const STAGES = {
       if (lv < 3) { postern(g, 1.27, 0.5, 0.18, 0.4); whole(g => { poly(g, rock('#a7a299'), 2.99, 0.5, 2.99, 0.16, 3.1, 0.02, 3.23, 0.04, 3.23, 0.37); poly(g, '#17100f', 3.02, 0.48, 3.02, 0.19, 3.1, 0.07, 3.2, 0.08, 3.2, 0.38); poly(g, '#59402c', 3.035, 0.47, 3.035, 0.21, 3.1, 0.1, 3.185, 0.11, 3.185, 0.385); })(g); } // out onto the side towers
       hung(g, 2, 3.7, 0.45, 1.28, 0.4, lv, 0.034); if (lv > 2) line(g, GOLD, 0.055, 1.52, 3.7, 1.52, 2.78, 2, 2.36, 2.48, 2.78, 2.48, 3.7);
       lit(g, 1.9, 0.75, 0.2, 0.42); if (lv) { lit(g, 1.35, 0.9, 0.18, 0.34); lit(g, 2.46, 0.9, 0.18, 0.34); }
-      const top = special(); if (lv < 3) flag(g, top ? lv > 1 ? 2.62 : 2.86 : 2, -0.4 - (lv > 1 ? 0.8 : 0), c); if (lv && lv < 3 && !top) { flag(g, 0.45, 0.5, c); flag(g, 3.55, 0.5, c); } // a dome or a gable has the middle to itself
+      const top = special(); if (lv < 3 && look() === 'china') { const y = (lv > 1 ? -2.735 : -1.905); flag(g, 2.065, y, c); whole(g => { poly(g, '#5a3a10', 1.985, y + 0.03, 2.02, y - 0.12, 2.11, y - 0.12, 2.145, y + 0.03); poly(g, '#e6b84a', 2.005, y + 0.015, 2.035, y - 0.1, 2.095, y - 0.1, 2.125, y + 0.015); })(g); } // a mast set in the ridge, between the dragons
+      else if (lv < 3) flag(g, top ? lv > 1 ? 2.62 : 2.86 : 2, -0.4 - (lv > 1 ? 0.8 : 0), c); if (lv && lv < 3 && !top) { flag(g, 0.45, 0.5, c); flag(g, 3.55, 0.5, c); } // a dome or a gable has the middle to itself
     },
     more(g, c, lv) {
       if (!lv) return; torch(g, 1.36, 3.5); torch(g, 2.64, 3.5); barrel(g, 1.2, 3.92, 0.1); crate(g, 2.86, 3.92); logs(g, 0.14, 3.92, 4); steps(g, 2, 3.74, 0.86); shield(g, 2, 2.12, c, 0.17); for (const x of [1.18, 2.62]) banner(g, x, 2.02, lv > 1 ? c : '#8c2f33', 0.6); ivy(g, 0.02, 2.5, 0.5, 1.25, 10 + lv * 14);

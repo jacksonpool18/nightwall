@@ -13,7 +13,7 @@ export const SKINS = {
   viking: { name: 'Viking hall', live: 'snow', cost: 130 },
   roman: { name: 'Roman villa', cost: 130 },
   aztec: { name: 'Aztec pyramid', live: 'ember', cost: 140 },
-  china: { name: 'Dragon palace', live: 'spark', cost: 150 },
+  china: { name: 'Dragon palace', cost: 150 },
   brutal: { name: 'Concrete block', cost: 90 },
   ghost: { name: 'Haunted', live: 'soul', from: 'Win 7 daily challenges in a row' },
 };

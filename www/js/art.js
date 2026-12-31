@@ -42,6 +42,7 @@ export function stone(g, x, y, w, h, top = 0.3, tone = 0) {
   if (!wood && !fine && !far && w > 0.5 && h > 0.6) for (let j = 0, n = 0; j < h; j += 0.19, n++) for (const e of [0, 1]) { const l = n % 2 ? 0.2 : 0.13, a = e ? w - l : 0; box(g, T[0], a, j + 0.008, l, 0.174); line(g, 'rgba(255,250,236,.45)', 0.013, a + 0.015, j + 0.024, a + l - 0.015, j + 0.024); } // squared cornerstones
   g.translate(-x, -y); const v = g.createLinearGradient(x, 0, x + w, 0); v.addColorStop(0, 'rgba(255,244,220,.13)'); v.addColorStop(0.35, 'rgba(255,244,220,0)'); v.addColorStop(1, 'rgba(14,6,26,.26)'); g.fillStyle = v; g.fillRect(x, y, w, h); fade(g, x, y + h * 0.5, w, h * 0.5, 0.34, true); if (top) fade(g, x, y, w, Math.min(0.15, h * 0.4), 0.55);
   if (mossy()) for (let i = 0; i < w * 9; i++) dot(g, `rgba(${r() < 0.5 ? '92,116,66' : '70,92,58'},.55)`, x + r() * w, y + h - r() * r() * 0.32, 0.02 + r() * 0.045, 0.02 + r() * 0.02); g.restore();
+  jut(g, F => { box(F, '#000', x - 0.02, Y - 0.02, w + 0.04, h + (top || 0) + 0.02); if (D) poly(F, '#000', x + w, Y - 0.02, x + w + D + 0.02, Y - 0.02 - D * RISING, x + w + D + 0.02, y + h - D * RISING, x + w, y + h); }, true); // whatever it stands in front of throws no shadow here
   if (top) jut(g, F => box(F, '#000', x - 0.02, Y, w + 0.04, top + 0.03));
   if (far) { if (top > 0.1) far.top(g, x, y, w, top, D, D * RISING); else if (top) box(g, T[0], x - 0.015, Y, w + 0.03, top); return; }
   if (fine && top > 0.15) { skirt(g, x, y, w, top, D, D * RISING); return; }

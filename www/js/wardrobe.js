@@ -3,6 +3,7 @@ import { UNITS } from './sim.js';
 import { flagOn } from './gear.js';
 import { World } from './render.js';
 import { save, spend, purse, refund } from './campaign.js';
+import { lawn } from './showroom.js';
 import { mine, refit, portrait, WARDROBE, slotColor, FIG } from './figures.js';
 
 export const MOST = 6; // looks saved per unit
@@ -49,16 +50,27 @@ const BANNER = new Set(['flag', 'sign', 'pat', 'pole', 'flagC', 'signC', 'patC']
 export function open() {
   const w = WARDROBE[unit], l = looks(), f = worn(), on = l.filter(x => x.on).length; if (!w.colors.some(([k]) => k === slot)) slot = w.colors[0][0];
   const rows = l => l.map(([p, name]) => `<div class="part"><span>${name}</span><button data-a="part" data-k="${p}" data-d="-1" aria-label="Previous ${name.toLowerCase()}">&#8249;</button><b class="${owns(unit, p, f[p]) ? '' : 'shut'}">${shown(p)}${owns(unit, p, f[p]) ? '' : tag(cost(unit, p, f[p]))}</b><button data-a="part" data-k="${p}" data-d="1" aria-label="Next ${name.toLowerCase()}">&#8250;</button></div>`).join(''), slots = l => l.map(([k, name]) => `<button data-a="slot" data-k="${k}" class="${k === slot ? 'on' : ''}" aria-pressed="${k === slot}"><i style="background:${slotColor(unit, k, f)}"></i>${name}</button>`).join(''),
-    mixer = `<div class="swatches">${swatches().map(c => `<button data-a="tint" data-c="${c}" style="background:${c}" class="${f[slot] === c ? 'on' : ''} ${owns(unit, slot, c) ? '' : 'shut'}" aria-label="Color ${c}${owns(unit, slot, c) ? '' : ', locked'}"></button>`).join('')}<button data-a="tint" data-c="" class="plain ${f[slot] ? '' : 'on'}">Usual</button></div>
+    mixer = () => `<div class="swatches">${swatches().map(c => `<button data-a="tint" data-c="${c}" style="background:${c}" class="${f[slot] === c ? 'on' : ''} ${owns(unit, slot, c) ? '' : 'shut'}" aria-label="Color ${c}${owns(unit, slot, c) ? '' : ', locked'}"></button>`).join('')}<button data-a="tint" data-c="" class="plain ${f[slot] ? '' : 'on'}">Usual</button></div>
     <p>Or slide your finger here to mix your own:</p><div id="pad" role="img" aria-label="Color mixer"><s hidden></s></div>`;
-  return `<header><button class="flat" data-a="home">Back</button><h2>Wardrobe</h2><button class="flat" data-a="looks">Building looks</button>${purse()}${l.length > 1 ? `<button class="flat" data-a="scrap">Delete look ${at + 1}</button>` : `<button class="flat" data-a="undress" ${Object.keys(now().fit).length ? '' : 'disabled'}>Reset look</button>`}</header>
-    <div class="closet"><div class="scroll" id="who2">${Object.keys(WARDROBE).map(k => `<button data-a="dress" data-k="${k}" class="${k === unit ? 'on' : ''}" aria-pressed="${k === unit}">${UNITS[k].name}</button>`).join('')}</div>
+  const has = w.parts.some(x => flagged(x[0])), body = {
+    outfit: () => `<p>Try on anything for free, then unlock what you like.${w.parts.some(x => x[0] === 'gem') ? ' A magic stone changes how attacks look, not how strong they are.' : ''}</p>${rows(w.parts.filter(x => !flagged(x[0]) && x[0] !== 'lead'))}${helmets(w, f)}`,
+    colors: () => `<div class="slots">${slots(w.colors.filter(x => !flagged(x[0])))}</div>${mixer()}${slot === 'main' && !trying() ? '<button class="big" data-a="same">Use this color for every unit</button>' : ''}`,
+    banner: () => `${rows(w.parts.filter(x => flagged(x[0])))}<div class="slots">${slots(w.colors.filter(x => flagged(x[0])))}</div>${mixer()}`,
+    saved: () => `<div class="looks">${l.map((x, i) => `<button data-a="wear" data-i="${i}" class="${i === at ? 'on' : ''} ${x.on ? 'live' : ''}" aria-pressed="${i === at}" aria-label="Look ${i + 1}, ${x.on ? 'active' : 'not active'}"><canvas width="104" height="112"></canvas><b>${i + 1}</b></button>`).join('')}${l.length < MOST ? '<button data-a="fresh" class="add" aria-label="Add a look">+<small>New look</small></button>' : ''}</div>
+    <button class="big ${now().on ? '' : 'go'}" data-a="live">${now().on ? `Look ${at + 1} is active. Tap to turn off` : `Activate look ${at + 1}`}</button><p>${on > 1 ? `New ${many()} wear one of your ${on} active looks at random.` : on ? `All your ${many()} wear the active look. Activate more to mix them.` : `No look is active, so ${many()} wear the usual mix.`}</p>${l.length > 1 ? `<button class="big" data-a="scrap">Delete look ${at + 1}</button>` : `<button class="big" data-a="undress" ${Object.keys(now().fit).length ? '' : 'disabled'}>Reset this look</button>`}`,
+  };
+  if (tab === 'banner' && !has) tab = 'outfit'; if (tab === 'colors' && flagged(slot)) slot = w.colors[0][0]; if (tab === 'banner' && !flagged(slot)) slot = w.colors.find(x => flagged(x[0]))[0];
+  return `<header><button class="flat" data-a="home">Back</button><h2>Wardrobe</h2><button class="flat" data-a="looks">Building looks</button>${purse()}</header>
+    <div class="closet"><div class="scroll" id="who2">${Object.keys(WARDROBE).map(k => `<button data-a="dress" data-k="${k}" class="${k === unit ? 'on' : ''}" aria-pressed="${k === unit}"><img src="${face(k)}" alt=""><span>${UNITS[k].name}</span></button>`).join('')}</div>
     <div class="glass"><canvas id="model" width="440" height="520" aria-label="${UNITS[unit].name}"></canvas><div class="dice">${dice()}</div></div>
-    <div class="scroll" id="fit"><h3>Saved looks</h3><div class="looks">${l.map((x, i) => `<button data-a="wear" data-i="${i}" class="${i === at ? 'on' : ''} ${x.on ? 'live' : ''}" aria-pressed="${i === at}" aria-label="Look ${i + 1}, ${x.on ? 'active' : 'not active'}"><canvas width="104" height="112"></canvas><b>${i + 1}</b></button>`).join('')}${l.length < MOST ? '<button data-a="fresh" class="add" aria-label="Add a look">+<small>New look</small></button>' : ''}</div>
-    <button class="big ${now().on ? '' : 'go'}" data-a="live">${now().on ? `Look ${at + 1} is active. Tap to turn off` : `Activate look ${at + 1}`}</button><p>${on > 1 ? `New ${many()} wear one of your ${on} active looks at random.` : on ? `All your ${many()} wear the active look. Activate more to mix them.` : `No look is active, so ${many()} wear the usual mix.`}</p>
-    <h3>Change look ${at + 1}</h3><p>Try on anything for free. You buy each thing once: plain gear costs least, detailed gear a bit more, and every color is <span class="silver"><em></em>${COLOR}</span>.${w.parts.some(x => x[0] === 'gem') ? ' A magic stone changes how attacks look, not how strong they are.' : ''}</p>${rows(w.parts.filter(x => !flagged(x[0]) && x[0] !== 'lead'))}${helmets(w, f)}${w.parts.some(x => flagged(x[0])) ? `<h3>Commander's banner</h3>${rows(w.parts.filter(x => flagged(x[0])))}<div class="slots">${slots(w.colors.filter(x => flagged(x[0])))}</div>${flagged(slot) ? mixer : ''}` : ''}
-    <h3>Your colors</h3><div class="slots">${slots(w.colors.filter(x => !flagged(x[0])))}</div>${flagged(slot) ? '' : mixer}
-    ${slot === 'main' && !trying() ? '<button class="big" data-a="same">Use this color for every unit</button>' : ''}</div></div>`;
+    <div class="paper"><div class="tabs">${Object.entries({ outfit: 'Outfit', colors: 'Colors', banner: 'Banner', saved: 'Saved' }).filter(([k]) => k !== 'banner' || has).map(([k, n]) => `<button data-a="fitTab" data-k="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div><div class="scroll" id="fit" data-tab="${tab}">${body[tab]()}</div></div></div>`;
+}
+let tab = 'outfit';
+// Each unit's picture in the list: itself, as it is dressed now.
+const faces = {};
+function face(k) {
+  const f = (mine.sets[k]?.find(x => x.on) || mine.sets[k]?.[0])?.fit || {}, id = JSON.stringify(f); if (faces[k]?.id === id) return faces[k].url;
+  const c = document.createElement('canvas'), F = FIG[k], z = F.big ? 50 : F.hoof || F.wide ? 52 : 88; c.width = 132; c.height = 116; const g = c.getContext('2d'); g.translate(F.hoof ? 58 : 62, 108); g.scale(z, z); mine.show = f; portrait(g, k, mine.team); mine.show = null; return (faces[k] = { id, url: c.toDataURL() }).url;
 }
 // The commander's helmet folds out: every kind this unit has, made grander. While it is open the model is the commander.
 const helmets = (w, f) => { const l = w.parts.find(x => x[0] === 'lead')?.[2]; if (!l) return ''; const now = l.find(([v]) => v === f.lead)?.[1] || 'Standard';
@@ -86,6 +98,7 @@ export const act = {
   scrap: () => { const l = own(); if (l.length < 2) return; l.splice(at, 1); at = Math.max(0, at - 1); changed(); },
   part: d => { const c = [undefined, ...WARDROBE[unit].parts.find(x => x[0] === d.k)[2].map(x => x[0])], v = c[(c.indexOf(worn()[d.k]) + +d.d + c.length) % c.length]; put(d.k, v); },
   fold: () => { pop = !pop; },
+  fitTab: d => { tab = d.k; },
   crest: d => put('lead', d.v || undefined),
   slot: d => { slot = d.k; },
   tint: d => put(slot, d.c || undefined),
@@ -107,10 +120,10 @@ export function thumbs() {
 export const showing = () => slot;
 // The figure turns, walks and strikes. Anything left on "Mixed" changes every few seconds.
 export function animate(cv) {
-  const g = cv.getContext('2d'), t0 = performance.now();
+  const px = Math.min(2, devicePixelRatio || 1); cv.width = Math.max(200, Math.round(cv.clientWidth * px)); cv.height = Math.max(200, Math.round(cv.clientHeight * px)); const g = cv.getContext('2d'), t0 = performance.now(), foot = (cv.parentElement.querySelector('.dice')?.offsetHeight || 50) * px, k = Math.min(cv.width / 400, (cv.height - foot) / 470), floor = cv.height - foot - 26 * k, land = lawn(cv.width, cv.height);
   const frame = now => {
     if (!cv.isConnected) return; const t = (now - t0) / 1000, round = Math.floor(t / 3.2), p = t % 3.2, f = FIG[unit], z = f.big ? 120 : f.hoof ? 135 : 195;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.translate(cv.width / 2 - (f.hoof ? 24 : f.big ? 0 : 20), 440); g.scale(z, z);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(land, 0, 0); g.translate(cv.width / 2 - (f.hoof ? 24 : f.big ? 0 : 20) * k, floor); g.scale(z * k, z * k);
     mine.show = worn(); World.prototype.unit.call(null, g, { plain: !pop, id: round + 3, k: unit, o: mine.team, u: true, rx: 0, ry: 0, face: 1, ph: 0, hp: 1, max: 1, fl: 0, hurt: -999, moving: p < 1.1, swing: p > 1.5 ? now - (p - 1.5) * 1000 : 0 }, now); mine.show = null; requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
