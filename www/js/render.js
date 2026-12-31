@@ -3,13 +3,14 @@ import { view } from './visuals.js';
 import { flair, skinOf } from './skins.js';
 import { rig, rigSprite, rigKit } from './rigs.js';
 import { person, hulk, lodged } from './fallen.js';
-import { sprite, cache, shade, skull } from './brush.js';
-import { burn, blaze, holder } from './fire.js';
+import { sprite, cache, shade, skull, S } from './brush.js';
+import { burn, holder } from './fire.js';
 import { THAW, SQUAD, PLACES, N, TREE, GOLD, ELIXIR, isResource, ROCK, ROAD, KINDS, TRAP_KEYS, UNITS, BUILDINGS, rng, canPlace, overWall, SPELLS, GUARDS, CREWS, crewed, sideAngle, edgePoint, FRONT, LURE, crowded, mood } from './sim.js';
 import { raising } from './raise.js';
 import { drawTrap } from './traps.js';
 import { badge, badgeAt } from './rank.js';
 import { kitOf, buildingSprite, livePicture, decalSprite, DECALS, treeSprite, goldSprite, elixirSprite, rockSprite, cragSprite, icon } from './art.js';
+import { cast, facade, sun } from './shade.js';
 import { FALL, falling, burst, flames } from './bomb.js';
 import { ice, snow, iced } from './blizzard.js';
 import { doorOf, openDoor, shutDoor, doorLight, drawDoor, puff } from './doors.js';
@@ -110,9 +111,21 @@ export class World {
     }
   }
   // Squad members are drawn from ready-made pictures of each step and blow, one picture per figure, so a big battle stays smooth.
+  step(m, e, now) { const f = FIG[m.k], t = e.swing ? (now - e.swing) / 1000 - (m === e ? 0 : m.i * 0.07) : 9; return t >= 0 && t < f.t ? 8 + Math.floor(t / f.t * 7) : e.ice > 0.75 ? 1 + m.id % 6 : m.moving ? 1 + Math.floor(((e.gait ?? now / (f.hoof ? 75 : 95)) + m.ph) / 6.2832 * 6) % 6 : 0; }
+  // Everything that stands throws a shadow in its own shape: figures in mid-step, trees, rocks, every building.
+  shadows(g, list, now, at) {
+    if (view.light < 0.12) return; const night = Math.max(0, Math.min(1, (this.dark - 0.45) / 0.4)), L = [], { Z, ox, oy, w, h } = at;
+    for (const o of list) {
+      const e = o.of || o.e, m = o.m || e; if (e?.u) { if (o.e && e.cap || e.rising) continue; const seen = (e.vis ?? 1) * (o.m?.since ? Math.min(1, (now - o.m.since) / 500) : 1) * (e.door ? Math.min(1, (now - e.door.t0) / 150) : 1); if (seen < 0.05) continue; const z = o.m ? small(m.k) : size(m.k), lead = !o.m;
+        L.push({ s: this.frame(m, this.step(m, e, now), this.dark > 0.55 && spellLight(e) && (lead || e.torch > 0.6) ? 1 : 0, lead && alpha(e.k), harm(m)), x: m.rx + (lead ? (e.bx || 0) : 0), y: m.ry + (lead ? (e.by || 0) : 0) + 0.02, sx: z * m.face, sy: z, a: seen, far: true }); }
+      else if (e) continue; else L.push({ s: o.sp, x: o.x, y: o.y, sx: o.sc, sy: o.sc, a: 1, far: true });
+    }
+    const x0 = -ox / Z, y0 = -oy / Z, x1 = x0 + w / Z, y1 = y0 + h / Z; for (const e of this.ents.values()) if (!e.u && e.x < x1 + 9 && e.x + e.s > x0 - 9 && e.y < y1 + 8 && e.y + e.s > y0 - 1) {
+      const wall = e.k === 'wall' || e.k === 'gate', p = this.look(e); L.push({ s: p, x: e.x, y: e.y + e.s - 0.06, lift: e.s, sx: 1, sy: Math.max(0.05, e.prog / 100), a: 1, deep: e.s, wide: e.s, far: !wall }); }
+    cast(g, L, this.lamps.filter(l => l[5]), now, { ...at, day: this.daylight, night, dusk: this.hour });
+  }
   man(g, m, e, now) {
-    const f = FIG[m.k], t = e.swing ? (now - e.swing) / 1000 - m.i * 0.07 : 9, lit = this.dark > 0.55 && e.torch > 0.6 && spellLight(e) ? 1 : 0, beat = f.hoof ? 75 : 95;
-    const pose = t >= 0 && t < f.t ? 8 + Math.floor(t / f.t * 7) : e.ice > 0.75 ? 1 + m.id % 6 : m.moving ? 1 + Math.floor((e.gait + m.ph) / 6.2832 * 6) % 6 : 0;
+    const f = FIG[m.k], lit = this.dark > 0.55 && e.torch > 0.6 && spellLight(e) ? 1 : 0, beat = f.hoof ? 75 : 95, pose = this.step(m, e, now);
     if (m.i === e.pby && now - e.parry < 400 && shieldSprite(m.k, m.o, m.id)) { g.save(); g.translate(m.rx, m.ry); g.scale(small(m.k), small(m.k)); this.unit(g, { ...still(m, pose, f, beat), face: m.face, vis: e.vis, bad: harm(m), torch: 0, parry: 1e5 - (now - e.parry) }, 1e5); g.restore(); g.globalAlpha = 1; return; } // this one takes the blow on a shield
     const sp = this.frame(m, pose, lit, false, harm(m)), a = (e.vis ?? 1) * (now - m.sting < 110 ? 0.55 : 1) * (m.since ? Math.min(1, (now - m.since) / 500) : 1); if (a < 0.03) return;
     g.save(); g.globalAlpha = a; g.translate(m.rx, m.ry); g.scale(small(m.k) * m.face, small(m.k)); g.rotate(tilt(e)); put(g, sp, 0, 0); if (e.ice > 0.03) { g.globalAlpha = a * e.ice; put(g, iced(sp, this), 0, 0); } g.restore(); g.globalAlpha = 1;
@@ -232,7 +245,8 @@ export class World {
   draw(g, w, h, dpr, now, dt, boxSel) {
     this.w = w; this.h = h; const c = this.cam;
     c.z = Math.max(22, Math.min(80, c.z)); c.x = Math.max(3, Math.min(N - 3, c.x)); c.y = Math.max(3, Math.min(N - 3, c.y));
-    const night = this.s?.ph === 'night', target = this.mood ?? (night ? 0.94 : this.s && this.s.left < 12 ? 0.3 + (12 - this.s.left) * 0.045 : 0.3);
+    const night = this.s?.ph === 'night', target = this.mood ?? (night ? 0.94 : this.s && this.s.left < 12 ? 0.3 + (12 - this.s.left) * 0.045 : 0.31 - 0.07 * Math.sin(Math.PI * (this.hour ?? 0.5)));
+    { const s = this.s, p = this.still ? 0.2 : night ? 0 : s?.day ? Math.max(0, Math.min(1, 1 - s.left / s.day)) : 0.3; this.hour = this.hour == null || night || p < this.hour - 0.3 ? p : this.hour + (p - this.hour) * Math.min(1, dt * 1.5); this.daylight = 1 - Math.max(0, Math.min(1, (this.dark - 0.4) / 0.35)); } // the hour of the day, and how much of the sun there is
     this.dark += (target - this.dark) * Math.min(1, dt * 0.9);
     this.shake = Math.max(0, this.shake - dt); const qx = this.shake ? Math.sin(now / 17) * this.shake * 7 : 0;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0c0d0e'; g.fillRect(0, 0, w, h);
@@ -287,7 +301,7 @@ export class World {
     for (const { e } of list) if (e?.u) for (let j = 0; j < 3; j++) for (let i = -1; i < 2; i++) hides.add((Math.floor(e.ry) + j) * N + Math.floor(e.rx) + i);
     if (this.ghost) for (const [x, y] of this.ghost.at) for (let j = 0; j < BUILDINGS[this.ghost.k].size + 2; j++) for (let i = 0; i < BUILDINGS[this.ghost.k].size; i++) hides.add((y + j) * N + x + i);
     list.sort((a, b) => a.y - b.y);
-    this.pace = (this.pace || 0.017) * 0.97 + Math.min(0.2, (now - (this.lastDraw || now)) / 1000) * 0.03; this.lastDraw = now; this.dusty(g, now); haste.until = performance.now() + 9; this.spare = 3; this.chips = 4; this.crowd = list.reduce((n, o) => n + !!o.e?.men, 0) > 36; for (const o of list) o.m ? this.man(g, o.m, o.of, now) : o.e ? (o.e.u ? this.figure(g, o.e, now) : this.building(g, o.e)) : o.tree !== false && hides.has(o.tree) ? (g.globalAlpha = 0.4, put(g, o.sp, o.x, o.y, o.sc), g.globalAlpha = 1) : put(g, o.sp, o.x, o.y, o.sc);
+    this.pace = (this.pace || 0.017) * 0.97 + Math.min(0.2, (now - (this.lastDraw || now)) / 1000) * 0.03; this.lastDraw = now; this.dusty(g, now); haste.until = performance.now() + 9; this.spare = 3; this.chips = 4; this.crowd = list.reduce((n, o) => n + !!o.e?.men, 0) > 36; this.shadows(g, list, now, { w, h, Z, ox, oy, dpr }); for (const o of list) o.m ? this.man(g, o.m, o.of, now) : o.e ? (o.e.u ? this.figure(g, o.e, now) : this.building(g, o.e)) : o.tree !== false && hides.has(o.tree) ? (g.globalAlpha = 0.4, put(g, o.sp, o.x, o.y, o.sc), g.globalAlpha = 1) : put(g, o.sp, o.x, o.y, o.sc);
     haste.until = Infinity; this.dusty(g, now, true); this.effects(g, now);
     for (const z of this.frozen) { const k = Math.min(1, (now - z.t0) / 500, Math.max(0, z.left / 0.8), Math.max(0, 1 - (now - z.end - 200) / 300)); if (k > 0) snow(g, z.x, z.y, z.rad, k, now); }
     this.lights(g, w, h, Z, ox, oy, dpr);
@@ -330,7 +344,6 @@ export class World {
     const f = FIG[e.k], a = e.swing ? (now - e.swing) / 1000 / f.t : 1, how = style(e.k, e.id, e.o), walk = e.moving ? Math.sin((e.gait ?? now / (f.hoof ? 75 : 95)) + e.ph) : 0, glee = f.hand && e.moving && a >= 1, breath = f.wheels ? Math.abs(Math.sin((e.roll || 0) * 8)) * 0.013 : e.moving ? Math.abs(walk) * bounce(e.k) : Math.sin(now / 600 + e.ph) * 0.012;
     const m = a < 1 ? MOVES[how](a) : REST, [turn, push, lift = 0] = m, team = e.o;
     const seen = (e.vis ?? 1) * (e.door ? Math.min(1, (now - e.door.t0) / 150) : 1); if (seen < 0.03) return; // out in the dark: only what glows is drawn, later, over the night
-    if (e.cast > 0.06 && view.light > 0.5) { const L = f.big ? 1.5 : f.hoof || f.wide ? 1.15 : 0.8; g.save(); g.translate(e.rx, e.ry); g.rotate(e.castA); g.fillStyle = `rgba(0,0,0,${0.5 * e.cast * seen})`; g.beginPath(); g.ellipse(L * 0.62, 0, L * 0.72, f.big || f.hoof ? 0.24 : 0.14, 0, 0, 7); g.fill(); g.restore(); }
     g.globalAlpha = seen;
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(e.rx, e.ry, UNITS[e.k].boss ? 0.65 : f.big ? 0.7 : f.hoof ? 0.55 : f.wide ? 0.45 : 0.27, f.big ? 0.2 : 0.13, 0, 0, 7); g.fill();
     if (e.fl) for (const [bit, c] of [[1, '#8fdcff'], [2, '#ff8a4a'], [4, '#c9d6e6']]) if (e.fl & bit) { g.strokeStyle = c; g.lineWidth = 0.06; g.beginPath(); g.ellipse(e.rx, e.ry, 0.3 + bit * 0.05, 0.14 + bit * 0.025, 0, 0, 7); g.stroke(); }
@@ -360,14 +373,14 @@ export class World {
     }
     if (up) { g.save(); g.translate(up * 0.46, -up * 0.12); put(g, sh, 0, 0); pin(); g.restore(); }
     if (e.load) { g.globalAlpha = 1; g.fillStyle = '#120c10'; g.beginPath(); g.arc(-0.2, -0.4, 0.135, 0, 7); g.fill(); g.fillStyle = e.load === GOLD ? '#f0bb45' : e.load === ELIXIR ? '#f08be0' : '#8a6743'; g.beginPath(); g.arc(-0.2, -0.4, 0.115, 0, 7); g.fill(); }
-    if (e.torch > 0.45 && this?.dark > 0.45 && e.k !== 'golem') { // the torch itself, held up in the free hand
-      const x = f.hoof ? -0.34 : f.wide ? -0.42 : -0.24, y = f.hoof ? -1.02 : f.wide ? -0.5 : -0.52, n = now / 80 + e.ph, h = (0.17 + Math.sin(n) * 0.03) * e.torch; g.globalAlpha = seen * Math.min(1, (this.dark - 0.45) * 5) * Math.min(1, (e.torch - 0.45) * 4);
+    if (e.torch > 0.45 && this?.dark > 0.45) { // hands are full of swords and shields, so nobody is seen holding a torch
+      g.globalAlpha = seen * Math.min(1, (this.dark - 0.45) * 5) * Math.min(1, (e.torch - 0.45) * 4);
       const orb = spellLight(e); if (orb) { // mages and warlocks hold out a hand, with a small light floating over it
         const robe = worn(e.k, 'robe', team, e.id), oy = -0.66 + Math.sin(now / 420 + e.ph) * 0.03, r = 0.085 * e.torch * (1 + Math.sin(now / 170 + e.ph) * 0.06);
         for (const [c, w] of [['#17111c', 0.13], [robe, 0.09]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(-0.1, -0.49); g.lineTo(-0.22, -0.4); g.lineTo(-0.34, -0.45); g.stroke(); }
         g.fillStyle = '#17111c'; g.beginPath(); g.ellipse(-0.39, -0.475, 0.07, 0.05, -0.2, 0, 7); g.fill(); g.fillStyle = e.k === 'mage' ? worn('mage', 'skin', team, e.id) : '#8d7a96'; g.beginPath(); g.ellipse(-0.39, -0.475, 0.05, 0.032, -0.2, 0, 7); g.fill();
         g.globalCompositeOperation = 'lighter'; g.drawImage(blob(orb), -0.4 - r * 4, oy - r * 4, r * 8, r * 8); g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgb(${orb})`; g.beginPath(); g.arc(-0.4, oy, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(-0.4 - r * 0.25, oy - r * 0.25, r * 0.45, 0, 7); g.fill();
-      } else { for (const [c, w] of [['#17111c', 0.09], ['#6a452b', 0.05]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x + 0.05, y + 0.26); g.lineTo(x, y); g.stroke(); } g.strokeStyle = '#c7ab7c'; g.lineWidth = 0.075; g.beginPath(); g.moveTo(x + 0.012, y + 0.07); g.lineTo(x, y + 0.005); g.stroke(); blaze(g, x, y + 0.02, 0.62 * e.torch, now / 1000 + e.ph); }
+      }
     }
     g.restore(); g.globalAlpha = 1;
     if (e.fl & 8) { const t = (now / 800 + e.ph) % 1, y = e.ry - 1 - t * 0.4; g.globalAlpha = 1 - t; g.fillStyle = '#9df08c'; g.fillRect(e.rx - 0.11, y - 0.035, 0.22, 0.07); g.fillRect(e.rx - 0.035, y - 0.11, 0.07, 0.22); g.globalAlpha = 1; }
@@ -384,8 +397,7 @@ export class World {
     if (e.prog < 100) { const kind = this.t[e.y * N + e.x]; raising(g, e, this.look(e), performance.now(), () => BUILDINGS[e.k].auto ? rigKit(kind, e.o, this.fort('auto')) : kitOf(e.k, e.o, this.fort(e.k), kindOfWall(e))); return; }
     if (e.site) { e.site.c.width = e.site.c.height = 1; e.site = null; } // built: phones are short of canvas memory
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(e.x + e.s / 2 + 0.12, e.y + e.s - 0.1, e.s * 0.56, 0.24, 0, 0, 7); g.fill();
-    if (e.k !== 'wall' && e.k !== 'gate') g.drawImage(gloom(), e.x + e.s * 0.55, e.y + e.s * 0.36, e.s * 0.72 + 0.65, e.s * 0.7); // it throws a shadow to the right
-    if (BUILDINGS[e.k].auto) put(g, this.look(e), e.x, e.y); else { const [p, life] = view.life ? livePicture(e.k, e.o, this.fort(e.k), kindOfWall(e)) : [buildingSprite(e.k, e.o, this.fort(e.k), kindOfWall(e)), []]; put(g, p, e.x, e.y); if (life.length && view.life) { g.save(); g.translate(e.x, e.y); enliven(g, life, performance.now(), e.ph); g.restore(); } }
+    if (BUILDINGS[e.k].auto) put(g, this.look(e), e.x, e.y); else { const [p, life, jut] = view.life ? livePicture(e.k, e.o, this.fort(e.k), kindOfWall(e)) : [buildingSprite(e.k, e.o, this.fort(e.k), kindOfWall(e)), []]; put(g, p, e.x, e.y); if (jut && this.daylight > 0.05 && view.light > 0.5) { g.globalAlpha = this.daylight; put(g, facade(jut, p, S, this.hour), e.x, e.y); g.globalAlpha = 1; } if (life.length && view.life) { g.save(); g.translate(e.x, e.y); enliven(g, life, performance.now(), e.ph); g.restore(); } }
     if (BUILDINGS[e.k].auto) { // the material it gathers rises from it
       const kind = this.t[e.y * N + e.x]; g.save(); g.translate(e.x, e.y); rig(kind).live(g, performance.now() / 1000 + e.ph); g.restore(); const t = (performance.now() / 1300 + e.ph) % 1; g.globalAlpha = 1 - t; g.fillStyle = kind === GOLD ? '#ffc83c' : kind === ELIXIR ? '#ff7ae6' : '#d0a478'; g.beginPath(); g.arc(e.x + 0.5, e.y - 1.1 - t * 0.6, 0.12, 0, 7); g.fill(); g.globalAlpha = 1;
     }
@@ -458,7 +470,7 @@ export class World {
           if ((e.swing && now - e.swing < 400 && e.k !== 'worker' && e.k !== 'nurse' && e.k !== 'engineer') || now - e.hurt < 400) e.fought = now;
           const busy = e.fought && now - e.fought < 2200, was = e.busy; e.busy = busy || e.snuffed > now; if (was && !e.busy) { e.relit = now; if (this.dark > 0.5) this.lit.push(e); }
           const flare = e.relit && now - e.relit < 700 ? Math.sin((now - e.relit) / 700 * Math.PI) * 0.45 : 0; e.torch = (e.torch ?? 1) + ((e.snuffed > now ? 0 : busy ? (e.k === 'mage' || e.k === 'warlock' ? 0.78 : 0.38) : 1) - (e.torch ?? 1)) * Math.min(1, dt * (e.busy ? 9 : 5)); const q = e.torch + flare;
-          L.push([e.rx, e.ry - 0.3, 1.75 * reach(e) * (0.3 + 0.7 * q) * fl(TOGETHER, 1), 0.35 + 0.4 * Math.min(1, q), e.k === 'golem' ? '236,130,226' : spellLight(e) || '255,165,80', (spellLight(e) ? 0.4 : 0.24) * q, 1.9 * reach(e)]); } else if (e.k === 'lich') { const m = mood(e); L.push([e.rx + e.face * 0.7, e.ry - 1.4, (4 + m * 0.8) * fl(e), 0.85, m > 1 ? '150,255,120' : '60,230,190', 0.14 + m * 0.03]); } if (e.rising && now - e.rising < 1400) L.push([e.rx, e.ry, 1.8, 0.9 * (1 - (now - e.rising) / 1400), '60,230,190', 0.4]); continue; }
+          L.push([e.rx, e.ry - 0.3, 1.75 * reach(e) * (0.3 + 0.7 * q) * fl(TOGETHER, 1), 0.35 + 0.4 * Math.min(1, q), e.k === 'golem' ? '236,130,226' : spellLight(e) || '255,165,80', (spellLight(e) ? 0.4 : 0.24) * q, 1.9 * reach(e), e.ph]); } else if (e.k === 'lich') { const m = mood(e); L.push([e.rx + e.face * 0.7, e.ry - 1.4, (4 + m * 0.8) * fl(e), 0.85, m > 1 ? '150,255,120' : '60,230,190', 0.14 + m * 0.03]); } if (e.rising && now - e.rising < 1400) L.push([e.rx, e.ry, 1.8, 0.9 * (1 - (now - e.rising) / 1400), '60,230,190', 0.4]); continue; }
       if (e.k === 'workshop' && e.prog === 100) { L.push([e.x + 2.52, e.y + 2.7, 2.4 * fl(e, 2.4), 0.9, '255,110,35', 0.17]); }
       if (e.open) { const l = doorLight(e, now); if (l) L.push(l); }
       const r = e.prog < 100 ? 2 : torch(e) ? 1.9 : BUILDINGS[e.k].light * (e.k === 'keep' ? 0.72 : e.s > 1 ? 0.78 : 0.52), mid = e.s / 2; if (r && !(e.snuffed > now)) L.push([e.x + mid, e.y + mid + (e.s > 1 ? 0.35 : -0.2), r * fl(e, e.s === 1 ? 1.8 : 1), 1, (e.k === 'auto' ? rig(this.t[e.y * N + e.x]).lamp : LAMP[e.k]) || '255,150,70', e.prog < 100 ? 0.12 : e.s > 1 ? 0.27 : 0.17]);
@@ -473,9 +485,8 @@ export class World {
     if (this.mist > 0.01) for (const l of L) { l[2] *= 1 - 0.4 * this.mist; if (l[6]) l[6] *= 1 - 0.4 * this.mist; } // fog swallows the light
     const night = Math.max(0, Math.min(1, (this.dark - 0.45) / 0.4)), ease = Math.min(1, dt * 7);
     for (const e of this.ents.values()) if (e.u) {
-      let sum = 0, best = 0, bx = 0, by = 0;
-      for (const l of L) { const dx = e.rx - l[0], dy = e.ry - l[1], d = Math.hypot(dx, dy); if (d >= Math.max(l[2], l[6] || 0)) continue; const v = l[6] ? 0.7 * (1 - d / Math.max(l[2], l[6])) : l[3] * (1 - d / l[2]); sum += v; if (l[5] && v > best && d > 0.4) { best = v; bx = dx; by = dy; } }
-      e.cast = night * Math.min(1, best * 1.4); if (best) e.castA = Math.atan2(by * 0.6, bx);
+      let sum = 0;
+      for (const l of L) { const dx = e.rx - l[0], dy = e.ry - l[1], d = Math.hypot(dx, dy); if (d >= Math.max(l[2], l[6] || 0)) continue; const v = l[6] ? 0.7 * (1 - d / Math.max(l[2], l[6])) : l[3] * (1 - d / l[2]); sum += v; }
       if (e.o === -1) { const v = 1 - night * (1 - Math.min(1, sum * 2.6)), to = now - e.hurt < 160 ? Math.max(v, 0.6) : v; e.vis = e.vis == null ? to : e.vis + (to - e.vis) * ease; }
     }
   }
@@ -501,6 +512,7 @@ export class World {
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = true; g.drawImage(lc, 0, 0, W * q, H * q);
     if (b > 0.01) { g.globalAlpha = 0.16 * b; g.fillStyle = '#c01818'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
     if (m > 0.01) { const t = performance.now() / 1000; g.globalAlpha = 0.2 * m; for (let i = 0; i < 9; i++) { const R = h * (0.5 + i % 3 * 0.16), span = w + R * 2, x = ((i * 0.37 * span + t * (9 + i % 4 * 5) + ox * 0.9) % span + span) % span - R, y = ((i * 0.23 * h * 1.6 + oy * 0.9) % (h * 1.6) + h * 1.6) % (h * 1.6) - h * 0.3; g.drawImage(blob('176,188,204'), x - R, y - R * 0.45, R * 2, R * 0.9); } g.globalAlpha = 1; }
+    const low = this.daylight * Math.abs(sun(this.hour).side) ** 2; if (low > 0.02 && !this.still) { const east = this.hour < 0.5, v = g.createLinearGradient(0, 0, w, 0); v.addColorStop(east ? 1 : 0, `rgba(255,150,70,${0.17 * low})`); v.addColorStop(east ? 0 : 1, `rgba(${east ? '120,110,190' : '110,70,150'},${0.1 * low})`); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = v; g.fillRect(0, 0, w, h); } // the colour of the morning and the evening, from the side the sun is on
   }
   // What shines in the dark: eyes, grave fire, embers between the ribs.
   glints(g, list, Z, ox, oy, now) {
@@ -609,8 +621,6 @@ const court = (g, e, now, near) => {
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
 };
 const TOGETHER = { ph: 0 };
-let dim = null; // one soft patch of shade, stretched to fit
-function gloom() { if (dim) return dim; const c = dim = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), v = g.createRadialGradient(48, 48, 6, 48, 48, 48); v.addColorStop(0, 'rgba(8,4,16,.62)'); v.addColorStop(0.55, 'rgba(8,4,16,.4)'); v.addColorStop(1, 'rgba(8,4,16,0)'); g.fillStyle = v; g.fillRect(0, 0, 96, 96); return c; }
 const SHOWN = { keep: 0, wall: 1, gate: 1, tower: 2, spire: 2, auto: 3, hut: 4, barracks: 5, hovel: 6 }; // which upgrade shows on which building
 const kindOfWall = e => (e.x * 7 + e.y * 13 + ((e.x * e.y) >> 1)) % 4;
 const RISE = 1.8; // seconds

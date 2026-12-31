@@ -10,6 +10,11 @@ export const SKINS = {
   gold: { name: 'Golden age', live: 'spark', from: 'Daily reward, day 21' },
   crystal: { name: 'Royal crystal', live: 'spark', from: 'Daily reward, day 28' },
   temple: { name: 'Blossom temple', live: 'petal', cost: 150 },
+  viking: { name: 'Viking hall', live: 'snow', cost: 130 },
+  roman: { name: 'Roman villa', cost: 130 },
+  aztec: { name: 'Aztec pyramid', live: 'ember', cost: 140 },
+  china: { name: 'Dragon palace', live: 'spark', cost: 150 },
+  brutal: { name: 'Concrete block', cost: 90 },
   ghost: { name: 'Haunted', live: 'soul', from: 'Win 7 daily challenges in a row' },
 };
 export const PARTS = { keep: 'Keep', walls: 'Walls and towers' }, partOf = k => k === 'keep' ? 'keep' : ['wall', 'gate', 'tower', 'spire'].includes(k) ? 'walls' : '';

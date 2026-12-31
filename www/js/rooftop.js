@@ -23,7 +23,7 @@ const stock = () => sprite('stock', 2.6, 1.9, 1, 1.6, g => {
   dot(g, '#2c2a30', -0.5, -0.62, 0.1); dot(g, IRON, -0.5, -0.62, 0.075); for (let i = 0; i < 4; i++) rod(g, shade(OAK, 1.2), 0.025, -0.5, -0.62, -0.5 + Math.cos(i * 1.57 + 0.6) * 0.17, -0.62 + Math.sin(i * 1.57 + 0.6) * 0.17); }, 0.6);
 const dart = () => sprite('dart', 2.2, 0.8, 0.8, 1.2, g => { rod(g, '#a08a62', 0.045, -0.32, -0.75, 0.9, -0.86); poly(g, '#c9ccd4', 0.84, -0.94, 1.12, -0.88, 0.86, -0.78); poly(g, '#7a7884', -0.34, -0.8, -0.18, -0.83, -0.14, -0.76, -0.28, -0.7); }, 0.4);
 // Spikes along a battlement that is drawn live, as one ready-made picture.
-const thorns = (g, x, y, w, n, tall) => { if (['iron', 'crystal', 'oak', 'sand', 'gold', 'temple'].includes(look())) return; const p = sprite('thorns' + [look(), w, n, tall], 2.6, 0.9, 0.2, 0.7, g => spikes(g, 0, 0, w, n, tall), 0.5); g.drawImage(p.c, x - p.ax, y - p.ay, p.w, p.h); };
+const thorns = (g, x, y, w, n, tall) => { if (['iron', 'crystal', 'oak', 'sand', 'gold', 'temple', 'viking', 'roman', 'aztec', 'china', 'brutal'].includes(look())) return; const p = sprite('thorns' + [look(), w, n, tall], 2.6, 0.9, 0.2, 0.7, g => spikes(g, 0, 0, w, n, tall), 0.5); g.drawImage(p.c, x - p.ax, y - p.ay, p.w, p.h); };
 const put = (g, p) => g.drawImage(p.c, -p.ax, -p.ay, p.w, p.h);
 function engine(g, x, y, s, m, now) { const a = m.swing ? (now - m.swing) / 1100 : 1, kick = a < 0.12 ? a / 0.12 : a < 1 ? 1 - (a - 0.12) / 0.88 : 0; g.save(); g.translate(x, y); g.scale(s, s); put(g, drum()); g.scale(m.face, 1); g.rotate(-0.05 * kick); g.translate(-0.14 * kick, 0); put(g, stock()); if (a > 0.72 || a < 0.05) put(g, dart()); g.restore(); }
 // Where they stand: just behind the battlements of the side towers and of the middle one.

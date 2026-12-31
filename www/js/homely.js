@@ -1,11 +1,13 @@
 // The small things that make a building look lived in. All of it is painted into the building's own picture once, so it costs nothing to draw.
 import { whole, poly, box, dot, line, rod } from './brush.js';
 import { rng } from './sim.js';
+import { look } from './mason.js';
+const spare = f => (...a) => look() === 'brutal' ? undefined : f(...a); // bare concrete has nothing growing on it
 import { living, lively, still } from './alive.js';
 export const lantern = lively('lantern', whole((g, x, y, c = '#ffb04a') => { line(g, '#2b2a31', 0.03, x - 0.1, y - 0.16, x, y - 0.18, x, y - 0.1); box(g, '#2b2a31', x - 0.055, y - 0.09, 0.11, 0.17); box(g, c, x - 0.032, y - 0.06, 0.064, 0.11); }));
-export const ivy = whole((g, x, y, w, h, n) => { const r = rng(Math.round(x * 97 + y * 31) + 3); for (let i = 0; i < n; i++) { const q = r(), a = x + r() * w * (0.4 + q * 0.6), b = y + h * (1 - q * r()); line(g, 'rgba(52,70,40,.7)', 0.014, a, b, a + (r() - 0.5) * 0.08, b + 0.08); g.fillStyle = ['#4f6a3c', '#5f7d46', '#3f5733', '#76935a'][i % 4]; g.beginPath(); g.ellipse(a, b, 0.035 + r() * 0.02, 0.024 + r() * 0.014, r() * 3, 0, 7); g.fill(); } });
+export const ivy = spare(whole((g, x, y, w, h, n) => { const r = rng(Math.round(x * 97 + y * 31) + 3); for (let i = 0; i < n; i++) { const q = r(), a = x + r() * w * (0.4 + q * 0.6), b = y + h * (1 - q * r()); line(g, 'rgba(52,70,40,.7)', 0.014, a, b, a + (r() - 0.5) * 0.08, b + 0.08); g.fillStyle = ['#4f6a3c', '#5f7d46', '#3f5733', '#76935a'][i % 4]; g.beginPath(); g.ellipse(a, b, 0.035 + r() * 0.02, 0.024 + r() * 0.014, r() * 3, 0, 7); g.fill(); } }));
 export const washing = living('washing', still('washing'));
-export const flowers = whole((g, x, y, w) => { box(g, '#6b4a2e', x, y, w, 0.075); for (let i = 0; i < w / 0.045; i++) { const a = x + 0.03 + i * 0.045; line(g, '#5f7d46', 0.018, a, y, a + (i % 3 - 1) * 0.02, y - 0.06); dot(g, ['#d8574f', '#e8c25a', '#efe5cd', '#b77ad0'][i % 4], a + (i % 3 - 1) * 0.02, y - 0.075, 0.021); } });
+export const flowers = spare(whole((g, x, y, w) => { box(g, '#6b4a2e', x, y, w, 0.075); for (let i = 0; i < w / 0.045; i++) { const a = x + 0.03 + i * 0.045; line(g, '#5f7d46', 0.018, a, y, a + (i % 3 - 1) * 0.02, y - 0.06); dot(g, ['#d8574f', '#e8c25a', '#efe5cd', '#b77ad0'][i % 4], a + (i % 3 - 1) * 0.02, y - 0.075, 0.021); } }));
 export const bucket = whole((g, x, y, c = '#4d7f96') => { poly(g, '#8a6743', x - 0.08, y - 0.14, x + 0.08, y - 0.14, x + 0.06, y, x - 0.06, y); line(g, '#4d4f55', 0.02, x - 0.075, y - 0.06, x + 0.075, y - 0.06); dot(g, c, x, y - 0.14, 0.065, 0.024); g.strokeStyle = '#4d4f55'; g.lineWidth = 0.016; g.beginPath(); g.arc(x, y - 0.14, 0.08, Math.PI, 0); g.stroke(); });
 export const logs = whole((g, x, y, n = 4) => { for (let r = 0; r < n; r++) for (let i = 0; i < n - r; i++) { const a = x + (i + r / 2) * 0.115, b = y - 0.055 - r * 0.095; dot(g, '#6b4a2e', a, b, 0.057); dot(g, '#c79a66', a, b, 0.04); g.strokeStyle = '#8a6440'; g.lineWidth = 0.01; g.beginPath(); g.arc(a, b, 0.02, 0, 7); g.stroke(); } });
 export const axe = whole((g, x, y) => { box(g, '#7a5636', x - 0.11, y - 0.12, 0.22, 0.12); dot(g, '#c79a66', x, y - 0.12, 0.11, 0.045); rod(g, '#a5825a', 0.03, x - 0.02, y - 0.14, x + 0.16, y - 0.38); poly(g, '#c9ccd2', x - 0.07, y - 0.13, x + 0.03, y - 0.24, x + 0.07, y - 0.17, x, y - 0.1); });
@@ -17,8 +19,8 @@ export const sign = whole((g, x, y, draw) => { rod(g, '#4a3526', 0.035, x - 0.04
 export const hen = living('hen', whole((g, x, y, s = 1, c = '#efe5cd') => { g.save(); g.translate(x, y); g.scale(s, 1); still('hen')(g, 0, 0, c); g.restore(); }));
 export const cat = living('cat', whole((g, x, y, c = '#4b4148') => still('cat', 2)(g, x, y, c)));
 export const crow = living('crow', whole((g, x, y, s = 1) => { g.save(); g.translate(x, y); g.scale(s, 1); still('crow')(g, 0, 0); g.restore(); }));
-export const moss = whole((g, x, y) => { for (let i = 0; i < 6; i++) dot(g, 'rgba(98,124,68,.6)', x + Math.sin(i * 2.4) * 0.07, y + Math.cos(i * 1.9) * 0.04, 0.035, 0.02); });
-export const patch = whole((g, x, y, a = 0.1) => { g.save(); g.translate(x, y); g.rotate(a); box(g, '#8a6b48', -0.13, -0.05, 0.26, 0.1); for (const k of [-0.1, 0.1]) dot(g, '#2b2a31', k, 0, 0.012); g.restore(); });
+export const moss = spare(whole((g, x, y) => { for (let i = 0; i < 6; i++) dot(g, 'rgba(98,124,68,.6)', x + Math.sin(i * 2.4) * 0.07, y + Math.cos(i * 1.9) * 0.04, 0.035, 0.02); }, true));
+export const patch = whole((g, x, y, a = 0.1) => { g.save(); g.translate(x, y); g.rotate(a); box(g, '#8a6b48', -0.13, -0.05, 0.26, 0.1); for (const k of [-0.1, 0.1]) dot(g, '#2b2a31', k, 0, 0.012); g.restore(); }, true);
 export const ladder = whole((g, x, y, h) => { for (const k of [0, 0.17]) rod(g, '#97714a', 0.032, x + k, y, x + k + 0.09, y - h); for (let i = 1; i < h / 0.13; i++) line(g, '#b58a5c', 0.028, x + i * 0.13 / h * 0.09, y - i * 0.13, x + 0.17 + i * 0.13 / h * 0.09, y - i * 0.13); });
 export const steps = whole((g, x, y, w) => { box(g, '#8d8991', x - w / 2 - 0.05, y, w + 0.1, 0.07); box(g, '#a7a3a8', x - w / 2, y - 0.045, w, 0.05); });
 const books = whole((g, x, y, n) => { for (let i = 0; i < n; i++) box(g, ['#7a3a4a', '#3a5a7a', '#6a6a3a', '#5a3a7a', '#2f6b66'][i % 5], x + (i % 3) * 0.015, y - 0.05 - i * 0.052, 0.2 - (i % 2) * 0.03, 0.045); });

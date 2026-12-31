@@ -103,7 +103,13 @@ export const swell = (g, x, y, rx, ry, a) => { swell_(g, x, y, rx, ry, a * (lift
 // Some parts of a building are single objects: a window, a door, a gem, a skull. Wrapped in `whole`, they draw as usual,
 // but while a building's parts are being told apart (`parts`) each one is noted down, or left out.
 let split = null, deep = 0;
-export const whole = fn => (g, ...a) => {
+// Things that stand out from a wall are drawn a second time on a small sheet of their own, so that they can throw a shadow on it.
+let out = null;
+export const behind = f => { const o = out; out = null; try { f(); } finally { out = o; } }; // but not what stands behind the building
+export const jut = (g, f) => { if (!out || out.busy || out.g !== g) return; const m = g.getTransform(), F = out.F; out.busy = true; F.save(); F.setTransform(m.a / 2, m.b / 2, m.c / 2, m.d / 2, m.e / 2, m.f / 2); try { f(F); } finally { F.restore(); out.busy = false; } };
+export function jutting(g, f) { const c = make(Math.ceil(g.canvas.width / 2), Math.ceil(g.canvas.height / 2)); out = { g, F: c.getContext('2d') }; out.F.lineCap = out.F.lineJoin = 'round'; try { f(); } finally { out = null; } return c; }
+export const whole = (fn, flush) => (g, ...a) => {
+  if (out && !flush && !a.some(v => typeof v === 'function' && !v.length)) jut(g, F => fn(F, ...a));
   if (!split || deep) return fn(g, ...a); if (split.skip) return;
   split.note(0); deep++; try { fn(g, ...a); } finally { deep--; } split.note(++split.n);
 };

@@ -1,14 +1,14 @@
 // All art is drawn in code and cached as sprites, so it stays sharp on any screen.
 import { skinOf } from './skins.js';
 import { decorate, ROOM } from './themes.js';
-import { inLook, look, rock, mossy, timber, logs, ends, palisade, crownTooth, gemTooth, crowned, slates, horn, temple, panels, skirt, railing } from './mason.js';
+import { land, inLook, look, rock, mossy, timber, logs, ends, palisade, crownTooth, gemTooth, crowned, slates, horn, temple, panels, skirt, railing } from './mason.js';
 import { homely } from './homely.js';
 import { living, lively, still, record, recording } from './alive.js';
 import { burn, shaft } from './fire.js';
 import { STAGES, taller } from './stages.js';
 import { UNITS, BUILDINGS, SPELLS, TRAPS, rng } from './sim.js';
 import { trapIcon } from './traps.js';
-import { cube, whole, bare, parts, skull, sprite, cache, poly, box, dot, line, rod, shade } from './brush.js';
+import { cube, whole, behind, jut, jutting, bare, parts, skull, sprite, cache, poly, box, dot, line, rod, shade } from './brush.js';
 import { TEAM, portrait, mine } from './figures.js';
 export { TEAM };
 
@@ -23,8 +23,8 @@ const fade = (g, x, y, w, h, a, up) => { const v = g.createLinearGradient(0, y, 
 export const lit = whole((g, x, y, w = 0.12, h = 0.2) => { // a window set deep into the wall: stone surround, glowing panes, a sill that throws a shadow
   { const X = x + w / 2, Y = y + h / 2, R = Math.max(w, h) * 1.25, v = g.createRadialGradient(X, Y, 0, X, Y, R); v.addColorStop(0.2, 'rgba(255,170,80,.42)'); v.addColorStop(1, 'rgba(255,160,70,0)'); g.fillStyle = v; g.fillRect(X - R, Y - R, R * 2, R * 2); } box(g, rock('#8d8880'), x - 0.055, y - 0.06, w + 0.11, h + 0.1); line(g, 'rgba(255,248,232,.5)', 0.014, x - 0.045, y - 0.05, x + w + 0.045, y - 0.05); box(g, '#1d100e', x - 0.022, y - 0.022, w + 0.044, h + 0.044);
   g.fillStyle = '#ff9f45'; g.fillRect(x, y, w, h); g.fillStyle = '#ffe2a0'; g.fillRect(x + w * 0.24, y + h * 0.38, w * 0.62, h * 0.58); g.fillStyle = 'rgba(60,16,10,.6)'; g.fillRect(x, y, w, h * 0.13); g.fillRect(x, y, w * 0.13, h); // the wall's thickness, in shade
-  line(g, '#2a1712', 0.022, x + w / 2, y, x + w / 2, y + h); line(g, '#2a1712', 0.018, x, y + h * 0.45, x + w, y + h * 0.45); fade(g, x - 0.05, y + h + 0.075, w + 0.1, 0.07, 0.5); box(g, look() === 'snow' ? '#ffffff' : rock('#b3aea4'), x - 0.075, y + h + 0.025, w + 0.15, 0.05); line(g, 'rgba(255,250,236,.6)', 0.012, x - 0.065, y + h + 0.032, x + w + 0.065, y + h + 0.032);
-});
+  line(g, '#2a1712', 0.022, x + w / 2, y, x + w / 2, y + h); line(g, '#2a1712', 0.018, x, y + h * 0.45, x + w, y + h * 0.45); fade(g, x - 0.05, y + h + 0.075, w + 0.1, 0.07, 0.5); box(g, look() === 'snow' ? '#ffffff' : rock('#b3aea4'), x - 0.075, y + h + 0.025, w + 0.15, 0.05); line(g, 'rgba(255,250,236,.6)', 0.012, x - 0.065, y + h + 0.032, x + w + 0.065, y + h + 0.032); jut(g, F => box(F, '#000', x - 0.075, y + h + 0.025, w + 0.15, 0.05));
+}, true);
 // Rows of separate stones, each with a lit upper edge and a shaded lower one.
 function courses(g, w, h, r, base, big = 1) {
   const H = 0.19 * big; for (let n = 0, j = 0; j < h; j += H, n++) for (let i = -(n % 2) * 0.17; i < w;) {
@@ -35,19 +35,22 @@ function courses(g, w, h, r, base, big = 1) {
 }
 // A block of masonry: front, side wall, and the lighter course that runs round its top.
 export function stone(g, x, y, w, h, top = 0.3, tone = 0) {
-  const T = [['#a09c93', '#6c6968'], ['#87817a', '#585355']][tone] || ['#87817a', '#585355'], r = seeded(x, y), D = deep(w), Y = y - (top || 0), wood = timber(), snowy = look() === 'snow', fine = temple(), lay = (g, w, h, r, c, big, dark) => fine ? panels(g, w, h, r, dark) : wood ? logs(g, w, h, r, dark) : courses(g, w, h, r, c, big); T[0] = rock(T[0]); T[1] = rock(T[1]);
+  const T = [['#a09c93', '#6c6968'], ['#87817a', '#585355']][tone] || ['#87817a', '#585355'], r = seeded(x, y), D = deep(w), Y = y - (top || 0), wood = timber(), snowy = look() === 'snow', fine = temple(), far = land(), lay = (g, w, h, r, c, big, dark) => far ? far.wall(g, w, h, r, dark) : fine ? panels(g, w, h, r, dark) : wood ? logs(g, w, h, r, dark) : courses(g, w, h, r, c, big); T[0] = rock(T[0]); T[1] = rock(T[1]);
   side(g, x + w, Y, h + (top || 0), D, (d, H) => { g.save(); g.translate(0, top || 0); lay(g, d, h, r, T[1], 0.9, 0.85); g.restore(); if (top) { g.fillStyle = T[0]; g.fillRect(0, 0, d, top); line(g, 'rgba(16,10,16,.7)', 0.025, 0, top, d, top); } });
   if (top) { const b = D || 0, u = D ? D * RISING : 0.1; poly(g, snowy ? '#dfeaf6' : shade(T[1], 0.62), x, Y + 0.01, x + b, Y - u, x + w + b, Y - u, x + w, Y + 0.01); line(g, 'rgba(255,248,232,.2)', 0.016, x + b + 0.02, Y - u + 0.02, x + w + b - 0.02, Y - u + 0.02); } // the flat top, seen from above
   g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); lay(g, w, h, r, T[1], 1, 1);
-  if (!wood && !fine && w > 0.5 && h > 0.6) for (let j = 0, n = 0; j < h; j += 0.19, n++) for (const e of [0, 1]) { const l = n % 2 ? 0.2 : 0.13, a = e ? w - l : 0; box(g, T[0], a, j + 0.008, l, 0.174); line(g, 'rgba(255,250,236,.45)', 0.013, a + 0.015, j + 0.024, a + l - 0.015, j + 0.024); } // squared cornerstones
+  if (!wood && !fine && !far && w > 0.5 && h > 0.6) for (let j = 0, n = 0; j < h; j += 0.19, n++) for (const e of [0, 1]) { const l = n % 2 ? 0.2 : 0.13, a = e ? w - l : 0; box(g, T[0], a, j + 0.008, l, 0.174); line(g, 'rgba(255,250,236,.45)', 0.013, a + 0.015, j + 0.024, a + l - 0.015, j + 0.024); } // squared cornerstones
   g.translate(-x, -y); const v = g.createLinearGradient(x, 0, x + w, 0); v.addColorStop(0, 'rgba(255,244,220,.13)'); v.addColorStop(0.35, 'rgba(255,244,220,0)'); v.addColorStop(1, 'rgba(14,6,26,.26)'); g.fillStyle = v; g.fillRect(x, y, w, h); fade(g, x, y + h * 0.5, w, h * 0.5, 0.34, true); if (top) fade(g, x, y, w, Math.min(0.15, h * 0.4), 0.55);
   if (mossy()) for (let i = 0; i < w * 9; i++) dot(g, `rgba(${r() < 0.5 ? '92,116,66' : '70,92,58'},.55)`, x + r() * w, y + h - r() * r() * 0.32, 0.02 + r() * 0.045, 0.02 + r() * 0.02); g.restore();
+  if (top) jut(g, F => box(F, '#000', x - 0.02, Y, w + 0.04, top + 0.03));
+  if (far) { if (top > 0.1) far.top(g, x, y, w, top, D, D * RISING); else if (top) box(g, T[0], x - 0.015, Y, w + 0.03, top); return; }
   if (fine && top > 0.15) { skirt(g, x, y, w, top, D, D * RISING); return; }
   if (top) { box(g, T[0], x - 0.015, Y, w + 0.03, top); if (top > 0.16) for (let j = 1; j < top / 0.17; j++) line(g, 'rgba(20,14,20,.35)', 0.015, x, Y + j * 0.17, x + w, Y + j * 0.17); for (let i = 0; i < w / 0.3; i++) { const a = x + (i + 0.3 + r() * 0.4) * 0.3; if (a < x + w - 0.04) line(g, 'rgba(20,14,20,.32)', 0.014, a, Y + 0.01, a, Y + Math.min(top, 0.17)); } line(g, 'rgba(255,250,236,.6)', 0.022, x + 0.01, Y + 0.012, x + w - 0.01, Y + 0.012); line(g, 'rgba(14,8,16,.6)', 0.024, x, y, x + w, y); if (snowy) { const t = Math.min(0.13, top * 0.55), n = Math.max(2, Math.round(w / 0.16)), p = [x - 0.015, Y - 0.005, x + w + 0.015, Y - 0.005]; for (let i = n; i >= 0; i--) p.push(x - 0.015 + (w + 0.03) * i / n, Y + t * (0.62 + r() * 0.5)); poly(g, 'rgba(110,140,180,.55)', ...p.map((v, i) => i % 2 && i > 3 ? v + 0.018 : v)); poly(g, '#ffffff', ...p); } }
   if (wood && solid && w > 0.5 && h > 0.6) ends(g, x, y, w, h);
 }
 // Battlements. Every tooth is a block of its own, and a row of them runs back along the side.
 export const teeth = (g, x, y, w, n, tone = '#aba79e') => {
+  const far = land(); if (far) { const D = deep(w); if (D > 0.18) { g.save(); g.transform(1, -RISING, 0, 1, x + w, y); far.teeth(g, 0, 0, D, 1, 0.55); g.restore(); } far.teeth(g, x, y, w, n, 1); return; }
   if (temple()) { const D = deep(w); if (D > 0.18) { g.save(); g.transform(1, -RISING, 0, 1, x + w, y); railing(g, 0, 0, D, 1, 0.55); g.restore(); } railing(g, x, y, w, n); return; }
   tone = rock(tone); if (timber()) { const D = deep(w); if (D > 0.18) { g.save(); g.transform(1, -RISING, 0, 1, x + w, y); palisade(g, 0, 0, D, 1, 0.55); g.restore(); } palisade(g, x, y, w, n); return; } const gems = look() === 'crystal', snowy = look() === 'snow';
   const s = w / (n * 2 - 1), D = deep(w), t = solid ? Math.min(0.07, s * 0.4) : Math.min(0.05, s * 0.3), up = t * RISING, tooth = (a, b, l, dark) => { poly(g, shade(tone, dark ? 0.42 : 0.5), a + l, b - 0.23, a + l + t, b - 0.23 - up, a + l + t, b + 0.03 - up, a + l, b + 0.03); poly(g, shade(tone, dark ? 0.85 : 1.14), a, b - 0.23, a + t, b - 0.23 - up, a + l + t, b - 0.23 - up, a + l, b - 0.23); box(g, shade(tone, dark ? 0.5 : 0.8), a, b - 0.23, l, 0.26); if (!dark) { line(g, 'rgba(255,250,236,.55)', 0.016, a + 0.012, b - 0.215, a + l - 0.012, b - 0.215); line(g, 'rgba(16,10,16,.45)', 0.014, a, b - 0.1, a + l, b - 0.1); } };
@@ -62,7 +65,7 @@ export const planks = (g, c, x, y, w, h, step = 0.15) => {
 export const door = whole((g, x, y, w, h, c = '#5e432e') => { // set back into a stone surround
   box(g, rock('#8f8b84'), x - 0.08, y - 0.1, w + 0.16, h + 0.1); for (let i = 1; i < h / 0.16; i++) for (const a of [x - 0.08, x + w + 0.005]) line(g, 'rgba(20,12,18,.5)', 0.014, a, y + i * 0.16, a + 0.075, y + i * 0.16); box(g, '#b3aea4', x - 0.11, y - 0.13, w + 0.22, 0.085); line(g, 'rgba(255,250,236,.6)', 0.014, x - 0.1, y - 0.118, x + w + 0.1, y - 0.118);
   planks(g, c, x, y, w, h, w / 4); fade(g, x, y, w, h * 0.3, 0.65); g.fillStyle = 'rgba(12,5,16,.42)'; g.fillRect(x, y, w * 0.1, h); for (const k of [0.2, 0.65]) { box(g, '#2c2a30', x, y + h * k, w, 0.05); line(g, 'rgba(220,222,235,.4)', 0.012, x + 0.01, y + h * k + 0.012, x + w - 0.01, y + h * k + 0.012); for (const q of [0.15, 0.5, 0.85]) dot(g, '#8f8e99', x + w * q, y + h * k + 0.027, 0.013); } dot(g, '#7a5a1c', x + w * 0.79, y + h * 0.5 + 0.008, 0.034); dot(g, '#e6bb52', x + w * 0.78, y + h * 0.5, 0.027);
-});
+}, true);
 export const barrel = whole((g, x, y, r = 0.12) => { poly(g, '#8a6743', x - r * 0.8, y, x - r, y - r, x - r * 0.8, y - r * 2, x + r * 0.8, y - r * 2, x + r, y - r, x + r * 0.8, y); for (const k of [0.4, 1.6]) line(g, '#4d4f55', 0.03, x - r * 0.88, y - r * k, x + r * 0.88, y - r * k); dot(g, '#a57f55', x, y - r * 2, r * 0.8, r * 0.28); });
 export const crate = whole((g, x, y, a = 0.22) => { box(g, '#97714a', x, y - a, a, a); box(g, '#b58a5c', x, y - a * 1.35, a, a * 0.35); line(g, '#5f432a', 0.028, x + 0.02, y - 0.02, x + a - 0.02, y - a + 0.02); g.strokeStyle = '#6f5136'; g.lineWidth = 0.03; g.strokeRect(x + 0.02, y - a + 0.02, a - 0.04, a - 0.04); });
 export const sack = whole((g, x, y) => { poly(g, '#b8a078', x - 0.12, y, x - 0.13, y - 0.12, x - 0.04, y - 0.2, x + 0.04, y - 0.2, x + 0.13, y - 0.11, x + 0.12, y); line(g, '#6f5136', 0.025, x - 0.05, y - 0.19, x + 0.05, y - 0.19); });
@@ -78,6 +81,7 @@ function shingles(g, x, y, w, h, r, c) {
 // A roof seen from the front corner: the wide near slope, the dark one running back, boards along the edges, and its shadow on the wall.
 export const roof = (g, x, y, w, h, a = '#7d463e', b = '#55303a', air = false) => { // air: nothing under the eaves to cast a shadow on
   [a, b] = slates(a, b); const m = x + w / 2, r = seeded(x + w, y), D = deep(w), L = x - 0.14, R = x + w + 0.14, by = y - D * RISING; if (!air) fade(g, x, y, w, 0.24, 0.72); if (D && !air) { g.save(); g.transform(1, -RISING, 0, 1, x + w, y); fade(g, 0, 0, D, 0.26, 0.7); g.restore(); }
+  if (!air) jut(g, F => box(F, '#000', x - 0.1, y - 0.04, w + 0.2, 0.1));
   if (crowned(g, x, y, w, h, D, D * RISING, r, air)) return;
   if (D) { const T = [R, y, m, y - h, R + D, by]; poly(g, b, ...T); g.save(); g.beginPath(); g.moveTo(R, y); g.lineTo(m, y - h); g.lineTo(R + D, by); g.clip(); g.transform(1, -RISING, 0, 1, R, y); shingles(g, -w, 0.02, w + D * 2, h * 2, r, shade(b, 0.92)); g.restore(); poly(g, 'rgba(14,5,24,.3)', ...T); }
   g.save(); g.beginPath(); g.moveTo(L, y); g.lineTo(m, y - h); g.lineTo(R, y); g.clip(); shingles(g, L - 0.05, y + 0.01, w + 0.4, h, r, a); const v = g.createLinearGradient(L, y - h, R, y); v.addColorStop(0, 'rgba(255,238,206,.26)'); v.addColorStop(0.5, 'rgba(255,238,206,0)'); v.addColorStop(1, 'rgba(14,5,24,.36)'); g.fillStyle = v; g.fillRect(L, y - h, R - L, h); if (mossy()) for (let i = 0; i < w * 4; i++) dot(g, 'rgba(96,120,66,.4)', x + r() * w, y - r() * h * 0.5, 0.03 + r() * 0.04, 0.02); g.restore();
@@ -181,7 +185,7 @@ const PROPS = {
 };
 // Iron spikes, one on each merlon of a battlement drawn with teeth(g, x, y, w, n). A riveted cap is folded over the stone, front and top, a round collar
 // stands on it, and a four-sided blade swells out of the collar and draws in to a point, with its lit side to the left.
-export const spikes = (g, x, y, w, n, tall = 1) => { if (['iron', 'crystal', 'oak', 'sand', 'gold', 'temple'].includes(look())) return; const s = w / (n * 2 - 1); for (let i = 0; i < n; i++) { // those six have battlements of their own instead
+export const spikes = (g, x, y, w, n, tall = 1) => { if (['iron', 'crystal', 'oak', 'sand', 'gold', 'temple', 'viking', 'roman', 'aztec', 'china', 'brutal'].includes(look())) return; const s = w / (n * 2 - 1); for (let i = 0; i < n; i++) { // those six have battlements of their own instead
   if (look() === 'blood') { if (i && i < n - 1) horn(g, x + (i * 2 + 0.5) * s, y - 0.23, 0.3 * tall, i < (n - 1) / 2 ? -1 : i > (n - 1) / 2 ? 1 : 1, s); continue; }
   const a = x + (i * 2 + 0.5) * s, h = s * 0.52, b = y - 0.25, m = a + 0.02, H = 0.24 * tall, B = Math.min(0.043, s * 0.24);
   poly(g, '#5c5d69', a - h, y - 0.228, a - h + 0.05, y - 0.268, a + h + 0.05, y - 0.268, a + h, y - 0.228); poly(g, '#26252e', a + h, y - 0.228, a + h + 0.05, y - 0.268, a + h + 0.05, y - 0.215, a + h, y - 0.165);
@@ -198,20 +202,20 @@ export const plate = (g, x, y, w, h) => { box(g, '#24222a', x, y, w, h); box(g, 
 // Buildings with levels draw themselves, stage by stage; the rest have one look. v tells neighbouring walls apart.
 const build = (g, k, c, lv, v) => STAGES[k] ? k === 'wall' || k === 'gate' ? upright(() => STAGES[k].base(g, c, lv, v)) : STAGES[k].base(g, c, lv, v) : B[k](g, c), trim = (g, k, c, lv, v) => { if (STAGES[k]) return STAGES[k].more(g, c, lv, v); PROPS[k]?.(g); homely(g, k, c); };
 const frameOf = k => { const s = BUILDINGS[k].size, up = STAGES[k] ? 3.1 : 1.9; return [s + 1, s + 0.38 + up, 0.4, up]; }, tag = (k, team, lv, v) => k + team + (lv ? '+' + lv : '') + (k === 'wall' && v ? '.' + v : ''), meadow = (g, k, lv) => { const s = BUILDINGS[k].size; if (s > 1) grass(g, s, STAGES[k] ? s * (2 + lv) : s * 4); };
-const LIFE = new Map(); // what moves on each building, by picture
+const LIFE = new Map(), JUT = new Map(); // what moves on each building, and what stands out from its walls, by picture
 const paintAll = (g, k, team, lv, v) => { const c = TEAM[team] || '#a93434'; build(g, k, c, lv, v); if (STAGES[k]) { meadow(g, k, lv); trim(g, k, c, lv, v); } else { PROPS[k]?.(g); meadow(g, k, lv); homely(g, k, c); } };
 // In the look the player chose for the keep, or for walls and towers. The whole building is built in it: see mason.js for
 // what its walls, battlements and roofs are made of, and themes.js for what stands behind and in front.
 const whichever = (k, layer, g, lv, v, id) => { if (id) (k === 'wall' || k === 'gate' ? upright : f => f())(() => decorate(g, id, k, lv, v, layer)); };
-const dressed = (g, k, team, lv, v, id) => inLook(id, () => { whichever(k, 'behind', g, lv, v, id); paintAll(g, k, team, lv, v); whichever(k, 'front', g, lv, v, id); });
+const dressed = (g, k, team, lv, v, id) => inLook(id, () => { behind(() => whichever(k, 'behind', g, lv, v, id)); paintAll(g, k, team, lv, v); whichever(k, 'front', g, lv, v, id); });
 const roomy = (k, id) => { const [w, h, x, y] = frameOf(k), [a, b, c] = id && ROOM[k] || [0, 0, 0]; return [w + a * 2, h + b + c, x + a, y + b]; };
 const picture = (k, team, lv, v, id) => sprite('b' + id + tag(k, team, lv, v), ...roomy(k, id), g => dressed(g, k, team, lv, v, id), 0.8);
-const LOOKED = /^[blw](sand|moss|iron|oak|snow|blood|gold|crystal|ghost|temple)/;
-export function undress() { for (const k of [...cache.keys()]) if (LOOKED.test(k)) { cache.delete(k); LIFE.delete(k); } }
+const LOOKED = /^[blw](sand|moss|iron|oak|snow|blood|gold|crystal|ghost|temple|viking|roman|aztec|china|brutal)/;
+export function undress() { for (const k of [...cache.keys()]) if (LOOKED.test(k)) { cache.delete(k); LIFE.delete(k); JUT.delete(k); } }
 export function buildingSprite(k, team, lv = 0, v = 0) { return picture(k, team, lv, v, skinOf(k, team)); }
 export const skinned = (k, id, lv = 1, v = 1) => picture(k, 0, lv, v, id === 'plain' ? '' : id);
 // The same picture without the parts that move, and the list of those.
-export function livePicture(k, team, lv = 0, v = 0) { const id = skinOf(k, team), key = 'l' + id + tag(k, team, lv, v); return [sprite(key, ...roomy(k, id), g => LIFE.set(key, record(g, () => dressed(g, k, team, lv, v, id))), 0.8), LIFE.get(key)]; }
+export function livePicture(k, team, lv = 0, v = 0) { const id = skinOf(k, team), key = 'l' + id + tag(k, team, lv, v); return [sprite(key, ...roomy(k, id), g => { const [, , ax, ay] = roomy(k, id); JUT.set(key, { ax, ay, c: jutting(g, () => LIFE.set(key, record(g, () => dressed(g, k, team, lv, v, id)))) }); }, 0.8), LIFE.get(key), JUT.get(key)]; }
 // The same building taken apart for the builders: the plain walls and roof, and every object that belongs on them.
 export function kitOf(k, team, lv = 0, v = 0) {
   const c = TEAM[team] || '#a93434', id = skinOf(k, team), at = roomy(k, id), base = g => { whichever(k, 'behind', g, lv, v, id); build(g, k, c, lv, v); };
