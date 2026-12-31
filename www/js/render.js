@@ -153,7 +153,7 @@ export class World {
     this.falling = this.falling.filter(e => {
       const p = Math.max(0, Math.min(1, (now - e.fell) / 340)); if (p >= 1 && !one++) { this.bury(e); return false; }
       if ((e.vis ?? 1) < 0.15) return true; if (FIG[e.k].wreck) { this.bury(e); return false; } // a machine breaks down where it stands
-      g.save(); g.globalAlpha = Math.min(1, e.vis ?? 1); g.translate(e.rx, e.ry); g.scale(e.away * e.sc, e.sc); g.rotate(-1.5 * p * p); for (const f of [bodySprite, shieldSprite, armSprite]) { const s = f(e.k, e.o, e.id); if (s) put(g, s, 0, 0); } g.restore(); return true;
+      g.save(); g.globalAlpha = Math.min(1, e.vis ?? 1); g.translate(e.rx, e.ry); g.scale(e.away * e.sc, e.sc); g.rotate(-1.5 * p * p); for (const f of FIG[e.k].over ? [bodySprite, armSprite, shieldSprite] : [bodySprite, shieldSprite, armSprite]) { const s = f(e.k, e.o, e.id); if (s) put(g, s, 0, 0); } g.restore(); return true;
     });
   }
   bury(e) {
@@ -341,7 +341,7 @@ export class World {
     if ((e.lead || this && !e.man) && SPIKES[e.k]) spines(g, e.k); const boss = team < 0 && (e.lead || this && !e.man) && sigil(e.k, 'behind'); if (boss) put(g, boss, 0, 0); // the alpha of a pack. Drawn with the body, so the spines never part from it
     const wave = glee ? handSprite(e.k, team, e.id) : null, beat = glee ? Math.cos((e.gait ?? now / 95) + e.ph) : 0, up2 = (x, y, turn2) => { g.save(); g.translate(x, y); g.rotate(turn2); put(g, wave, 0, 0); g.restore(); }; if (wave) { up2(-0.13, -0.5, -0.32 + walk * 0.32); up2(0.13, -0.48, 0.62 + beat * 0.24); } // ghouls run with both arms in the air, for the joy of it
     const torso = bodySprite(e.k, team, e.id, bad, chief && !e.plain); const pin = () => { if (chief && !e.plain) put(g, badge(e.k), ...badgeAt(e.k)); }; put(g, torso, 0, 0); if (boss) put(g, sigil(e.k, 'over'), 0, 0);
-    const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up) put(g, sh, 0, 0); if (!up) pin();
+    const sh = shieldSprite(e.k, team, e.id, bad), pa = e.parry ? (now - e.parry) / 380 : 1, up = pa < 1 ? Math.sin(Math.min(1, pa * 1.6) * 3.14) : 0; if (sh && !up && !f.over) put(g, sh, 0, 0); if (!up) pin();
     const [ax, ay] = f.at; g.save(); g.translate(ax, ay); g.rotate(turn + (f.wheels ? Math.sin((e.roll || 0) * 5) * 0.012 : e.moving ? walk * 0.05 : 0)); g.translate(-ax, -ay);
     if (how === 'thrust' || how === 'lance') g.translate(m[3] || 0, 0); else if (how === 'bolt') g.translate(m[3] || 0, 0);
     if (f.bow) { // the string, and the next arrow once it is drawn
@@ -352,6 +352,7 @@ export class World {
     if (e.k === 'mage' || e.k === 'warlock') { const [x, y] = f.tip, R = 0.27 + Math.sin(now / 300 + e.ph) * 0.025; g.globalAlpha = 0.5 * seen; g.drawImage(blob(glow(e.k, team, e.id)), x - R, y - R, R * 2, R * 2); g.globalAlpha = seen; } // the crystal always glows a little
     if (f.tip && a < 0.7) { const [x, y] = f.tip, q = Math.sin(a / 0.7 * 3.14); g.globalAlpha = q; const R = 0.24 + q * 0.3; g.drawImage(blob(glow(e.k, team, e.id)), x - R, y - R, R * 2, R * 2); g.globalAlpha = seen; }
     g.restore();
+    if (sh && !up && f.over) put(g, sh, 0, 0);
     const near = f.front && frontSprite(e.k, team, e.id, bad); if (near) put(g, near, 0, 0);
     if (e.roll) for (const [x, y, r] of f.wheels) { g.save(); g.translate(x, y); g.rotate(e.roll / r); put(g, wheelSprite(r), 0, 0); g.restore(); }
     if (a < 0.5 && (how === 'swing' || how === 'claw' || how === 'bite')) { // the sweep of the blow

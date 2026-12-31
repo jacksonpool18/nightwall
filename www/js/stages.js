@@ -2,6 +2,7 @@
 // `base` is walls and roofs, `more` is what people have added since. Doors, posts and the building's own tiles never move.
 import { whole, poly, box, dot, line, rod, shade } from './brush.js';
 import { rng } from './sim.js';
+import { rock, look, crest, special } from './mason.js';
 import { side, deep, stone, teeth, roof, planks, door, lit, flag, torch, barrel, crate, sack, crossed, band, spikes, plate } from './art.js';
 import { living, lively, still } from './alive.js';
 import { rat, lantern, ivy, washing, flowers, bucket, logs, axe, bench, shield, hay, broom, sign, hen, cat, crow, moss, patch, ladder, steps, dummy, barrow, garden } from './homely.js';
@@ -18,7 +19,7 @@ const crack = (g, x, y, s = 1) => { // a jagged split, wide in the middle, with 
 const missing = whole((g, x, y, w = 0.2) => { box(g, '#1f181e', x, y, w, 0.12); box(g, '#3a3338', x + 0.015, y + 0.05, w - 0.03, 0.07); line(g, 'rgba(255,246,226,.35)', 0.016, x, y + 0.13, x + w, y + 0.13); }); // a brick has fallen out
 const fresh = (g, x, y, n = 3) => { for (let i = 0; i < n; i++) { const a = x + (i % 2) * 0.13 + Math.floor(i / 2) * 0.05, b = y + Math.floor(i / 2) * 0.1; box(g, '#1f181e', a - 0.01, b - 0.01, 0.14, 0.1); box(g, ['#a8785c', '#b98a6a', '#9a6a52'][i % 3], a, b, 0.12, 0.08); } }; // mended with new brick
 const gild = (g, x, y, w) => { box(g, '#24222a', x, y - 0.02, w, 0.1); box(g, GOLD, x, y, w, 0.055); box(g, '#fff0b0', x, y, w, 0.018); };
-const ridge = (g, x, y, w, h) => { const m = x + w / 2; line(g, '#5a4218', 0.075, x - 0.14, y, m, y - h, x + w + 0.14, y); line(g, GOLD, 0.045, x - 0.14, y, m, y - h, x + w + 0.14, y); dot(g, '#5a4218', m, y - h - 0.04, 0.075); dot(g, GOLD, m, y - h - 0.04, 0.055); };
+const ridge = (g, x, y, w, h) => { const m = x + w / 2; if (special() || look() === 'snow') return; line(g, '#5a4218', 0.075, x - 0.14, y, m, y - h, x + w + 0.14, y); line(g, GOLD, 0.045, x - 0.14, y, m, y - h, x + w + 0.14, y); dot(g, '#5a4218', m, y - h - 0.04, 0.075); dot(g, GOLD, m, y - h - 0.04, 0.055); };
 // An upper floor: pale plaster between dark beams.
 function framed(g, x, y, w, h, n = 3) {
   const r = rng(Math.round(x * 91 + y * 57 + w * 13) + 9); side(g, x + w, y, h, deep(w), (d, H) => { g.fillStyle = '#cdbd9b'; g.fillRect(0, 0, d, H); for (const p of [[0.03, 0, 0.03, H], [d - 0.03, 0, d - 0.03, H], [0, 0.03, d, 0.03], [0, H - 0.03, d, H - 0.03], [0.04, H - 0.05, d - 0.04, 0.06]]) { line(g, '#2a1a14', 0.085, ...p); line(g, '#6b4a32', 0.058, ...p); } });
@@ -29,7 +30,7 @@ function framed(g, x, y, w, h, n = 3) {
 // A small arched door out onto a walkway.
 const postern = whole((g, x, y, w = 0.2, h = 0.4) => { // x: middle, y: foot
   const arch = (f, a, t) => { g.fillStyle = f; g.beginPath(); g.moveTo(x - a, y); g.lineTo(x - a, y - h + a); g.arc(x, y - h + a - t, a, Math.PI, 0); g.lineTo(x + a, y); g.closePath(); g.fill(); };
-  arch('#1d181f', w / 2 + 0.065, 0); arch('#a7a299', w / 2 + 0.048, 0); arch('#17100f', w / 2, 0); arch('#7a5638', w / 2 - 0.018, -0.012); for (const k of [-1, 0, 1]) line(g, 'rgba(24,12,10,.75)', 0.014, x + k * w * 0.2, y, x + k * w * 0.2, y - h + (k ? 0.07 : 0.04)); for (const k of [0.25, 0.62]) line(g, '#2c2a30', 0.028, x - w / 2 + 0.02, y - h * k, x + w / 2 - 0.02, y - h * k); dot(g, '#e6bb52', x + w * 0.27, y - h * 0.42, 0.016); box(g, '#b3aea4', x - w / 2 - 0.06, y - 0.01, w + 0.12, 0.04); });
+  arch('#1d181f', w / 2 + 0.065, 0); arch(rock('#a7a299'), w / 2 + 0.048, 0); arch('#17100f', w / 2, 0); arch('#7a5638', w / 2 - 0.018, -0.012); for (const k of [-1, 0, 1]) line(g, 'rgba(24,12,10,.75)', 0.014, x + k * w * 0.2, y, x + k * w * 0.2, y - h + (k ? 0.07 : 0.04)); for (const k of [0.25, 0.62]) line(g, '#2c2a30', 0.028, x - w / 2 + 0.02, y - h * k, x + w / 2 - 0.02, y - h * k); dot(g, '#e6bb52', x + w * 0.27, y - h * 0.42, 0.016); box(g, rock('#b3aea4'), x - w / 2 - 0.06, y - 0.01, w + 0.12, 0.04); });
 // A wooden drawbridge, pulled up into its arch: heavy planks, iron straps, and chains running up into the wall.
 export const leaf = (g, W, H, sh, lv) => { // hinge in the middle at (0, 0); W: half width, sh: how far the shoulders sit below the point
   g.beginPath(); g.moveTo(-W, 0); g.lineTo(-W, -H + sh); g.lineTo(0, -H); g.lineTo(W, -H + sh); g.lineTo(W, 0); g.closePath(); g.save(); g.clip(); planks(g, lv > 2 ? '#7a4a34' : lv ? '#7d5a3c' : '#6f5238', -W, -H, W * 2, H, W * 2 / 6); for (const k of [0.14, 0.46, 0.72]) { box(g, '#2a282e', -W, -H * k - 0.05, W * 2, 0.09); line(g, 'rgba(214,216,230,.45)', 0.014, -W, -H * k - 0.04, W, -H * k - 0.04); for (let i = 0; i < 6; i++) dot(g, '#a3a2ad', -W + (i + 0.5) * W / 3, -H * k - 0.006, 0.018); } g.restore();
@@ -45,10 +46,10 @@ const rack = whole(g => { rod(g, '#6f5136', 0.05, 2.0, 2.86, 2.72, 2.86); rod(g,
 const target = whole((g, x, y) => { for (const s of [-1, 1]) rod(g, '#6b4a2e', 0.035, x, y - 0.35, x + s * 0.13, y); dot(g, '#a9423a', x, y - 0.32, 0.16); dot(g, '#efe5cd', x, y - 0.32, 0.105); dot(g, '#a9423a', x, y - 0.32, 0.05); line(g, '#c9b79a', 0.018, x + 0.03, y - 0.34, x + 0.24, y - 0.42); });
 
 // The mage tower's top: four pillars and a slate roof over the platform. The front of it is drawn again over the mages, so they stand inside.
-const pillar = (g, x, y0, y1, w, lv, dim = 1) => { const c = shade(lv > 1 ? '#8494ae' : '#8f8a86', dim); box(g, shade(c, 0.35), x - w / 2 - 0.014, y1, w + 0.028, y0 - y1); box(g, c, x - w / 2, y1, w, y0 - y1); box(g, 'rgba(255,248,232,.35)', x - w / 2, y1, w * 0.28, y0 - y1); box(g, 'rgba(14,6,26,.35)', x + w * 0.2, y1, w * 0.3, y0 - y1); for (const y of [y0 - 0.05, y1]) { box(g, shade(c, 0.4), x - w * 0.8, y - 0.01, w * 1.6, 0.07); box(g, shade(c, 1.15), x - w * 0.8 + 0.012, y, w * 1.6 - 0.024, 0.045); } };
+const pillar = (g, x, y0, y1, w, lv, dim = 1) => { const c = shade(rock(lv > 1 && !look() ? '#8494ae' : '#8f8a86'), dim); box(g, shade(c, 0.35), x - w / 2 - 0.014, y1, w + 0.028, y0 - y1); box(g, c, x - w / 2, y1, w, y0 - y1); box(g, 'rgba(255,248,232,.35)', x - w / 2, y1, w * 0.28, y0 - y1); box(g, 'rgba(14,6,26,.35)', x + w * 0.2, y1, w * 0.3, y0 - y1); for (const y of [y0 - 0.05, y1]) { box(g, shade(c, 0.4), x - w * 0.8, y - 0.01, w * 1.6, 0.07); box(g, shade(c, 1.15), x - w * 0.8 + 0.012, y, w * 1.6 - 0.024, 0.045); } };
 const back = (g, lv, d) => { poly(g, '#5a4130', 0.06, -1.53 + d, 0.98, -1.53 + d, 1.16, -1.62 + d, 1.16, -1.585 + d, 0.98, -1.495 + d, 0.06, -1.495 + d); for (const x of [0.3, 1.0]) pillar(g, x, -0.92 + d, -1.52 + d, 0.06, lv, 0.6); };
 const gem = lively('gem', whole((g, x, y, r) => { dot(g, '#1a2233', x, y, r * 1.25); dot(g, '#5fb6de', x, y, r); dot(g, '#8fe0ff', x - r * 0.12, y - r * 0.14, r * 0.8); dot(g, '#fff', x - r * 0.3, y - r * 0.32, r * 0.26); }));
-export const canopy = (g, lv, d) => { for (const x of [0.12, 0.88]) pillar(g, x, -0.84 + d, -1.52 + d, 0.085, lv); const h = 0.5 + lv * 0.05, C = lv ? ['#41639a', '#2b4468'] : SLATE; box(g, '#2a1a14', 0.02, -1.55 + d, 0.96, 0.09); box(g, '#6b4a32', 0.03, -1.535 + d, 0.94, 0.05); roof(g, 0.02, -1.5 + d, 0.96, h, ...C, true); if (lv > 2) ridge(g, 0.02, -1.5 + d, 0.96, h); poly(g, '#24222a', 0.44, -1.47 - h + d, 0.56, -1.47 - h + d, 0.54, -1.58 - h + d, 0.46, -1.58 - h + d); gem(g, 0.5, -1.62 - h + d, 0.075 + lv * 0.012); };
+export const canopy = (g, lv, d) => { for (const x of [0.12, 0.88]) pillar(g, x, -0.84 + d, -1.52 + d, 0.085, lv); const e = 0.5 + lv * 0.05, h = crest(e), C = lv ? ['#41639a', '#2b4468'] : SLATE; box(g, '#2a1a14', 0.02, -1.55 + d, 0.96, 0.09); box(g, '#6b4a32', 0.03, -1.535 + d, 0.94, 0.05); roof(g, 0.02, -1.5 + d, 0.96, e, ...C, true); if (look() === 'crystal') return; if (lv > 2) ridge(g, 0.02, -1.5 + d, 0.96, e); poly(g, '#24222a', 0.44, -1.47 - h + d, 0.56, -1.47 - h + d, 0.54, -1.58 - h + d, 0.46, -1.58 - h + d); gem(g, 0.5, -1.62 - h + d, 0.075 + lv * 0.012); };
 
 export const STAGES = {
   // Four sorts of wall stand side by side (v), so a long one does not repeat itself.
@@ -80,7 +81,7 @@ export const STAGES = {
   spire: {
     base(g, c, lv) {
       const l = LIFT.spire[lv]; stone(g, 0.2, -0.3 - l, 0.6, 1.25 + l, 0.1, 1); if (lv) stone(g, 0.12, 0.74, 0.76, 0.21, 0.06); if (lv > 2) stone(g, 0.06, 0.85, 0.88, 0.12, 0.05, 1); stone(g, 0.06, -0.62 - l, 0.88, 0.36, 0.22, 1); back(g, lv, -l); teeth(g, 0.06, -0.8 - l, 0.88, 4, '#a19d97'); canopy(g, lv, -l);
-      whole(g => { dot(g, '#1d181f', 0.5, 0.1 - l, 0.2); dot(g, '#a7a299', 0.5, 0.1 - l, 0.18); dot(g, '#4d494b', 0.5, 0.1 - l, 0.145); })(g); gem(g, 0.5, 0.1 - l, 0.11); box(g, c, 0.2, 0.42, 0.6, 0.1); postern(g, 0.5, 0.95, 0.2, 0.34);
+      whole(g => { dot(g, '#1d181f', 0.5, 0.1 - l, 0.2); dot(g, rock('#a7a299'), 0.5, 0.1 - l, 0.18); dot(g, '#4d494b', 0.5, 0.1 - l, 0.145); })(g); gem(g, 0.5, 0.1 - l, 0.11); box(g, c, 0.2, 0.42, 0.6, 0.1); postern(g, 0.5, 0.95, 0.2, 0.34);
     },
     more(g, c, lv) {
       const l = LIFT.spire[lv]; if (!lv) return; ivy(g, 0.22, 0.3, 0.24, 0.6, 5 + lv * 5); crack(g, 0.66, 0.0, 0.7); box(g, '#e8e2cc', 0.06, 0.99, 0.045, 0.12); poly(g, '#a8ecff', 0.06, 0.99, 0.083, 0.91, 0.105, 0.99); if (lv > 1) { band(g, 0.18, -0.2 - l, 0.64); band(g, 0.18, 0.55, 0.64); lantern(g, 0.88, 0.3, '#8fe0ff'); for (let i = 0; i < 4; i++) box(g, ['#7a3a4a', '#3a5a7a', '#6a6a3a', '#5a3a7a'][i], 0.74, 1.07 - i * 0.05, 0.19, 0.045); }
@@ -140,10 +141,10 @@ export const STAGES = {
       if (lv > 2) for (const x of [-0.02, 3.56]) { stone(g, x, 0.12, 0.46, 0.9, 0, 1); postern(g, x + 0.23, 0.66, 0.18, 0.4); roof(g, x + 0.05, 0.16, 0.36, 0.72, ...SLATE); ridge(g, x + 0.05, 0.16, 0.36, 0.72); }
       stone(g, 0.3, 1.5, 3.4, 2.2, 0.9); teeth(g, 0.3, 0.62, 3.4, 8); stone(g, 1.05, 0.1, 1.9, 1.9, 0.4); teeth(g, 1.05, -0.28, 1.9, 5);
       for (const x of [0, 3.1]) { stone(g, x, 1, 0.9, 2.8, 0.35); teeth(g, x, 0.67, 0.9, 3); lit(g, x + 0.38, 1.7); if (lv > 1) lit(g, x + 0.38, 2.5); } if (lv > 1) for (const x of [0.94, 2.86]) { poly(g, '#24222a', x - 0.02, 3.74, x + 0.02, 2.3, x + 0.18, 2.3, x + 0.24, 3.74); stone(g, x, 2.6, 0.2, 1.1, 0.12, 1); } // buttresses
-      if (lv < 3) { postern(g, 1.27, 0.5, 0.18, 0.4); whole(g => { poly(g, '#a7a299', 2.99, 0.5, 2.99, 0.16, 3.1, 0.02, 3.23, 0.04, 3.23, 0.37); poly(g, '#17100f', 3.02, 0.48, 3.02, 0.19, 3.1, 0.07, 3.2, 0.08, 3.2, 0.38); poly(g, '#59402c', 3.035, 0.47, 3.035, 0.21, 3.1, 0.1, 3.185, 0.11, 3.185, 0.385); })(g); } // out onto the side towers
+      if (lv < 3) { postern(g, 1.27, 0.5, 0.18, 0.4); whole(g => { poly(g, rock('#a7a299'), 2.99, 0.5, 2.99, 0.16, 3.1, 0.02, 3.23, 0.04, 3.23, 0.37); poly(g, '#17100f', 3.02, 0.48, 3.02, 0.19, 3.1, 0.07, 3.2, 0.08, 3.2, 0.38); poly(g, '#59402c', 3.035, 0.47, 3.035, 0.21, 3.1, 0.1, 3.185, 0.11, 3.185, 0.385); })(g); } // out onto the side towers
       hung(g, 2, 3.7, 0.45, 1.28, 0.4, lv, 0.034); if (lv > 2) line(g, GOLD, 0.055, 1.52, 3.7, 1.52, 2.78, 2, 2.36, 2.48, 2.78, 2.48, 3.7);
       lit(g, 1.9, 0.75, 0.2, 0.42); if (lv) { lit(g, 1.35, 0.9, 0.18, 0.34); lit(g, 2.46, 0.9, 0.18, 0.34); }
-      if (lv < 3) flag(g, 2, -0.4 - (lv > 1 ? 0.8 : 0), c); if (lv && lv < 3) { flag(g, 0.45, 0.5, c); flag(g, 3.55, 0.5, c); }
+      const top = special(); if (lv < 3) flag(g, top ? lv > 1 ? 2.62 : 2.86 : 2, -0.4 - (lv > 1 ? 0.8 : 0), c); if (lv && lv < 3 && !top) { flag(g, 0.45, 0.5, c); flag(g, 3.55, 0.5, c); } // a dome or a gable has the middle to itself
     },
     more(g, c, lv) {
       if (!lv) return; torch(g, 1.36, 3.5); torch(g, 2.64, 3.5); barrel(g, 1.2, 3.92, 0.1); crate(g, 2.86, 3.92); logs(g, 0.14, 3.92, 4); steps(g, 2, 3.74, 0.86); shield(g, 2, 2.12, c, 0.17); for (const x of [1.18, 2.62]) banner(g, x, 2.02, lv > 1 ? c : '#8c2f33', 0.6); ivy(g, 0.02, 2.5, 0.5, 1.25, 10 + lv * 14);
